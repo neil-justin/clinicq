@@ -46,7 +46,7 @@ jobs:
           }
           {
             echo "backend=$(matches '^(src/|tests/|ClinicBooking\.sln$|global\.json$|(^|/)packages\.lock\.json$|\.github/workflows/(ci|deploy)\.yml$)')"
-            echo "zap=$(matches '^(src/|Dockerfile$|infra/postgres/|load/seed\.sql$|\.zap/|\.github/scripts/|\.github/workflows/(ci|deploy)\.yml$)')"
+            echo "zap=$(matches '^(src/|Dockerfile$|\.dockerignore$|infra/postgres/|load/seed\.sql$|\.zap/|\.github/scripts/|\.github/workflows/(ci|deploy)\.yml$)')"
             echo "supply=$(matches '(\.csproj$|ClinicBooking\.sln$|(^|/)packages\.lock\.json$|^\.github/(allowed-licenses|licenseurl-mappings)\.json$|\.github/workflows/(ci|deploy)\.yml$)')"
             echo "infra=$(matches '^(infra/aws/|\.github/workflows/(ci|deploy)\.yml$)')"
             echo "terraform=$(matches '^(terraform/|\.github/workflows/(ci|deploy)\.yml$)')"
@@ -170,7 +170,7 @@ jobs:
 
   sast:
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
+    if: needs.changes.result == 'failure' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -247,7 +247,7 @@ jobs:
 
   supply-chain:
     needs: changes
-    if: needs.changes.outputs.supply == 'true'
+    if: needs.changes.result == 'failure' || needs.changes.outputs.supply == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -337,7 +337,7 @@ jobs:
 
   zap:
     needs: changes
-    if: needs.changes.outputs.zap == 'true'
+    if: needs.changes.result == 'failure' || needs.changes.outputs.zap == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -498,7 +498,7 @@ jobs:
 
   infra:
     needs: changes
-    if: needs.changes.outputs.infra == 'true'
+    if: needs.changes.result == 'failure' || needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -522,7 +522,7 @@ jobs:
   terraform:
     needs: changes
     if: >-
-      needs.changes.outputs.terraform == 'true' &&
+      (needs.changes.result == 'failure' || needs.changes.outputs.terraform == 'true') &&
       github.actor != 'dependabot[bot]' &&
       (github.event_name == 'push' ||
        github.event.pull_request.head.repo.full_name == github.repository)
