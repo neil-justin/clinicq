@@ -6,7 +6,7 @@
 ## Context
 
 The production path is Render + Neon + Cloudflare Pages, chosen for a zero budget. A temporary AWS
-account exists to prove the same system on a mainstream cloud, in a form an interviewer can read:
+account exists to prove the same system on a mainstream cloud with a readable, reproducible setup:
 identity without a stored key, a network with one entry point, compute running the same image, a
 database with credentials that are never printed.
 
@@ -28,7 +28,7 @@ checks. Rejected: clicking in the console. It cannot be reviewed, replayed or de
 
 - One `deploy` creates identity, network, data and compute in dependency order; one `delete` removes them
   in reverse, so the hourly bill stops with a single command.
-- The stack is reproducible from the repo alone, which is the portfolio claim the track is making.
+- The stack is reproducible from the repo alone, with no console state to document.
 - CI runs `cfn-lint` and `checkov` on every push; W3002 is ignored because the parent template points at
   local children until packaging rewrites them.
 - The account still expires. The decision buys reproducibility, not permanence.
@@ -48,7 +48,7 @@ in which the network, compute and data stacks existed for a few hours each.
 | S3 (packaged templates) | 2026-12-13 | 0.00 | four files under 20 KB |
 | **Total** | | **0.00** | |
 
-Billed to the learner: **$0.00**. The budget alarm (`clinic-monthly`, $1 limit, 80% threshold) never
+Billed to the account owner: **$0.00**. The budget alarm (`clinic-monthly`, $1 limit, 80% threshold) never
 fired, because it would take $0.80 of net spend to trigger and there was none.
 
 Two things this table does not say, and they matter:

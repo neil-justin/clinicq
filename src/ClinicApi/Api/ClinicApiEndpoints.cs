@@ -10,10 +10,12 @@ using ClinicApi.Assistant;
 using ClinicApi.Bookings;
 using ClinicApi.Data;
 using ClinicApi.Domain;
+using ClinicApi.Payments;
 using ClinicApi.Platform;
 using ClinicApi.Security;
 using ClinicApi.Waitlist;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Pgvector.EntityFrameworkCore;
 
@@ -78,6 +80,33 @@ public static class ClinicApiEndpoints
         v1.MapGet("/bookings/archive/jobs/{id:guid}", GetBookingArchiveJobAsync)
             .Produces<BookingArchiveJobResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(ClinicAuth.StaffPolicy);
+        v1.MapPost("/payments/checkout", CreatePaymentCheckoutAsync)
+            .Accepts<PaymentCheckoutRequest>("application/json")
+            .Produces<PaymentResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireAuthorization(ClinicAuth.PatientPolicy);
+        v1.MapGet("/payments/{id:guid}", GetPaymentAsync)
+            .Produces<PaymentResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization();
+        v1.MapPost("/payments/{id:guid}/confirm", ConfirmPaymentAsync)
+            .Produces<PaymentResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireAuthorization();
+        v1.MapPost("/payments/{id:guid}/refunds", RefundPaymentAsync)
+            .Accepts<PaymentRefundRequest>("application/json")
+            .Produces<PaymentResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .RequireAuthorization(ClinicAuth.StaffPolicy);
         v1.MapPost("/waitlist", JoinWaitlistAsync)
             .Accepts<WaitlistRequest>("application/json")
@@ -663,6 +692,432 @@ public static class ClinicApiEndpoints
         }
     }
 
+    private static async Task<IResult> CreatePaymentCheckoutAsync(
+        HttpRequest request,
+        ClaimsPrincipal user,
+        ClinicDbContext db,
+        IPaymentProvider provider,
+        IOptions<PaymentsOptions> options,
+        ClinicTime clinicTime,
+        CancellationToken ct)
+    {
+        var key = request.Headers["Idempotency-Key"].ToString();
+        if (string.IsNullOrWhiteSpace(key))
+            return Problem(400, "missing_idempotency_key", "Send an Idempotency-Key header.");
+
+        PaymentCheckoutRequest? parsed;
+        try
+        {
+            parsed = await JsonSerializer.DeserializeAsync<PaymentCheckoutRequest>(
+                request.Body, JsonOptions, ct);
+        }
+        catch (JsonException)
+        {
+            parsed = null;
+        }
+
+        if (parsed is null || parsed.BookingId == Guid.Empty)
+            return Problem(400, "invalid_body", "Body must contain bookingId.");
+        var patientId = PatientId(user);
+        if (patientId is null)
+            return Problem(403, "forbidden", "Only the booking's patient can start a deposit.");
+        if (!provider.IsConfigured)
+            return Problem(503, "payment_provider_unconfigured", "The payment provider is not configured on this service.");
+
+        var settings = options.Value;
+        var deposit = Money.FromCentavos(settings.DepositCentavos, settings.Currency);
+        var now = clinicTime.UtcNow;
+        var booking = await db.Bookings.AsNoTracking()
+            .SingleOrDefaultAsync(
+                candidate => candidate.Id == parsed.BookingId && candidate.PatientId == patientId.Value, ct)
+            .WaitAsync(ct);
+        if (booking is null)
+            return Problem(404, "booking_not_found", "No booking with that id.");
+        if (booking.SlotStartsAtUtc <= now)
+            return Problem(409, "booking_not_active", "The booking is no longer upcoming.");
+
+        var body = parsed;
+        return await TransactionRetry.RunAsync(async () =>
+        {
+            await using var transaction = await db.Database
+                .BeginTransactionAsync(IsolationLevel.Serializable, ct).WaitAsync(ct);
+            try
+            {
+                await LockBookingForPaymentAsync(db, body.BookingId, ct);
+
+                var existing = await db.Payments.AsNoTracking()
+                    .SingleOrDefaultAsync(payment => payment.IdempotencyKey == key, ct)
+                    .WaitAsync(ct);
+                if (existing is not null)
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return existing.BookingId == body.BookingId
+                        ? Results.Json(ToPaymentResponse(existing), JsonOptions, statusCode: 201)
+                        : Problem(409, "idempotency_conflict", "This key was used for a different request.");
+                }
+
+                var active = await db.Payments.AsNoTracking()
+                    .AnyAsync(payment => payment.BookingId == body.BookingId
+                        && payment.Status != PaymentStatus.Failed
+                        && payment.Status != PaymentStatus.Expired, ct)
+                    .WaitAsync(ct);
+                if (active)
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(409, "payment_already_exists", "This booking already has a deposit payment.");
+                }
+
+                var payment = new Payment
+                {
+                    Id = ClinicId.New(),
+                    BookingId = body.BookingId,
+                    PatientId = patientId.Value,
+                    Provider = provider.Name,
+                    Status = PaymentStatus.Pending,
+                    AmountCentavos = deposit.Centavos,
+                    Currency = deposit.Currency,
+                    IdempotencyKey = key,
+                    CreatedAtUtc = now,
+                    UpdatedAtUtc = now,
+                };
+
+                CheckoutSession session;
+                try
+                {
+                    session = await provider.CreateCheckoutSessionAsync(payment, key, ct);
+                }
+                catch (Exception ex) when (IsProviderFailure(ex))
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(
+                        503, "payment_provider_unavailable",
+                        "The payment provider could not be reached. Try again shortly.");
+                }
+
+                payment.ProviderSessionId = session.ProviderSessionId;
+                payment.CheckoutUrl = session.CheckoutUrl;
+                db.Payments.Add(payment);
+                AuditTrail.Add(
+                    db, request, user, now, "payment.checkout_created", "Payment", payment.Id, payment.PatientId,
+                    new { payment.BookingId });
+
+                await db.SaveChangesAsync(ct).WaitAsync(ct);
+                await transaction.CommitAsync(ct).WaitAsync(ct);
+                return Results.Json(ToPaymentResponse(payment), JsonOptions, statusCode: 201);
+            }
+            catch (DbUpdateException ex)
+                when (ex.InnerException is PostgresException { SqlState: "23505" } violation)
+            {
+                await transaction.RollbackAsync(ct).WaitAsync(ct);
+                if (violation.ConstraintName == "UX_Payments_IdempotencyKey")
+                {
+                    var seen = await db.Payments.AsNoTracking()
+                        .SingleOrDefaultAsync(payment => payment.IdempotencyKey == key, ct)
+                        .WaitAsync(ct);
+                    if (seen is not null)
+                    {
+                        return seen.BookingId == body.BookingId
+                            ? Results.Json(ToPaymentResponse(seen), JsonOptions, statusCode: 201)
+                            : Problem(409, "idempotency_conflict", "This key was used for a different request.");
+                    }
+                }
+
+                return Problem(409, "payment_already_exists", "This booking already has a deposit payment.");
+            }
+        }, () => db.ChangeTracker.Clear(), ct);
+    }
+
+    private static async Task<IResult> GetPaymentAsync(
+        Guid id,
+        HttpRequest request,
+        ClaimsPrincipal user,
+        ClinicReadDbContext db,
+        ClinicDbContext writeDb,
+        ClinicTime clinicTime,
+        CancellationToken ct)
+    {
+        var payment = await db.Payments.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == id, ct)
+            .WaitAsync(ct);
+        if (payment is null || (!IsStaff(user) && payment.PatientId != PatientId(user)))
+            return Problem(404, "payment_not_found", "No payment with that id.");
+
+        AuditTrail.Add(
+            writeDb, request, user, clinicTime.UtcNow, "payment.viewed", "Payment", payment.Id, payment.PatientId);
+        await writeDb.SaveChangesAsync(ct).WaitAsync(ct);
+        return Results.Json(ToPaymentResponse(payment), JsonOptions);
+    }
+
+    private static async Task<IResult> ConfirmPaymentAsync(
+        Guid id,
+        HttpRequest request,
+        ClaimsPrincipal user,
+        ClinicDbContext db,
+        IPaymentProvider provider,
+        ClinicTime clinicTime,
+        CancellationToken ct)
+    {
+        if (!provider.IsConfigured)
+            return Problem(503, "payment_provider_unconfigured", "The payment provider is not configured on this service.");
+
+        var payment = await db.Payments.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == id, ct)
+            .WaitAsync(ct);
+        if (payment is null || (!IsStaff(user) && payment.PatientId != PatientId(user)))
+            return Problem(404, "payment_not_found", "No payment with that id.");
+        if (IsSettled(payment.Status))
+            return Results.Json(ToPaymentResponse(payment), JsonOptions);
+        if (payment.Status != PaymentStatus.Pending)
+            return Problem(409, "payment_not_confirmable", "This payment can no longer be confirmed.");
+        if (string.IsNullOrWhiteSpace(payment.ProviderSessionId))
+            return Problem(409, "payment_session_missing", "The payment has no provider checkout session.");
+
+        ProviderSessionState state;
+        try
+        {
+            state = await provider.GetSessionAsync(payment.ProviderSessionId, ct);
+        }
+        catch (Exception ex) when (IsProviderFailure(ex))
+        {
+            return Problem(
+                503, "payment_provider_unavailable",
+                "The payment provider could not be reached. Try again shortly.");
+        }
+
+        if (state.Status == PaymentStatus.Pending)
+            return Results.Json(ToPaymentResponse(payment), JsonOptions);
+        if (state.Status == PaymentStatus.Paid)
+        {
+            if (state.PaidAmountCentavos is { } paidAmount && paidAmount != payment.AmountCentavos)
+                return Problem(409, "payment_amount_mismatch", "The provider reported a different amount.");
+            if (string.IsNullOrWhiteSpace(state.ProviderPaymentId))
+                return Problem(
+                    503, "payment_provider_invalid_response",
+                    "The provider did not return a payment reference.");
+        }
+        else if (state.Status is not (PaymentStatus.Failed or PaymentStatus.Expired))
+        {
+            return Problem(
+                503, "payment_provider_invalid_response", "The provider returned an unknown status.");
+        }
+
+        return await TransactionRetry.RunAsync(async () =>
+        {
+            await using var transaction = await db.Database
+                .BeginTransactionAsync(IsolationLevel.Serializable, ct).WaitAsync(ct);
+            try
+            {
+                await LockPaymentAsync(db, id, ct);
+                var current = await db.Payments
+                    .SingleOrDefaultAsync(candidate => candidate.Id == id, ct)
+                    .WaitAsync(ct);
+                if (current is null)
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(404, "payment_not_found", "No payment with that id.");
+                }
+                if (IsSettled(current.Status))
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Results.Json(ToPaymentResponse(current), JsonOptions);
+                }
+                if (current.Status != PaymentStatus.Pending)
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(409, "payment_not_confirmable", "This payment can no longer be confirmed.");
+                }
+
+                var now = clinicTime.UtcNow;
+                var next = PaymentStateMachine.Transition(current.Status, state.Status);
+                current.Status = next;
+                current.UpdatedAtUtc = now;
+                current.Version += 1;
+                if (next == PaymentStatus.Paid)
+                {
+                    current.PaidAtUtc = now;
+                    current.ProviderPaymentId = state.ProviderPaymentId;
+                    db.PaymentLedgerEntries.Add(new PaymentLedgerEntry(
+                        ClinicId.New(),
+                        current.Id,
+                        current.BookingId,
+                        current.PatientId,
+                        PaymentLedgerEntry.DepositPaidKind,
+                        current.AmountCentavos,
+                        state.ProviderPaymentId,
+                        null,
+                        now));
+                }
+
+                var action = next == PaymentStatus.Paid
+                    ? "payment.paid"
+                    : next == PaymentStatus.Failed ? "payment.failed" : "payment.expired";
+                AuditTrail.Add(
+                    db, request, user, now, action, "Payment", current.Id, current.PatientId,
+                    new { current.BookingId });
+
+                await db.SaveChangesAsync(ct).WaitAsync(ct);
+                await transaction.CommitAsync(ct).WaitAsync(ct);
+                return Results.Json(ToPaymentResponse(current), JsonOptions);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await transaction.RollbackAsync(ct).WaitAsync(ct);
+                return Problem(409, "payment_conflict", "The payment changed. Retry the request.");
+            }
+        }, () => db.ChangeTracker.Clear(), ct);
+    }
+
+    private static async Task<IResult> RefundPaymentAsync(
+        Guid id,
+        HttpRequest request,
+        ClaimsPrincipal user,
+        ClinicDbContext db,
+        IPaymentProvider provider,
+        ClinicTime clinicTime,
+        CancellationToken ct)
+    {
+        var key = request.Headers["Idempotency-Key"].ToString();
+        if (string.IsNullOrWhiteSpace(key))
+            return Problem(400, "missing_idempotency_key", "Send an Idempotency-Key header.");
+        if (!provider.IsConfigured)
+            return Problem(503, "payment_provider_unconfigured", "The payment provider is not configured on this service.");
+
+        PaymentRefundRequest? parsed;
+        try
+        {
+            parsed = await JsonSerializer.DeserializeAsync<PaymentRefundRequest>(
+                request.Body, JsonOptions, ct);
+        }
+        catch (JsonException)
+        {
+            parsed = null;
+        }
+
+        if (parsed is null || parsed.AmountCentavos <= 0)
+            return Problem(400, "invalid_refund_amount", "amountCentavos must be a positive integer.");
+        var amountCentavos = parsed.AmountCentavos;
+
+        return await TransactionRetry.RunAsync(async () =>
+        {
+            await using var transaction = await db.Database
+                .BeginTransactionAsync(IsolationLevel.Serializable, ct).WaitAsync(ct);
+            try
+            {
+                await LockPaymentAsync(db, id, ct);
+                var payment = await db.Payments
+                    .SingleOrDefaultAsync(candidate => candidate.Id == id, ct)
+                    .WaitAsync(ct);
+                if (payment is null)
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(404, "payment_not_found", "No payment with that id.");
+                }
+
+                var prior = await db.PaymentLedgerEntries.AsNoTracking()
+                    .SingleOrDefaultAsync(entry => entry.IdempotencyKey == key, ct)
+                    .WaitAsync(ct);
+                if (prior is not null)
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return prior.PaymentId == id && prior.Kind == PaymentLedgerEntry.RefundKind
+                        ? Results.Json(ToPaymentResponse(payment), JsonOptions)
+                        : Problem(409, "idempotency_conflict", "This key was used for a different request.");
+                }
+
+                if (payment.Status is not (PaymentStatus.Paid or PaymentStatus.PartiallyRefunded))
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(409, "payment_not_refundable", "This payment has no refundable balance.");
+                }
+                if (amountCentavos > payment.AmountCentavos - payment.RefundedCentavos)
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(
+                        400, "invalid_refund_amount",
+                        "The refund is larger than the remaining paid amount.");
+                }
+                if (string.IsNullOrWhiteSpace(payment.ProviderPaymentId))
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(409, "payment_not_refundable", "The provider payment reference is missing.");
+                }
+
+                ProviderRefund refund;
+                try
+                {
+                    refund = await provider.RefundAsync(
+                        payment.ProviderPaymentId, amountCentavos, key, ct);
+                }
+                catch (Exception ex) when (IsProviderFailure(ex))
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(
+                        503, "payment_provider_unavailable",
+                        "The payment provider could not be reached. Try again shortly.");
+                }
+
+                var now = clinicTime.UtcNow;
+                var refundedTotal = payment.RefundedCentavos + amountCentavos;
+                var next = PaymentStateMachine.Transition(
+                    payment.Status,
+                    PaymentStateMachine.AfterRefund(payment.AmountCentavos, refundedTotal));
+                payment.Status = next;
+                payment.RefundedCentavos = refundedTotal;
+                payment.UpdatedAtUtc = now;
+                payment.Version += 1;
+
+                db.PaymentLedgerEntries.Add(new PaymentLedgerEntry(
+                    ClinicId.New(),
+                    payment.Id,
+                    payment.BookingId,
+                    payment.PatientId,
+                    PaymentLedgerEntry.RefundKind,
+                    -amountCentavos,
+                    refund.ProviderRefundId,
+                    key,
+                    now));
+                AuditTrail.Add(
+                    db, request, user, now, "payment.refunded", "Payment", payment.Id, payment.PatientId,
+                    new
+                    {
+                        payment.BookingId,
+                        amountCentavos,
+                        providerRefundId = refund.ProviderRefundId,
+                    });
+
+                await db.SaveChangesAsync(ct).WaitAsync(ct);
+                await transaction.CommitAsync(ct).WaitAsync(ct);
+                return Results.Json(ToPaymentResponse(payment), JsonOptions);
+            }
+            catch (DbUpdateException ex)
+                when (ex.InnerException is PostgresException { SqlState: "23505" } violation)
+            {
+                await transaction.RollbackAsync(ct).WaitAsync(ct);
+                db.ChangeTracker.Clear();
+                if (violation.ConstraintName == "UX_PaymentLedgerEntries_IdempotencyKey")
+                {
+                    var prior = await db.PaymentLedgerEntries.AsNoTracking()
+                        .SingleOrDefaultAsync(entry => entry.IdempotencyKey == key, ct)
+                        .WaitAsync(ct);
+                    if (prior is not null && prior.PaymentId == id && prior.Kind == PaymentLedgerEntry.RefundKind)
+                    {
+                        var current = await db.Payments.AsNoTracking()
+                            .SingleAsync(candidate => candidate.Id == id, ct)
+                            .WaitAsync(ct);
+                        return Results.Json(ToPaymentResponse(current), JsonOptions);
+                    }
+                }
+
+                return Problem(409, "idempotency_conflict", "This key was used for a different request.");
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await transaction.RollbackAsync(ct).WaitAsync(ct);
+                return Problem(409, "payment_conflict", "The payment changed. Retry the request.");
+            }
+        }, () => db.ChangeTracker.Clear(), ct);
+    }
+
     private static async Task<IResult> StartBookingArchiveAsync(
         BookingArchive archive,
         ClinicTime clinicTime,
@@ -869,6 +1324,44 @@ public static class ClinicApiEndpoints
             .ToListAsync(ct)
             .WaitAsync(ct);
         return JsonSerializer.Serialize(items, JsonOptions);
+    }
+
+    private static PaymentResponse ToPaymentResponse(Payment payment) =>
+        new(
+            payment.Id,
+            payment.BookingId,
+            payment.PatientId,
+            payment.Status,
+            payment.AmountCentavos,
+            payment.Currency,
+            payment.RefundedCentavos,
+            payment.CheckoutUrl,
+            payment.ProviderSessionId,
+            payment.CreatedAtUtc,
+            payment.PaidAtUtc);
+
+    private static bool IsSettled(string status) =>
+        status is PaymentStatus.Paid or PaymentStatus.PartiallyRefunded or PaymentStatus.Refunded;
+
+    private static bool IsProviderFailure(Exception exception) =>
+        exception is HttpRequestException
+            or TimeoutException
+            or Polly.Timeout.TimeoutRejectedException
+            or Polly.CircuitBreaker.BrokenCircuitException;
+
+    private static Task LockBookingForPaymentAsync(
+        ClinicDbContext db, Guid bookingId, CancellationToken ct)
+    {
+        var key = $"payment-booking:{bookingId:N}";
+        return db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtext({key}))", ct).WaitAsync(ct);
+    }
+
+    private static Task LockPaymentAsync(ClinicDbContext db, Guid paymentId, CancellationToken ct)
+    {
+        var key = $"payment:{paymentId:N}";
+        return db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtext({key}))", ct).WaitAsync(ct);
     }
 
     private static IResult Replay(IdempotencyRecord record, string hash) =>

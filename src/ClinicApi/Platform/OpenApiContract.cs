@@ -36,8 +36,12 @@ public static class OpenApiContract
                 }
 
                 var relativePath = context.Description.RelativePath ?? "";
-                if (string.Equals(context.Description.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase) &&
-                    relativePath.TrimEnd('/').EndsWith("v1/bookings", StringComparison.OrdinalIgnoreCase))
+                var isIdempotentPost =
+                    string.Equals(context.Description.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase) &&
+                    (relativePath.TrimEnd('/').EndsWith("v1/bookings", StringComparison.OrdinalIgnoreCase) ||
+                     relativePath.TrimEnd('/').EndsWith("v1/payments/checkout", StringComparison.OrdinalIgnoreCase) ||
+                     relativePath.TrimEnd('/').EndsWith("/refunds", StringComparison.OrdinalIgnoreCase));
+                if (isIdempotentPost)
                 {
                     operation.Parameters ??= new List<IOpenApiParameter>();
                     operation.Parameters.Add(new OpenApiParameter

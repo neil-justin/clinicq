@@ -5,6 +5,7 @@ using ClinicApi.Assistant;
 using ClinicApi.Bookings;
 using ClinicApi.Data;
 using ClinicApi.Domain;
+using ClinicApi.Payments;
 using ClinicApi.Platform;
 using ClinicApi.Security;
 using ClinicApi.Waitlist;
@@ -27,6 +28,7 @@ builder.Services.AddSingleton(services => ClinicTime.FromConfiguration(
     services.GetRequiredService<IConfiguration>()));
 builder.Services.AddClinicAuth(builder.Configuration);
 builder.Services.AddClinicResilience(builder.Configuration);
+builder.Services.AddClinicPayments(builder.Configuration, builder.Environment);
 builder.Services.AddClinicResponseCompression();
 builder.Services.AddGroqAssistant(builder.Configuration);
 builder.AddClinicObservability();

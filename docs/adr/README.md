@@ -26,6 +26,7 @@ record before changing a choice it covers.
 19. [Delivery gates and auth hardening](0019-delivery-gates.md)
 20. [Mutation testing, property tests, and automatic rollback](0020-proof-tests-and-rollback.md)
 10. [Relax agent permissions to config-file protection only](0010-relax-agent-permissions.md)
+21. [Payment ledger, hosted checkout, and provider adapter](0021-payments-ledger-and-provider.md)
 
 ## Adding a record
 
