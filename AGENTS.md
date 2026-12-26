@@ -47,6 +47,15 @@ Run the checks relevant to your change and report the commands and actual result
 4. Verify with the relevant commands. Report commands run, results, and any failures.
 5. Do not commit or push unless explicitly asked.
 
+## Branches
+
+- Conventional Branch 1.1.0: https://conventionalbranch.org/
+  `<type>/<description>`, e.g. `feat/payments-money-model-ledger`, `fix/zap-scan-ports`.
+- Types: `feature`/`feat`, `bugfix`/`fix`, `hotfix`, `release`, `chore`.
+- Description: lowercase letters, numbers, hyphens, and dots only; no uppercase,
+  underscores, spaces, leading/trailing or consecutive hyphens or dots.
+- Pick the type from the work, never your agent name.
+
 ## Commits
 
 - Atomic: one logical change per commit. Scaffold, implementation, and docs
