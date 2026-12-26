@@ -146,7 +146,9 @@ booking retry and time logic in nightly CI and uploads the report; see
 `.github/workflows/ci.yml` runs on pull requests and pushes; its production deploy waits
 for the new version, runs post-deploy smoke, and redeploys the previous image when smoke
 fails. `.github/workflows/nightly.yml` is the scheduled workflow for the HTTP booking
-journey, 10-minute soak and 60-VU spike load profiles, mutation report, and security scans.
+journey, 10-minute soak and 60-VU spike load profiles, mutation report, and security scans;
+a failure opens or updates a `nightly-failure` issue with the failed jobs and run link, and a
+passing run closes it.
 See ADR 0019 and [`docs/runbooks/auth.md`](docs/runbooks/auth.md) for token revocation and
 login throttle.
 
