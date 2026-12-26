@@ -16,6 +16,8 @@ client and the remaining operational tooling are still being added.
 - Offer cancelled slots to a waitlist from a background dispatcher, once per
   patient.
 - Keep staff and patient roles apart. A patient sees only their own bookings.
+- Take a booking deposit through a hosted checkout in PHP centavos, keep an append-only
+  payment ledger, confirm server-side, and refund partially or in full.
 - Revoke a user's tokens immediately with a token version, and throttle repeated login
   attempts per email with `Retry-After`.
 - Answer booking questions in plain language, using a function-calling model
@@ -157,6 +159,26 @@ git config core.hooksPath .githooks
 The pre-commit hook runs gitleaks on staged changes; gitleaks uses the local binary
 or the pinned Docker image when Docker is available. Full formatting checks stay in
 CI.
+
+## Payments
+
+Payments use PayMongo hosted checkout in test mode behind one `IPaymentProvider` adapter.
+Local and CI default to the fake adapter (`Payments:Provider=fake`); set
+`Payments:Provider=paymongo` and `Payments:SecretKey` to use the provider API. The deposit
+amount is server-side `Payments:DepositCentavos` in PHP centavos (default `50000`, PHP 500.00),
+and the redirect targets come from `Payments:SuccessUrl` and `Payments:CancelUrl`. Both
+redirects must be absolute URLs; local defaults use `http://localhost:4200/payments/return`
+and `http://localhost:4200/payments/cancel`. Production and staging must set real public URLs
+when PayMongo is selected, and the API rejects localhost redirects outside Development and
+Testing. Render stays on the fake provider until the web client has public return URLs; then
+switch it to `paymongo` with the secret and both URLs set. Each PayMongo session appends
+`paymentId` to the configured return URLs.
+
+Routes: `POST /v1/payments/checkout` (patient, `Idempotency-Key`), `GET /v1/payments/{id}`,
+`POST /v1/payments/{id}/confirm` (server asks the provider; the redirect is never trusted), and
+`POST /v1/payments/{id}/refunds` (staff, `Idempotency-Key`, partial or full). See
+[`docs/payments-threat-model.md`](docs/payments-threat-model.md) and
+[ADR 0021](docs/adr/0021-payments-ledger-and-provider.md).
 
 ## Operate
 
