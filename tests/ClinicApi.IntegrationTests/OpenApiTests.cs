@@ -46,5 +46,16 @@ public class OpenApiTests : IClassFixture<ClinicApiFactory>
         var schemas = components.GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("BookingRequest", out var request));
         Assert.True(request.GetProperty("properties").TryGetProperty("slotId", out _));
+
+        Assert.True(paths.TryGetProperty("/v1/payments/checkout", out var paymentCheckout));
+        var checkoutPost = paymentCheckout.GetProperty("post");
+        Assert.True(checkoutPost.TryGetProperty("security", out _));
+        Assert.Contains(
+            checkoutPost.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "Idempotency-Key");
+        Assert.True(paths.TryGetProperty("/v1/payments/{id}/refunds", out var paymentRefunds));
+        Assert.Contains(
+            paymentRefunds.GetProperty("post").GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("name").GetString() == "Idempotency-Key");
     }
 }
