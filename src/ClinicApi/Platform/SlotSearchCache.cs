@@ -98,7 +98,7 @@ public sealed class SlotSearchCache
             return new SlotSearchResult(cached.Body, cached.ETag, cached.Version, true, "STALE");
         }
 
-        var entry = await GetOrLoadAsync(key, query, version.Value, ct);
+        var entry = await GetOrLoadAsync(key, query, version.Value, minVersion, ct);
         return new SlotSearchResult(entry.Body, entry.ETag, entry.Version, false, "MISS");
     }
 
@@ -127,12 +127,13 @@ public sealed class SlotSearchCache
     }
 
     private async Task<SlotSearchEntry> GetOrLoadAsync(
-        string key, SlotSearchQuery query, long version, CancellationToken ct)
+        string key, SlotSearchQuery query, long version, long minVersion, CancellationToken ct)
     {
         var flightKey = $"{key}:v{version.ToString(CultureInfo.InvariantCulture)}";
         var lazy = _inflight.GetOrAdd(
             flightKey,
-            _ => new Lazy<Task<SlotSearchEntry>>(() => LoadAndCacheAsync(key, query, version)));
+            _ => new Lazy<Task<SlotSearchEntry>>(
+                () => LoadOrReuseAsync(key, query, version, minVersion)));
         try
         {
             return await lazy.Value.WaitAsync(ct);
@@ -142,6 +143,17 @@ public sealed class SlotSearchCache
             if (lazy.IsValueCreated && lazy.Value.IsCompleted)
                 _inflight.TryRemove(new KeyValuePair<string, Lazy<Task<SlotSearchEntry>>>(flightKey, lazy));
         }
+    }
+
+    private async Task<SlotSearchEntry> LoadOrReuseAsync(
+        string key, SlotSearchQuery query, long version, long minVersion)
+    {
+        // a request that saw a cache miss before this flight finished still reuses the written entry
+        var cached = await TryGetEntryAsync(key);
+        if (cached is not null && cached.Version == version && cached.Version >= minVersion)
+            return cached;
+
+        return await LoadAndCacheAsync(key, query, version);
     }
 
     private void RefreshInBackground(string key, SlotSearchQuery query, long version)
