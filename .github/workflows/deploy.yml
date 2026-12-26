@@ -1,0 +1,261 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+# Keep the package path stable if the repository is renamed to clinicq.
+env:
+  GHCR_IMAGE: ghcr.io/neil-justin/clinic-booking
+  COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  image:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          build-args: APP_VERSION=${{ github.event.workflow_run.head_sha }}
+          tags: |
+            ${{ env.GHCR_IMAGE }}:${{ github.event.workflow_run.head_sha }}
+            ${{ env.GHCR_IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan image before push
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ env.GHCR_IMAGE }}:${{ github.event.workflow_run.head_sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          version: v0.77.0
+
+      - name: Push image
+        id: push
+        env:
+          IMAGE: ${{ env.GHCR_IMAGE }}
+          VERSION: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          docker push "${IMAGE}:${VERSION}"
+          docker push "${IMAGE}:latest"
+          digest=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{.Manifest.Digest}}')
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign image digest
+        env:
+          IMAGE: ${{ env.GHCR_IMAGE }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Verify image signature
+        env:
+          IMAGE: ${{ env.GHCR_IMAGE }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cosign verify \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/deploy.yml@refs/heads/main" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "${IMAGE}@${DIGEST}"
+
+  load:
+    needs: [image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg19@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+        env:
+          POSTGRES_DB: clinic
+          POSTGRES_USER: clinic
+          POSTGRES_PASSWORD: clinic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U clinic -d clinic"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create read-only database role
+        run: |
+          docker run --rm --network host -v "$PWD/infra/postgres:/sql:ro" \
+            pgvector/pgvector:pg19@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837 \
+            psql "postgresql://clinic:clinic@127.0.0.1:5432/clinic" -v ON_ERROR_STOP=1 \
+            -v reader_password=clinic_reader -v database_name=clinic -f /sql/reader-role.sql
+
+      - name: Start the API image
+        run: |
+          signing_key=$(openssl rand -hex 32)
+          docker pull "${GHCR_IMAGE}:${COMMIT_SHA}"
+          docker run -d --name clinic-api --network host \
+            -e ASPNETCORE_URLS=http://127.0.0.1:8080 \
+            -e ConnectionStrings__Clinic='Host=127.0.0.1;Port=5432;Database=clinic;Username=clinic;Password=clinic' \
+            -e ConnectionStrings__ClinicReadOnly='Host=127.0.0.1;Port=5432;Database=clinic;Username=clinic_reader;Password=clinic_reader' \
+            -e Database__MigrateOnStartup=true \
+            -e Auth__SigningKey="$signing_key" \
+            "${GHCR_IMAGE}:${COMMIT_SHA}"
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          docker logs clinic-api
+          exit 1
+
+      - name: Seed load data
+        run: |
+          docker run --rm --network host -v "$PWD/load:/load:ro" \
+            pgvector/pgvector:pg19@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837 \
+            psql "postgresql://clinic:clinic@127.0.0.1:5432/clinic" -v ON_ERROR_STOP=1 -f /load/seed.sql
+
+      - name: Run k6 slot search load test
+        run: |
+          docker run --rm --network host -e BASE_URL=http://127.0.0.1:8080 \
+            -v "$PWD/load:/load:ro" \
+            grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276 \
+            run /load/slot-search.js
+
+  staging:
+    needs: [image, load]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: staging-deploy
+      cancel-in-progress: true
+    environment:
+      name: staging
+    steps:
+      - name: Redeploy the image this run pushed
+        id: deploy
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          image="${GHCR_IMAGE}:${COMMIT_SHA}"
+          response=$(curl --fail-with-body --silent --show-error --retry 3 "$DEPLOY_HOOK&imgURL=${image}")
+          echo "deploy_id=$(printf '%s' "$response" | jq -r '.deploy.id // empty')" >> "$GITHUB_OUTPUT"
+
+      - name: Wait until staging serves this commit
+        env:
+          BASE_URL: ${{ vars.STAGING_URL }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ vars.RENDER_STAGING_SERVICE_ID }}
+          DEPLOY_ID: ${{ steps.deploy.outputs.deploy_id }}
+        run: |
+          test -n "$BASE_URL" || { echo "set STAGING_URL repository or staging environment variable"; exit 1; }
+          test -n "$SERVICE_ID" || { echo "set RENDER_STAGING_SERVICE_ID repository variable"; exit 1; }
+          test -n "$DEPLOY_ID" || { echo "Render deploy hook did not return a deploy id"; exit 1; }
+          deadline=$((SECONDS + 720))
+          attempt=0
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            attempt=$((attempt + 1))
+            status=$(curl -fsS --connect-timeout 5 --max-time 10 \
+              -H "Authorization: Bearer $RENDER_API_KEY" \
+              "https://api.render.com/v1/services/$SERVICE_ID/deploys/$DEPLOY_ID" | jq -r '.status // "unknown"')
+            case "$status" in
+              update_failed|build_failed|canceled|deactivated)
+                echo "Render deploy $DEPLOY_ID ended with status $status"
+                exit 1
+                ;;
+            esac
+            body=$(curl -fsS --connect-timeout 5 --max-time 10 "$BASE_URL/health/ready" || true)
+            version=$(printf '%s' "$body" | jq -r '.version // empty' 2>/dev/null || true)
+            echo "attempt $attempt: deploy=$status version=${version:-none}"
+            if [ "$status" = "live" ] && [ "$version" = "${COMMIT_SHA}" ]; then exit 0; fi
+            sleep 5
+          done
+          echo "staging did not serve ${COMMIT_SHA} before timeout; last version=${version:-none}"
+          exit 1
+
+  production:
+    needs: [staging]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: true
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Capture the live production version
+        id: previous
+        env:
+          BASE_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          test -n "$BASE_URL" || { echo "set PRODUCTION_URL repository or production environment variable"; exit 1; }
+          body=$(curl -fsS --connect-timeout 5 --max-time 10 "${BASE_URL%/}/health/ready")
+          version=$(printf '%s' "$body" | jq -r '.version // empty')
+          [[ "$version" =~ ^[0-9a-f]{40}$ ]] || { echo "production readiness did not report a commit version: ${version:-none}"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Redeploy the image this run pushed
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          image="${GHCR_IMAGE}:${COMMIT_SHA}"
+          curl --fail-with-body --silent --show-error --retry 3 "$DEPLOY_HOOK&imgURL=${image}"
+
+      - name: Verify smoke and roll back on failure
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          NEW_VERSION: ${{ github.event.workflow_run.head_sha }}
+          PREVIOUS_VERSION: ${{ steps.previous.outputs.version }}
+        run: |
+          python3 scripts/deploy_check.py verify \
+            --base-url "$PRODUCTION_URL" \
+            --new-version "$NEW_VERSION" \
+            --previous-version "$PREVIOUS_VERSION" \
+            --image-repository "$GHCR_IMAGE" \
+            --timeout 600

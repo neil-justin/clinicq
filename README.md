@@ -143,9 +143,12 @@ slot queries return exactly the expected day range. Stryker mutation testing tar
 booking retry and time logic in nightly CI and uploads the report; see
 [`docs/mutation-testing.md`](docs/mutation-testing.md) and ADR 0020.
 
-`.github/workflows/ci.yml` runs on pull requests and pushes; its production deploy waits
-for the new version, runs post-deploy smoke, and redeploys the previous image when smoke
-fails. `.github/workflows/nightly.yml` is the scheduled workflow for the HTTP booking
+`.github/workflows/ci.yml` runs the verification gate on pull requests and pushes to
+`main`; slow whole-repo scans only run on pull requests that touch their inputs, and a
+superseded pull request run is cancelled. `.github/workflows/deploy.yml` runs after a
+successful `CI` run on `main`: it builds and signs the image, runs the load check, deploys
+to staging, and waits for the new version, runs post-deploy smoke, and redeploys the
+previous image when smoke fails. `.github/workflows/nightly.yml` is the scheduled workflow for the HTTP booking
 journey, 10-minute soak and 60-VU spike load profiles, mutation report, and security scans;
 a failure opens or updates a `nightly-failure` issue with the failed jobs and run link, and a
 passing run closes it.
