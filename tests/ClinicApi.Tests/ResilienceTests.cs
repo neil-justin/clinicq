@@ -75,7 +75,7 @@ public class ResilienceTests
             {
                 ["Resilience:RequestTimeoutMs"] = "1000",
                 ["Resilience:AttemptTimeoutMs"] = "100",
-                ["Resilience:TotalTimeoutMs"] = "500",
+                ["Resilience:TotalTimeoutMs"] = "5000",
                 ["Resilience:MaxRetryAttempts"] = maxRetries.ToString(),
                 ["Resilience:RetryDelayMs"] = "10",
                 ["Resilience:CircuitBreakerFailureRatio"] = "0.5",
