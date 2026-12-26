@@ -82,13 +82,9 @@ jobs:
           path: coverage
           if-no-files-found: ignore
 
-  integration-shards:
+  integration:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,40 +103,14 @@ jobs:
 
       - run: dotnet restore ClinicBooking.sln --locked-mode
 
-      - name: Build integration tests
-        run: dotnet build tests/ClinicApi.IntegrationTests --no-restore --nologo
-
-      - name: Run integration tests shard ${{ matrix.shard }}
-        env:
-          SHARD: ${{ matrix.shard }}
-          SHARDS: ${{ strategy.job-total }}
-        run: |
-          filter=$(dotnet test tests/ClinicApi.IntegrationTests --no-build --nologo --list-tests \
-            | python3 .github/scripts/shard-filter.py)
-          if [ -z "$filter" ]; then
-            echo "no test classes assigned to shard $SHARD"
-            exit 0
-          fi
-          echo "shard $SHARD filter: $filter"
-          dotnet test tests/ClinicApi.IntegrationTests --no-build --nologo \
-            --filter "$filter" \
-            --collect:"XPlat Code Coverage" --results-directory coverage
+      - run: dotnet test tests/ClinicApi.IntegrationTests --no-restore --nologo --collect:"XPlat Code Coverage" --results-directory coverage
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: coverage-integration-${{ matrix.shard }}
+          name: coverage-integration
           path: coverage
           if-no-files-found: ignore
-
-  integration:
-    needs: [integration-shards]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Require every integration shard to pass
-        run: test "${{ needs.integration-shards.result }}" = "success"
 
   lint:
     runs-on: ubuntu-latest
