@@ -23,6 +23,8 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<BookingEvent> BookingEvents => Set<BookingEvent>();
     public DbSet<AssistantDailyUsage> AssistantDailyUsage => Set<AssistantDailyUsage>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentLedgerEntry> PaymentLedgerEntries => Set<PaymentLedgerEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -92,6 +94,39 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
         modelBuilder.Entity<AuditLog>().HasIndex(entry => entry.PatientId);
 
         modelBuilder.Entity<AssistantDailyUsage>().HasKey(usage => new { usage.Caller, usage.DayUtc });
+
+        modelBuilder.Entity<Payment>().HasKey(payment => payment.Id);
+        modelBuilder.Entity<Payment>()
+            .Ignore(payment => payment.Amount)
+            .Ignore(payment => payment.Refunded)
+            .Ignore(payment => payment.Remaining);
+        modelBuilder.Entity<Payment>()
+            .Property(payment => payment.Version).HasDefaultValue(1L).IsConcurrencyToken();
+        modelBuilder.Entity<Payment>()
+            .HasIndex(payment => payment.IdempotencyKey)
+            .HasDatabaseName("UX_Payments_IdempotencyKey")
+            .IsUnique();
+        modelBuilder.Entity<Payment>()
+            .HasIndex(payment => payment.BookingId)
+            .HasDatabaseName("UX_Payments_ActiveBookingId")
+            .HasFilter("\"Status\" NOT IN ('failed', 'expired')")
+            .IsUnique();
+        modelBuilder.Entity<Payment>()
+            .HasIndex(payment => payment.PatientId)
+            .HasDatabaseName("IX_Payments_PatientId");
+
+        modelBuilder.Entity<PaymentLedgerEntry>().HasKey(entry => entry.Id);
+        modelBuilder.Entity<PaymentLedgerEntry>()
+            .HasOne<Payment>().WithMany().HasForeignKey(entry => entry.PaymentId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<PaymentLedgerEntry>()
+            .HasIndex(entry => new { entry.PaymentId, entry.OccurredAtUtc })
+            .HasDatabaseName("IX_PaymentLedgerEntries_PaymentId_OccurredAtUtc");
+        modelBuilder.Entity<PaymentLedgerEntry>()
+            .HasIndex(entry => entry.IdempotencyKey)
+            .HasDatabaseName("UX_PaymentLedgerEntries_IdempotencyKey")
+            .HasFilter("\"IdempotencyKey\" IS NOT NULL")
+            .IsUnique();
     }
 }
 
