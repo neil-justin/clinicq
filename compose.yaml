@@ -45,6 +45,10 @@ services:
       ConnectionStrings__ClinicReadOnly: Host=db;Port=5432;Database=clinic;Username=clinic_reader;Password=${CLINIC_READER_PASSWORD:-clinic_reader}
       ConnectionStrings__Redis: redis:6379
       Groq__ApiKey: ${GROQ_API_KEY:-}
+      Payments__Provider: ${PAYMENTS_PROVIDER:-fake}
+      Payments__SecretKey: ${PAYMONGO_SECRET_KEY:-}
+      Payments__SuccessUrl: ${PAYMENTS_SUCCESS_URL:-http://localhost:4200/payments/return}
+      Payments__CancelUrl: ${PAYMENTS_CANCEL_URL:-http://localhost:4200/payments/cancel}
       Auth__SigningKey: ${AUTH_SIGNING_KEY:?set AUTH_SIGNING_KEY to at least 32 characters}
       Clinic__TimeZone: ${CLINIC_TIMEZONE:-Asia/Manila}
     depends_on:

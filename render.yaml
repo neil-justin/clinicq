@@ -31,6 +31,15 @@ services:
         value: http/protobuf
       - key: Groq__ApiKey
         sync: false
+      - key: Payments__Provider
+        # keep fake until the web client has public return URLs
+        value: fake
+      - key: Payments__SecretKey
+        sync: false
+      - key: Payments__SuccessUrl
+        sync: false
+      - key: Payments__CancelUrl
+        sync: false
       - key: Auth__SigningKey
         sync: false
       - key: Groq__Model
