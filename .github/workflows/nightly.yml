@@ -295,3 +295,41 @@ jobs:
           exit-code: "1"
           format: table
           version: v0.77.0
+
+  notify:
+    needs: [e2e, load, mutation, scans]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NEEDS: ${{ toJSON(needs) }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      LABEL: nightly-failure
+    steps:
+      - name: Open or update the nightly failure issue
+        if: contains(needs.*.result, 'failure')
+        run: |
+          set -euo pipefail
+          failed=$(jq -r '[to_entries[] | select(.value.result == "failure") | .key] | join(", ")' <<< "$NEEDS")
+          body=$(printf 'Nightly workflow failed.\n\nFailed jobs: %s\nRun: %s\n' "$failed" "$RUN_URL")
+          gh label create "$LABEL" --description "Nightly workflow failure" --color d93f0b --force >/dev/null
+          number=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body "$body"
+            gh issue comment "$number" --body "Still failing: $RUN_URL"
+          else
+            gh issue create --title "Nightly workflow failed" --label "$LABEL" --body "$body"
+          fi
+
+      - name: Close the nightly failure issue when it passes
+        if: contains(needs.*.result, 'failure') == false && contains(needs.*.result, 'cancelled') == false
+        run: |
+          set -euo pipefail
+          gh label create "$LABEL" --description "Nightly workflow failure" --color d93f0b --force >/dev/null
+          for number in $(gh issue list --label "$LABEL" --state open --json number --jq '.[].number'); do
+            gh issue close "$number" --comment "Nightly workflow passed: $RUN_URL"
+          done
