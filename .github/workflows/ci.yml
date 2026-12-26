@@ -9,11 +9,53 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # Keep the package path stable if the repository is renamed to clinicq.
 env:
   GHCR_IMAGE: ghcr.io/neil-justin/clinic-booking
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      zap: ${{ steps.filter.outputs.zap }}
+      supply: ${{ steps.filter.outputs.supply }}
+      infra: ${{ steps.filter.outputs.infra }}
+      terraform: ${{ steps.filter.outputs.terraform }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Match changed files to job scopes
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            files=$(git diff --name-only "$BASE_SHA"...HEAD)
+          else
+            files=""
+          fi
+          matches() {
+            if [ "$EVENT_NAME" != "pull_request" ]; then echo true; return; fi
+            printf '%s\n' "$files" | grep -Eq "$1" && echo true || echo false
+          }
+          {
+            echo "backend=$(matches '^(src/|tests/|ClinicBooking\.sln$|global\.json$|(^|/)packages\.lock\.json$|\.github/workflows/ci\.yml$)')"
+            echo "zap=$(matches '^(src/|Dockerfile$|infra/postgres/|load/seed\.sql$|\.zap/|\.github/scripts/|\.github/workflows/ci\.yml$)')"
+            echo "supply=$(matches '(\.csproj$|ClinicBooking\.sln$|(^|/)packages\.lock\.json$|^\.github/(allowed-licenses|licenseurl-mappings)\.json$|\.github/workflows/ci\.yml$)')"
+            echo "infra=$(matches '^(infra/aws/|\.github/workflows/ci\.yml$)')"
+            echo "terraform=$(matches '^(terraform/|\.github/workflows/ci\.yml$)')"
+          } >> "$GITHUB_OUTPUT"
+
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -131,6 +173,8 @@ jobs:
           python3 -m unittest discover -s tests/python -v
 
   sast:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -199,6 +243,8 @@ jobs:
           python3 .github/scripts/check-vulnerabilities.py vulnerabilities.json
 
   supply-chain:
+    needs: changes
+    if: needs.changes.outputs.supply == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -287,6 +333,8 @@ jobs:
           path: coverage-report
 
   zap:
+    needs: changes
+    if: needs.changes.outputs.zap == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -351,7 +399,9 @@ jobs:
           docker_name: ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
           target: ${{ steps.scan-target.outputs.url }}
           rules_file_name: .zap/rules.tsv
-          cmd_options: "-i"
+          # Port 8080 is taken by the API on the host network; 8093 avoids the
+          # ZAP main-proxy bind failure. -T 2 fails fast if ZAP never comes up.
+          cmd_options: "-i -P 8093 -T 2"
           fail_action: true
           allow_issue_writing: false
           artifact_name: zap-baseline
@@ -674,6 +724,8 @@ jobs:
             --timeout 600
 
   infra:
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -695,7 +747,9 @@ jobs:
         run: uvx checkov --directory infra/aws --framework cloudformation --compact --soft-fail
 
   terraform:
+    needs: changes
     if: >-
+      needs.changes.outputs.terraform == 'true' &&
       github.actor != 'dependabot[bot]' &&
       (github.event_name == 'push' ||
        github.event.pull_request.head.repo.full_name == github.repository)
