@@ -12,6 +12,7 @@ update the consumer.
 | `ConnectionStrings__Clinic` | Neon role password | Render env var; migrations and writes through `ClinicDbContext` |
 | `ConnectionStrings__ClinicReadOnly` | Neon `clinic_reader` role password | Render env var; every read through `ClinicReadDbContext`: `GET /v1/slots`, `POST /v1/auth/token`, `GET /v1/bookings/{id}`, assistant lookups |
 | `Auth__SigningKey` | random 32+ byte value | Render env var, signs bearer tokens |
+| `Payments__WebhookSecret` | PayMongo dashboard webhook endpoint | Render env var; raw-body HMAC verification on `POST /v1/payments/webhooks/paymongo` |
 | `Groq__ApiKey` | Groq console | Render env var |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Grafana Cloud token | Render env var |
 | `RENDER_DEPLOY_HOOK` | Render deploy hook | GitHub Actions secret |
@@ -106,6 +107,32 @@ first read request; check **Logs** after calling `/v1/slots`.
    `POST /v1/auth/token` and confirm the new token reaches a protected route.
 5. Token lifetime is 60 minutes by default, so clients still holding an old token must
    sign in again. That is the intended effect of rotating the signing key.
+
+## Rotate the PayMongo webhook secret
+
+The webhook endpoint is registered manually in the PayMongo dashboard; app code never creates
+or updates it. Use the test-mode endpoint secret with `Payments__WebhookLivemode=false` and do
+not mix in a live-mode secret. Once deployed, the verifier accepts the new and one previous
+secret until that previous expiry, so both provider signatures are accepted during the
+overlap. Deliveries that arrive before the redeploy finishes can return `401` and are retried
+by PayMongo.
+
+1. In the PayMongo Dashboard (<https://dashboard.paymongo.com>), open **Developers → Webhooks**,
+   select the manually registered endpoint for the staging or production API
+   (`/v1/payments/webhooks/paymongo`), and rotate or regenerate its secret. Copy the new secret
+   from the dialog; never paste it into the repo or an incident record.
+2. On the staging Render service first, open **Environment** and **Edit**. Set
+   `Payments__WebhookPreviousSecret` to the current secret, set
+   `Payments__WebhookPreviousSecretExpiresAtUtc` to a short UTC overlap end (for example 24 hours
+   ahead, ISO 8601), replace `Payments__WebhookSecret` with the new secret, and choose
+   **Save and deploy**.
+3. Wait for the deploy to be live. In PayMongo, send a test webhook or trigger a test-mode
+   checkout; confirm the API returns `200` and logs no `invalid_webhook_signature` errors.
+4. After the overlap ends, remove `Payments__WebhookPreviousSecret` and
+   `Payments__WebhookPreviousSecretExpiresAtUtc` and deploy again. Prove old signatures are
+   rejected: send a request signed with the old secret and confirm it returns `401`.
+5. Repeat on the production Render service with fresh values. Record the date, environment, and
+   the `401` evidence in the change record; never record the secret values.
 
 ## When to adopt a secrets manager
 

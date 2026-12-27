@@ -156,6 +156,12 @@ public sealed class PayMongoProvider(HttpClient http, IOptions<PaymentsOptions> 
         return new ProviderRefund(refundId);
     }
 
+    public ProviderWebhookEvent VerifyWebhook(
+        byte[] rawBody,
+        string signatureHeader,
+        DateTimeOffset nowUtc) =>
+        PaymentWebhookVerifier.VerifyAndParse(rawBody, signatureHeader, _options, nowUtc);
+
     private static string ReturnUrl(string configuredUrl, Guid paymentId)
     {
         var builder = new UriBuilder(configuredUrl);
@@ -176,6 +182,7 @@ public static class PaymentsRegistration
         var section = configuration.GetSection("Payments");
         services.Configure<PaymentsOptions>(section);
         var payments = section.Get<PaymentsOptions>() ?? new PaymentsOptions();
+        PaymentWebhookVerifier.ParsePreviousExpiry(payments);
 
         if (string.Equals(payments.Provider, FakePaymentProvider.ProviderName, StringComparison.OrdinalIgnoreCase))
         {

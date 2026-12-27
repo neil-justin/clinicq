@@ -14,6 +14,31 @@ public sealed class PaymentsOptions
     public int AttemptTimeoutMs { get; set; } = 3000;
     public int TotalTimeoutMs { get; set; } = 6000;
     public int MaxRetryAttempts { get; set; } = 1;
+    public string WebhookSecret { get; set; } = "";
+    public string WebhookPreviousSecret { get; set; } = "";
+    public string? WebhookPreviousSecretExpiresAtUtc { get; set; }
+    public bool WebhookLivemode { get; set; }
+    public int WebhookTimestampToleranceSeconds { get; set; } = 300;
+    public PaymentWebhookOptions Webhook { get; set; } = new();
+    public PaymentReconciliationOptions Reconciliation { get; set; } = new();
+}
+
+public sealed class PaymentWebhookOptions
+{
+    public bool Enabled { get; set; } = true;
+    public int PollSeconds { get; set; } = 5;
+    public int MaxAttempts { get; set; } = 5;
+    public int BackoffSeconds { get; set; } = 2;
+    public int LeaseSeconds { get; set; } = 30;
+    public int BatchSize { get; set; } = 20;
+}
+
+public sealed class PaymentReconciliationOptions
+{
+    public bool Enabled { get; set; } = true;
+    public int PollSeconds { get; set; } = 30;
+    public int BatchSize { get; set; } = 20;
+    public int WindowHours { get; set; } = 24;
 }
 
 public sealed record CheckoutSession(string ProviderSessionId, string CheckoutUrl);
@@ -43,4 +68,9 @@ public interface IPaymentProvider
         long amountCentavos,
         string idempotencyKey,
         CancellationToken ct);
+
+    ProviderWebhookEvent VerifyWebhook(
+        byte[] rawBody,
+        string signatureHeader,
+        DateTimeOffset nowUtc);
 }

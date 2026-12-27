@@ -25,6 +25,7 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
     public DbSet<AssistantDailyUsage> AssistantDailyUsage => Set<AssistantDailyUsage>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentLedgerEntry> PaymentLedgerEntries => Set<PaymentLedgerEntry>();
+    public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -127,6 +128,20 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
             .HasDatabaseName("UX_PaymentLedgerEntries_IdempotencyKey")
             .HasFilter("\"IdempotencyKey\" IS NOT NULL")
             .IsUnique();
+        modelBuilder.Entity<PaymentLedgerEntry>()
+            .HasIndex(entry => entry.ProviderReference)
+            .HasDatabaseName("UX_PaymentLedgerEntries_RefundReference")
+            .HasFilter("\"Kind\" = 'refund' AND \"ProviderReference\" IS NOT NULL")
+            .IsUnique();
+
+        modelBuilder.Entity<PaymentWebhookEvent>().HasKey(entry => entry.Id);
+        modelBuilder.Entity<PaymentWebhookEvent>()
+            .HasIndex(entry => new { entry.Provider, entry.EventId })
+            .HasDatabaseName("UX_PaymentWebhookEvents_Provider_EventId")
+            .IsUnique();
+        modelBuilder.Entity<PaymentWebhookEvent>()
+            .HasIndex(entry => new { entry.ProcessedAtUtc, entry.DeadLetteredAtUtc, entry.NextAttemptAtUtc })
+            .HasDatabaseName("IX_PaymentWebhookEvents_Pending");
     }
 }
 

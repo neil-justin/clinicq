@@ -49,6 +49,8 @@ services:
       Payments__SecretKey: ${PAYMONGO_SECRET_KEY:-}
       Payments__SuccessUrl: ${PAYMENTS_SUCCESS_URL:-http://localhost:4200/payments/return}
       Payments__CancelUrl: ${PAYMENTS_CANCEL_URL:-http://localhost:4200/payments/cancel}
+      Payments__WebhookSecret: ${PAYMONGO_WEBHOOK_SECRET:-whsec_local_dev_placeholder}
+      Payments__WebhookLivemode: "false"
       Auth__SigningKey: ${AUTH_SIGNING_KEY:?set AUTH_SIGNING_KEY to at least 32 characters}
       Clinic__TimeZone: ${CLINIC_TIMEZONE:-Asia/Manila}
     depends_on:

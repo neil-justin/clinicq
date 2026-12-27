@@ -180,10 +180,27 @@ switch it to `paymongo` with the secret and both URLs set. Each PayMongo session
 `paymentId` to the configured return URLs.
 
 Routes: `POST /v1/payments/checkout` (patient, `Idempotency-Key`), `GET /v1/payments/{id}`,
-`POST /v1/payments/{id}/confirm` (server asks the provider; the redirect is never trusted), and
-`POST /v1/payments/{id}/refunds` (staff, `Idempotency-Key`, partial or full). See
-[`docs/payments-threat-model.md`](docs/payments-threat-model.md) and
-[ADR 0021](docs/adr/0021-payments-ledger-and-provider.md).
+`POST /v1/payments/{id}/confirm` (server asks the provider; the redirect is never trusted),
+`POST /v1/payments/{id}/refunds` (staff, `Idempotency-Key`, partial or full),
+`POST /v1/payments/webhooks/{provider}` (anonymous, raw-body HMAC-SHA256 verified), and
+`POST /v1/payments/webhooks/dead-letters/{id}/replay` (staff).
+
+Register the webhook endpoint manually in the PayMongo dashboard for events
+`checkout_session.payment.paid` and `payment.refund.updated`; app code never creates it. Set
+`Payments:WebhookSecret` to that endpoint's secret, `Payments:WebhookLivemode=false` for test
+mode, and `Payments:WebhookTimestampToleranceSeconds` (default 300). The endpoint verifies
+`Paymongo-Signature` before parsing, rejects stale signatures and `livemode` mismatches, dedupes
+on provider event id, answers unknown event types `2xx`, defers out-of-order events, parks
+failures in dead-letter state for staff replay, and stores identifiers and a payload hash only.
+Rotate the secret by setting `Payments:WebhookPreviousSecret` and
+`Payments:WebhookPreviousSecretExpiresAtUtc` beside the new secret until the overlap ends.
+`Payments:Webhook:Enabled` and `Payments:Reconciliation:Enabled` control the retry and periodic
+reconciliation workers; reconciliation applies missed provider confirmations and records
+mismatches on the `clinic.payments.drift` counter used by the drift alert. See
+[`docs/payments-threat-model.md`](docs/payments-threat-model.md),
+[ADR 0021](docs/adr/0021-payments-ledger-and-provider.md),
+[ADR 0022](docs/adr/0022-payment-webhooks-and-reconciliation.md), and the drift section in
+[`docs/runbooks/clinic-api.md`](docs/runbooks/clinic-api.md#clinicq-api-payment-reconciliation-drift).
 
 ## Operate
 

@@ -81,6 +81,46 @@ slot's notification is stuck behind a slow sender, a paused worker, or a poison 
 5. Record the lag, pending count, dead-letter count, and whether any message was lost. Do not
    copy payloads or error text that contain patient contact details into the incident record.
 
+## Clinicq API payment reconciliation drift
+
+Means the `clinic.payments.drift` counter increased (exported as `clinic_payments_drift_total`):
+a verified webhook event or the periodic reconciliation worker found a payment state or amount
+that disagrees with the provider, or an event was parked in webhook dead-letter state.
+
+1. Check the drift metric and confirm both payment workers are enabled:
+   `Payments:Webhook:Enabled` (poll default 5s) and `Payments:Reconciliation:Enabled`
+   (poll default 30s), with `Payments:WebhookSecret` set and a valid `Payments:WebhookLivemode`.
+2. In Grafana Explore, search the API logs for `Payment reconciliation pass failed.` or
+   `Payment webhook retry pass failed.` and open one trace by its `TraceId`; compare the
+   provider adapter spans with the payment lock wait.
+3. Against Neon, inspect the drift audit and dead-letter rows. Details carry identifiers only;
+   never select or record raw provider payloads or patient billing data:
+
+   ```sql
+   SELECT "Id", "EventId", "EventType", "Attempts", "ReceivedAtUtc", "LastError"
+   FROM "PaymentWebhookEvents"
+   WHERE "DeadLetteredAtUtc" IS NOT NULL
+   ORDER BY "ReceivedAtUtc" DESC
+   LIMIT 20;
+
+   SELECT "OccurredAtUtc", "ResourceId", "Details"
+   FROM "AuditLogs"
+   WHERE "Action" = 'payment.drift'
+   ORDER BY "OccurredAtUtc" DESC
+   LIMIT 20;
+   ```
+
+4. Replay a dead-lettered event by id with a staff token:
+   `POST /v1/payments/webhooks/dead-letters/{id}/replay` returns `204` and applies it through
+   the payment state machine, or parks it again if the conflict is still present.
+5. For a state or amount mismatch between `Payments` and the provider, compare the PayMongo
+   test-mode dashboard for the reported payment and refund references. Do not update
+   `Payments` or the append-only `PaymentLedgerEntries` by hand; record the drift, decide
+   whether a provider correction or a follow-up fix is needed, and keep money-affecting
+   decisions in a change record.
+6. Record the counter increase, drift code, dead-letter count, and replay outcome. Do not copy
+   webhook payloads or error text that contain patient billing details into the incident record.
+
 ## Security or AI incident
 
 If a credential leaks, AI tool misuse, suspicious agent command, unapproved
