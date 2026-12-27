@@ -18,6 +18,7 @@ EXEC_ERROR_STATES = {"Alerting", "Error", "OK"}
 DURATION_RE = re.compile(r"(\d+)([smhdw])")
 DURATION_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
 UID_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
+MAX_UID_LENGTH = 40
 
 
 def heading_slug(text: str) -> str:
@@ -107,6 +108,8 @@ def audit_grafana_rule(
     label = uid if isinstance(uid, str) and uid else f"rule[{index}]"
     if not isinstance(uid, str) or not UID_RE.fullmatch(uid):
         errors.append(f"{label}: uid must use lowercase letters, digits and hyphens")
+    elif len(uid) > MAX_UID_LENGTH:
+        errors.append(f"{label}: uid must be at most {MAX_UID_LENGTH} characters")
     elif uid in ctx["uids"]:
         errors.append(f"{label}: duplicate alert uid")
     else:
