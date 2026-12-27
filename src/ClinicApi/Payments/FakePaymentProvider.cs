@@ -1,15 +1,17 @@
 using System.Collections.Concurrent;
 using ClinicApi.Domain;
+using Microsoft.Extensions.Options;
 
 namespace ClinicApi.Payments;
 
 /// <summary>In-memory provider for local development and CI; no network or card data.</summary>
-public sealed class FakePaymentProvider : IPaymentProvider
+public sealed class FakePaymentProvider(IOptions<PaymentsOptions> options) : IPaymentProvider
 {
     public const string ProviderName = "fake";
 
     private sealed record SessionState(string Status, string? PaymentId, long AmountCentavos);
 
+    private readonly PaymentsOptions _options = options.Value;
     private readonly ConcurrentDictionary<string, SessionState> _sessions = new();
     private readonly ConcurrentDictionary<string, CheckoutSession> _checkoutByIdempotencyKey = new();
     private readonly ConcurrentDictionary<string, string> _refundsByIdempotencyKey = new();
@@ -91,6 +93,23 @@ public sealed class FakePaymentProvider : IPaymentProvider
             idempotencyKey, _ => $"re_fake_{ClinicId.New():N}");
         return Task.FromResult(new ProviderRefund(refundId));
     }
+
+    public ProviderWebhookEvent VerifyWebhook(
+        byte[] rawBody,
+        string signatureHeader,
+        DateTimeOffset nowUtc) =>
+        PaymentWebhookVerifier.VerifyAndParse(rawBody, signatureHeader, _options, nowUtc);
+
+    public string CreateWebhookSignatureHeader(
+        byte[] rawBody,
+        DateTimeOffset timestamp,
+        string? secret = null,
+        bool livemode = false) =>
+        PaymentWebhookSignature.Header(
+            secret ?? _options.WebhookSecret,
+            timestamp.ToUnixTimeSeconds(),
+            rawBody,
+            livemode);
 
     private void ThrowIfFailureRequested()
     {

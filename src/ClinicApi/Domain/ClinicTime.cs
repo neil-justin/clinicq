@@ -19,6 +19,8 @@ public sealed class ClinicTime
 
     public DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
+    public DateTimeOffset UtcNowOffset => _timeProvider.GetUtcNow();
+
     public static ClinicTime FromConfiguration(TimeProvider timeProvider, IConfiguration configuration)
     {
         var id = configuration["Clinic:TimeZone"];
