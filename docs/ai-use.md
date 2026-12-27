@@ -51,3 +51,4 @@ audit log. Backfill earlier work when its details are known.
 | Date | Phase/area | Tool/model | Purpose | Adopted scope | Verification / human check |
 | --- | --- | --- | --- | --- | --- |
 | YYYY-MM-DD | phase | tool / model | short purpose | files/commits | commands/results; owner |
+| 2026-12-27 | Feature slice layout | Command Code | Reorganize `src/ClinicApi` into vertical feature slices, split endpoint and contract files per slice, and enforce slice folders, slice namespaces and route placement in `ArchitectureTests` | `src/ClinicApi` slice folders and per-slice endpoint/contract files, `Api/HttpHelpers.cs`, `PaymentLocks`, `ArchitectureTests`, `AGENTS.md`, `docs/review-checklist.md`, `stryker-config.json`, `docs/mutation-testing.md` | `dotnet format --verify-no-changes`, warnings-as-error build, 144 unit tests, 145 integration tests; owner review pending |
