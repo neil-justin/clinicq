@@ -30,6 +30,7 @@ record before changing a choice it covers.
 22. [Payment webhooks, durable event inbox, and reconciliation](0022-payment-webhooks-and-reconciliation.md)
 23. [Automatic payment confirmation sweep](0023-automatic-payment-confirmation.md)
 24. [Cancellation refunds from a durable intent](0024-payment-cancellation-refunds.md)
+25. [Patient data export and erasure](0025-patient-data-export-and-erasure.md)
 
 ## Adding a record
 
