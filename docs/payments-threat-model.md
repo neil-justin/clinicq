@@ -1,17 +1,21 @@
 # Payment endpoint threat model
 
 Scope: `POST /v1/payments/checkout`, `GET /v1/payments/{id}`,
-`POST /v1/payments/{id}/confirm`, and `POST /v1/payments/{id}/refunds`.
+`POST /v1/payments/{id}/confirm`, `POST /v1/payments/{id}/refunds`,
+`POST /v1/payments/webhooks/{provider}`, and
+`POST /v1/payments/webhooks/dead-letters/{id}/replay`.
 
 ## Assets and trust boundaries
 
 - Card and wallet details stay on the provider's hosted checkout page, outside the API.
 - The API stores only payment identifiers, amount in PHP centavos, status, provider session
   and payment references, and refund references.
-- The patient or staff bearer token is untrusted input; the provider response is untrusted
-  input; the browser redirect is untrusted input.
-- `Payments:SecretKey` is a server secret supplied through environment configuration. It is
-  never returned, logged, or stored in the database.
+- The provider response and webhook request are untrusted input; the browser redirect is
+  untrusted input. The webhook endpoint is registered manually in the provider console, not
+  created by app code.
+- `Payments:SecretKey`, `Payments:WebhookSecret`, and `Payments:WebhookPreviousSecret` are
+  server secrets supplied through environment configuration. They are never returned, logged,
+  or stored in the database.
 
 ## Threats and mitigations
 
@@ -27,10 +31,17 @@ Scope: `POST /v1/payments/checkout`, `GET /v1/payments/{id}`,
 | Two requests race on the same booking or payment | Serializable transactions with advisory locks serialize checkout per booking and confirmation/refund per payment. Unique indexes enforce one active payment per booking and one idempotency key. |
 | Ledger is edited or deleted | A database trigger rejects `UPDATE` and `DELETE` on `PaymentLedgerEntries`. |
 | Sensitive data leaks through logs or errors | Errors use generic problem codes; audit details hold identifiers and amounts only, with no patient name or email. |
-| Duplicate or bogus status events | Webhook authentication, replay protection, and reconciliation are out of scope for this change; this flow confirms only by querying the provider. |
+| Forged, altered, or old webhook | Raw-body HMAC-SHA256 verification of `Paymongo-Signature` before parsing, test/live signature split, timestamp freshness window, constant-time compare, and a `livemode` guard; invalid signatures return `401`. |
+| Duplicate, replayed, or unknown webhook event | Unique `(Provider, EventId)` dedupe returns `2xx` without reprocessing; duplicate ledger refunds are prevented by a unique provider refund reference; unknown event types return `2xx` and have no side effects. |
+| Out-of-order or conflicting webhook events | Events apply only through the payment state machine under the payment lock; events whose payment is not ready are deferred, and events that conflict with local state are parked in dead-letter state and surfaced by the drift metric instead of overwriting money records. |
+| Anyone replays a dead-lettered event | Dead-letter replay requires the staff policy. |
+| Provider webhook payload leaks patient details | Raw webhook bodies are never stored; only identifiers, amounts, a payload hash, and error codes are kept. |
+| Local records drift from provider state | A periodic reconciliation worker compares payment state with the provider and applies missed confirmations through the same state machine; mismatches increment the `clinic.payments.drift` counter, add a drift audit row, and trigger an alert. |
+| Webhook secret rotation breaks delivery | The verifier accepts a previous secret only until its configured expiry; current secret is used for signing checks after the overlap. |
 
 ## Out of scope
 
 Live-mode keys and real money, stored cards, native wallet SDKs, fraud scoring, tax, payouts,
-multi-currency conversion, and provider webhook verification. Database administrators can
-still disable triggers; that is treated as trusted operator access.
+multi-currency conversion, automatic webhook endpoint registration, and provider payout
+reconciliation. Database administrators can still disable triggers; that is treated as trusted
+operator access.
