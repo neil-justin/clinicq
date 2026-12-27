@@ -16,6 +16,8 @@ public sealed class FakePaymentProvider(IOptions<PaymentsOptions> options) : IPa
     private readonly ConcurrentDictionary<string, CheckoutSession> _checkoutByIdempotencyKey = new();
     private readonly ConcurrentDictionary<string, string> _refundsByIdempotencyKey = new();
     private readonly ConcurrentQueue<ProviderRequest> _requests = new();
+    private TaskCompletionSource? _getSessionGate;
+    private int _getSessionGateRemaining;
     private Exception? _nextFailure;
 
     public string Name => ProviderName;
@@ -25,6 +27,14 @@ public sealed class FakePaymentProvider(IOptions<PaymentsOptions> options) : IPa
     public IReadOnlyList<ProviderRequest> Requests => _requests.ToArray();
 
     public void FailNext(Exception exception) => Interlocked.Exchange(ref _nextFailure, exception);
+
+    public void HoldNextGetSession(int callers)
+    {
+        _getSessionGateRemaining = Math.Max(1, callers);
+        Volatile.Write(
+            ref _getSessionGate,
+            new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+    }
 
     public void MarkPaid(string sessionId, string providerPaymentId, long? amountCentavos = null)
     {
@@ -68,16 +78,27 @@ public sealed class FakePaymentProvider(IOptions<PaymentsOptions> options) : IPa
         return Task.FromResult(session);
     }
 
-    public Task<ProviderSessionState> GetSessionAsync(string sessionId, CancellationToken ct)
+    public async Task<ProviderSessionState> GetSessionAsync(string sessionId, CancellationToken ct)
     {
         ThrowIfFailureRequested();
         _requests.Enqueue(new ProviderRequest("confirm", null));
 
+        var gate = Volatile.Read(ref _getSessionGate);
+        if (gate is not null)
+        {
+            if (Interlocked.Decrement(ref _getSessionGateRemaining) <= 0)
+            {
+                Interlocked.CompareExchange(ref _getSessionGate, null, gate);
+                gate.TrySetResult();
+            }
+            await gate.Task.WaitAsync(ct);
+        }
+
         if (!_sessions.TryGetValue(sessionId, out var session))
             throw new HttpRequestException("Fake checkout session not found.");
 
-        return Task.FromResult(new ProviderSessionState(
-            session.Status, session.PaymentId, session.AmountCentavos));
+        return new ProviderSessionState(
+            session.Status, session.PaymentId, session.AmountCentavos);
     }
 
     public Task<ProviderRefund> RefundAsync(
