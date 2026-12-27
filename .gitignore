@@ -17,13 +17,8 @@ StrykerOutput/
 *.tfplan
 terraform.tfvars
 
-# Understand-Anything: local analysis data; the published graph in .ua/ is tracked
-.ua/intermediate/
-.ua/cache/
-.ua/tmp/
-.ua/.trash-*/
-.ua/diff-overlay.json
-.ua/.update.lock
-.ua/.update.log
+# Understand-Anything: local analysis data; keep graph artifacts untracked
+.ua/
+.understand-anything/
 
 .wrangler/
