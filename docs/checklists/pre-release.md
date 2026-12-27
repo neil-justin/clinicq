@@ -65,5 +65,6 @@ not applicable otherwise.
 - [ ] All deliverables are committed and version-controlled (not local-only).
 - [ ] `docs/ai-use.md` records the tool/model, purpose, adopted scope, and human
       verification for AI-assisted work.
-- [ ] Relevant ADR/runbook/README updates are included.
+- [ ] Relevant ADR/runbook updates are included; `README.md` is updated when the overview,
+      architecture, tech stack, or local setup changes.
 - [ ] Release/rollback path is understood; the owner approves the release.

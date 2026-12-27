@@ -1,0 +1,56 @@
+@startuml
+' Clinicq optional deployments (C4 deployment diagram)
+' Render from repo root:
+'   docker run --rm -v "$PWD":/work -w /work plantuml/plantuml -tsvg docs/architecture-deployments.puml
+
+!include <C4/C4_Deployment>
+skinparam backgroundColor #FFFFFF
+HIDE_STEREOTYPE()
+
+UpdateElementStyle("node", $bgColor="#FFFFFF", $fontColor="#37474F", $borderColor="#78909C")
+UpdateElementStyle("container", $bgColor="#FFFFFF", $fontColor="#0D47A1", $borderColor="#1565C0")
+UpdateElementStyle("external_system", $bgColor="#FFFFFF", $fontColor="#8E1C1C", $borderColor="#C62828")
+AddRelTag("async", $lineStyle=DashedLine())
+
+System_Ext(ci, "GitHub Actions", "Assumes the AWS deploy role through OIDC and pushes the API image to ECR.", $sprite="img:icons/github.png{scale=0.25}")
+System_Ext(tf, "Terraform", "Render service and GitHub settings", $sprite="img:icons/terraform.png{scale=0.25}")
+
+Deployment_Node(cfn, "CloudFormation stack", "identity, network, data and compute nested stacks", $sprite="img:icons/cloudformation.png{scale=0.25}") {
+  Deployment_Node(identity, "Identity stack", "OIDC role, ECR repository, budget alarm", $sprite="img:icons/iam.png{scale=0.25}") {
+    Container(oidc, "GitHub OIDC role", "IAM role for main branch", "Only this repository's main branch can assume it.", $sprite="img:icons/iam.png{scale=0.25}")
+    Container(ecr, "ECR repository", "clinic-booking-api", "Holds the API image tags pushed by CI.", $sprite="img:icons/aws.png{scale=0.25}")
+  }
+
+  Deployment_Node(network, "Network stack", "VPC 10.20.0.0/16, two public subnets in two AZs", $sprite="img:icons/vpc.png{scale=0.25}") {
+    Container(alb, "Application Load Balancer", "HTTP listener on port 80", "Target group checks /health/ready.", $sprite="img:icons/aws.png{scale=0.25}")
+    Deployment_Node(compute, "Compute stack", "ECS Fargate service for the API, port 8080", $sprite="img:icons/fargate.png{scale=0.25}") {
+      Container(api_aws, "ASP.NET Core API", ".NET 10 task, 0.5 vCPU, 1 GB", "Same API image as production; migrates on startup.", $sprite="img:icons/dotnet.png{scale=0.25}")
+    }
+  }
+
+  Deployment_Node(data, "Data stack", "Single RDS PostgreSQL instance, private", $sprite="img:icons/rds.png{scale=0.25}") {
+    ContainerDb(db, "clinic database", "PostgreSQL, db.t4g.micro", "Same schema and pgvector extension; no backups.", $sprite="img:icons/postgresql.png{scale=0.25}")
+    Container(secrets, "Secrets Manager", "DB password and Npgsql connection string", "Injected into the API task at start.", $sprite="img:icons/secrets.png{scale=0.25}")
+  }
+
+  Container(logs, "CloudWatch Logs", "/ecs/clinic-api", "Task logs with 7-day retention.", $sprite="img:icons/cloudwatch.png{scale=0.25}")
+}
+
+Deployment_Node(kind, "kind cluster", "Local Kubernetes", $sprite="img:icons/kubernetes.png{scale=0.25}") {
+  Deployment_Node(argocd, "ArgoCD", "GitOps controller", $sprite="img:icons/argocd.png{scale=0.25}")
+  Deployment_Node(helm, "Helm release", "Chart for the API", $sprite="img:icons/helm.png{scale=0.25}") {
+    Container(api_kind, "ASP.NET Core API", ".NET 10 container", "Same API image and configuration as production.", $sprite="img:icons/dotnet.png{scale=0.25}")
+  }
+  Rel_R(argocd, helm, "Syncs", "GitOps")
+}
+
+Rel(ci, oidc, "Assumes role", "OIDC")
+Rel(ci, ecr, "Pushes image", "Docker/ECR")
+Rel(api_aws, ecr, "Pulls image", "ECR/HTTPS")
+Rel(alb, api_aws, "Forwards HTTP", "8080/HTTP")
+Rel_D(api_aws, db, "Reads and writes", "Npgsql/PostgreSQL 5432")
+Rel(secrets, api_aws, "Injects connection string", "Secrets Manager")
+Rel(api_aws, logs, "Writes logs", "awslogs")
+Rel(ci, api_kind, "Deploys image", "Docker/Helm")
+Rel(tf, ci, "Configures repository", "Terraform")
+@enduml

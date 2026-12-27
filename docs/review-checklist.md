@@ -70,7 +70,7 @@ reason, and human approval when accepting one.
 
 ## Configuration and secrets
 
-- Are new settings documented in `README.md` or the runbook?
+- Are new settings documented in `docs/runbooks/` or an ADR?
 - Are defaults safe for local, test, staging, and production?
 - Is anything confidential hardcoded or logged?
 - Are feature flags and rollback paths present for risky behavior?
