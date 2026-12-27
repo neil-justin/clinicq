@@ -2,7 +2,7 @@
   "stryker-config": {
     "project": "ClinicApi.csproj",
     "mutate": [
-      "**/Domain/ClinicTime.cs",
+      "**/Domain/Shared/ClinicTime.cs",
       "**/Domain/SlotSearch.cs",
       "**/Data/TransactionRetry.cs"
     ],
