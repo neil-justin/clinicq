@@ -10,6 +10,7 @@ using ClinicApi.Assistant;
 using ClinicApi.Bookings;
 using ClinicApi.Data;
 using ClinicApi.Domain;
+using ClinicApi.Patients;
 using ClinicApi.Payments;
 using ClinicApi.Platform;
 using ClinicApi.Security;
@@ -127,6 +128,15 @@ public static class ClinicApiEndpoints
             .Accepts<WaitlistRequest>("application/json")
             .Produces<WaitlistResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(ClinicAuth.PatientPolicy);
+        v1.MapGet("/patients/me/export", ExportPatientDataAsync)
+            .Produces(StatusCodes.Status200OK, null, "application/x-ndjson")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(ClinicAuth.PatientPolicy)
+            .WithRequestTimeout(TimeSpan.FromSeconds(30));
+        v1.MapDelete("/patients/me", ErasePatientDataAsync)
+            .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(ClinicAuth.PatientPolicy);
         v1.MapPost("/outbox/dead-letters/{id:guid}/replay", ReplayDeadLetterAsync)
@@ -483,7 +493,8 @@ public static class ClinicApiEndpoints
         if (slot is null)
             return Problem(404, "slot_not_found", "No slot with that id.");
 
-        var patientExists = await db.Patients.AnyAsync(patient => patient.Id == body.PatientId, ct).WaitAsync(ct);
+        var patientExists = await db.Patients.AnyAsync(
+            patient => patient.Id == body.PatientId && patient.ErasedAtUtc == null, ct).WaitAsync(ct);
         if (!patientExists)
             return Problem(404, "patient_not_found", "No patient with that id.");
 
@@ -584,7 +595,8 @@ public static class ClinicApiEndpoints
             return Problem(400, "invalid_body", "Body must contain patientId and doctorId.");
         if (parsed.PatientId != PatientId(user))
             return Problem(403, "forbidden", "Waitlist entries can only be created for the authenticated patient.");
-        if (!await db.Patients.AnyAsync(patient => patient.Id == parsed.PatientId, ct).WaitAsync(ct))
+        if (!await db.Patients.AnyAsync(
+                patient => patient.Id == parsed.PatientId && patient.ErasedAtUtc == null, ct).WaitAsync(ct))
             return Problem(404, "patient_not_found", "No patient with that id.");
         if (!await db.Doctors.AnyAsync(doctor => doctor.Id == parsed.DoctorId, ct).WaitAsync(ct))
             return Problem(404, "doctor_not_found", "No doctor with that id.");
@@ -600,6 +612,42 @@ public static class ClinicApiEndpoints
             new WaitlistResponse(entry.Id, entry.PatientId, entry.DoctorId, entry.CreatedAtUtc),
             JsonOptions,
             statusCode: 201);
+    }
+
+    private static async Task<IResult> ExportPatientDataAsync(
+        HttpRequest request,
+        ClaimsPrincipal user,
+        ClinicDbContext writeDb,
+        PatientDataLifecycle lifecycle,
+        ClinicTime clinicTime,
+        CancellationToken ct)
+    {
+        if (PatientId(user) is not { } patientId)
+            return Problem(403, "forbidden", "Only the patient can export their own data.");
+        var patient = await lifecycle.FindExportableAsync(patientId, ct);
+        if (patient is null)
+            return Problem(404, "patient_not_found", "No patient with that id.");
+
+        AuditTrail.Add(
+            writeDb, request, user, clinicTime.UtcNow, "patient.exported", "Patient", patientId, patientId);
+        await writeDb.SaveChangesAsync(ct).WaitAsync(ct);
+
+        return Results.Stream(
+            async stream => await lifecycle.StreamExportAsync(patient, stream, ct),
+            "application/x-ndjson");
+    }
+
+    private static async Task<IResult> ErasePatientDataAsync(
+        HttpRequest request,
+        ClaimsPrincipal user,
+        PatientDataLifecycle lifecycle,
+        CancellationToken ct)
+    {
+        if (PatientId(user) is not { } patientId)
+            return Problem(403, "forbidden", "Only the patient can erase their own data.");
+        return await lifecycle.EraseAsync(patientId, request, user, ct)
+            ? Results.NoContent()
+            : Problem(404, "patient_not_found", "No patient with that id.");
     }
 
     private static async Task<IResult> ReplayDeadLetterAsync(

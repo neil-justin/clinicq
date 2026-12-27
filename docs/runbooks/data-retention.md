@@ -14,6 +14,8 @@ a row stands as written until the database is restored from backup.
 | `booking.viewed` | `GET /v1/bookings/{id}` returns a booking | `Booking` | `PatientId` |
 | `booking.cancelled` | `DELETE /v1/bookings/{id}` commits | `Booking` | `PatientId` |
 | `waitlist.joined` | `POST /v1/waitlist` commits | `WaitlistEntry` | `PatientId` |
+| `patient.exported` | `GET /v1/patients/me/export` starts streaming | `Patient` | `PatientId` |
+| `patient.erased` | `DELETE /v1/patients/me` commits | `Patient` | `PatientId` |
 | `retention.purged` | every retention run commits | `Retention` | none |
 
 Each row carries `ActorId` (the token `sub`), `ActorRole` (`patient`, `staff`, or `system`),
@@ -86,6 +88,47 @@ Patient names and emails are not written to application logs; the waitlist notif
 uses `PatientId`. Notification delivery still needs the email and name in the outbox payload
 until dispatch, which is why processed outbox messages have a shorter retention window.
 
+## Patient export and erasure
+
+Patients export and erase their own data with a patient bearer token; staff receive `403` and
+anonymous callers `401`.
+
+```bash
+curl -sS "$BASE/v1/patients/me/export" \
+  -H "Authorization: Bearer <patient-token>"
+curl -sS -X DELETE "$BASE/v1/patients/me" \
+  -H "Authorization: Bearer <patient-token>"
+```
+
+`GET /v1/patients/me/export` returns `application/x-ndjson`: one JSON object per line, each with
+a `type` of `patient`, `booking`, `archivedBooking`, `waitlistEntry`, `bookingEvent`, `payment`,
+`paymentLedgerEntry`, `paymentCancellationIntent`, or `auditEvent`. Rows stream from the
+read-only database login in time order and are not buffered into one document; the endpoint
+writes a `patient.exported` audit row before it starts. An unknown or erased patient returns
+`404 patient_not_found`. The route allows up to 30 seconds and sets a 30 second database command
+timeout.
+
+`DELETE /v1/patients/me` is idempotent and returns `204`. In one transaction under the patient
+advisory lock it:
+
+- keeps the `Patients` row id, sets `Name` to `Erased patient`, replaces `Email` with
+  `erased-<patient-id>@erased.invalid`, and sets `ErasedAtUtc`;
+- deletes the patient's `Users` rows by `PatientId` or email, so issued tokens and login stop
+  working immediately;
+- deletes `Bookings` and `BookingsArchive` rows for the patient, releases their booked slots,
+  and deletes `Waitlist`, `BookingEvents`, and waitlist outbox or dead-letter rows whose payload
+  carries the patient's notification;
+- queues one `PaymentCancellationIntent` for each pending, paid, or partially refunded payment
+  on an erased booking that starts after now, using the same cancellation policy as
+  `DELETE /v1/bookings/{id}`, and records `payment.refund_queued` for each; the cancellation
+  worker later expires or refunds it;
+- retains `Payments`, `PaymentLedgerEntries`, existing and new cancellation intents, and
+  `AuditLogs` linked by the pseudonymous patient id, and writes one `patient.erased` audit row
+  with counts only.
+
+After erasure, `GET /v1/patients/me/export` returns `404`, and new bookings or waitlist entries
+for the erased patient return `404 patient_not_found`.
+
 ## Check the audit log
 
 As the database owner:
@@ -116,7 +159,9 @@ Expected error: `ERROR: AuditLogs is append-only`.
 - The trigger stops ordinary SQL updates and deletes, including from the owner. A database
   superuser can still drop the trigger or restore an older backup; ship audit rows to external
   append-only storage before claiming tamper evidence.
-- There is no legal hold, per-patient erase, or export endpoint yet.
+- There is no legal hold yet; erasure keeps the pseudonymous patient id on financial and audit
+  rows and cannot recall copies held by the payment provider. Released slots from erasure do not
+  notify waitlisted patients, and a very large export is bounded by the 30 second timeout.
 - Archiving keeps a second copy of booking identifiers and dates in `BookingsArchive`; it is not
   encrypted separately and has no hold or export path of its own.
 - Render free sleeps when idle. The worker runs when the service is awake and its first pass is
