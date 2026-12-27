@@ -1,0 +1,51 @@
+@startuml
+' Clinicq C4 container diagram
+' Render from repo root:
+'   docker run --rm -v "$PWD":/work -w /work plantuml/plantuml -tsvg docs/architecture.puml
+
+!include <C4/C4_Container>
+skinparam backgroundColor #FFFFFF
+HIDE_STEREOTYPE()
+
+UpdateElementStyle("person", $bgColor="#FFFFFF", $fontColor="#1B5E20", $borderColor="#2E7D32")
+UpdateElementStyle("container", $bgColor="#FFFFFF", $fontColor="#0D47A1", $borderColor="#1565C0")
+UpdateElementStyle("external_system", $bgColor="#FFFFFF", $fontColor="#8E1C1C", $borderColor="#C62828")
+UpdateBoundaryStyle("system", $bgColor="#F5F9FF", $fontColor="#0D47A1", $borderColor="#1565C0", $borderStyle=SolidLine())
+AddRelTag("async", $lineStyle=DashedLine())
+
+Person(patient, "Patient", "Books, reschedules and pays.")
+Person(staff, "Clinic staff", "Manages schedule and refunds.")
+
+System_Boundary(clinicq, "Clinicq") {
+  Container(web, "Angular web app", "Angular on Cloudflare Pages", "Patient and staff web app.", $sprite="img:icons/angular.png{scale=0.25}")
+  Container(android, "Flutter Android app", "Flutter/Dart, APK on GitHub Releases", "Patient Android app.", $sprite="img:icons/flutter.png{scale=0.25}")
+  Container(edge, "API edge worker", "Cloudflare Worker", "Caches public slot searches for 5 s; forwards API traffic.", $sprite="img:icons/cloudflare.png{scale=0.25}")
+  Container(api, "ASP.NET Core API", ".NET 10, ASP.NET Core on Render", "Booking, waitlist, payment and assistant endpoints; workers run in-process.", $sprite="img:icons/dotnet.png{scale=0.25}")
+  ContainerDb(db, "PostgreSQL + pgvector", "PostgreSQL on Neon", "Bookings, slots, ledger, audit log, outbox and clinic knowledge.", $sprite="img:icons/postgresql.png{scale=0.25}")
+  ContainerDb(cache, "Redis", "Redis on Layerbase", "Slot cache, version, rate limits and concurrency leases.", $sprite="img:icons/redis.png{scale=0.25}")
+}
+
+System_Ext(ai, "Groq", "Hosted LLM API; openai/gpt-oss-20b with tool calling.", $sprite="img:icons/groq.png{scale=0.25}")
+System_Ext(payments, "PayMongo hosted checkout", "Hosted checkout (test mode) for deposits and refunds.", $sprite="img:icons/paymongo.png{scale=0.25}")
+System_Ext(grafana, "Grafana Cloud", "OpenTelemetry traces and metrics, dashboards, alerts and uptime checks.", $sprite="img:icons/grafana.png{scale=0.25}")
+System_Ext(ci, "GitHub Actions", "CI/CD: xUnit, Testcontainers and k6 tests; Docker image to GHCR; deploy to Render.", $sprite="img:icons/github.png{scale=0.25}")
+
+Rel_D(patient, web, "Uses", "HTTPS")
+Rel_D(patient, android, "Uses", "HTTPS")
+Rel_D(staff, web, "Manages schedule", "HTTPS")
+Rel_D(web, edge, "Makes API requests", "JSON/HTTPS")
+Rel_D(android, edge, "Makes API requests", "JSON/HTTPS")
+Rel_D(edge, api, "Forwards requests", "HTTPS")
+Rel_D(api, db, "Reads and writes", "Npgsql/PostgreSQL")
+Rel_D(api, cache, "Caches, limits and leases", "RESP/TLS")
+Rel(api, ai, "Tool calls", "HTTPS")
+Rel(api, payments, "Creates checkout/refunds", "HTTPS")
+Rel_L(payments, api, "Sends webhooks", "HTTPS/HMAC", $tags="async")
+Rel(api, grafana, "Exports traces/metrics", "OTLP/HTTP")
+Rel_L(grafana, api, "Uptime check", "HTTPS", $tags="async")
+Rel(ci, api, "Deploys to Render", "Docker/GHCR", $tags="async")
+
+Lay_D(ai, payments)
+Lay_D(payments, grafana)
+Lay_D(grafana, ci)
+@enduml

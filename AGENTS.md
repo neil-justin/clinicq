@@ -6,7 +6,9 @@ information in tracked files, prompts, logs, issues, or commits.
 
 ## Sources of truth
 
-- `README.md`: architecture, setup, commands, and deployment.
+- `README.md`: portfolio overview for non-technical and recruiter readers: plain-language
+  architecture, tech stack, and local setup. Keep configuration, operations, and CI detail
+  out of it; those live in `docs/runbooks/`, `docs/adr/`, and this file.
 - `docs/adr/`: accepted decisions; index and template in `docs/adr/README.md`.
 - `docs/review-checklist.md`: review criteria and mandatory checks.
 - `docs/ai-guardrails.md`: OpenCode permissions, audit log, and sandbox limits.
@@ -29,7 +31,7 @@ Personal machine notes only; team rules belong in this file.
 - Unit tests: `dotnet test tests/ClinicApi.Tests --nologo`
 - Integration tests: `dotnet test tests/ClinicApi.IntegrationTests --nologo` (needs Docker)
 - Full suite: `dotnet test`
-- Local stack: `docker compose up --build`
+- Local stack: `docker compose --env-file .env.local up --build`
 - Infra templates: `uvx cfn-lint infra/aws/*.yaml -i W3002`
 - Infra policy check: `uvx checkov --directory infra/aws --framework cloudformation --compact --soft-fail`
 - Terraform format: `terraform fmt -check -recursive` (from `terraform/`)
@@ -97,8 +99,9 @@ goes, not how much of it to write.
   that need decoding.
 
 Important decisions go in `docs/adr/` using the template in `docs/adr/README.md`,
-including its `Use of AI` section. Update `README.md` or the runbook when
-behavior, configuration, or operations change.
+including its `Use of AI` section. Update the relevant runbook or ADR when
+behavior, configuration, or operations change; update `README.md` only when the
+overview, architecture, tech stack, or local setup changes.
 
 ## Behavioral testing
 
