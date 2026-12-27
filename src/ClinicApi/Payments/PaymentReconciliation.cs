@@ -85,8 +85,15 @@ public sealed class PaymentReconciliation(
                 case PaymentStatus.Pending:
                     if (local != PaymentStatus.Pending)
                     {
-                        RecordDrift(payment, now, "provider_state_pending", local);
-                        attemptDrifts += 1;
+                        var cancelled = local == PaymentStatus.Expired &&
+                            await db.PaymentCancellationIntents.AsNoTracking().AnyAsync(
+                                intent => intent.PaymentId == payment.Id && intent.CompletedAtUtc != null, ct)
+                                .WaitAsync(ct);
+                        if (!cancelled)
+                        {
+                            RecordDrift(payment, now, "provider_state_pending", local);
+                            attemptDrifts += 1;
+                        }
                     }
                     break;
                 case PaymentStatus.Paid:

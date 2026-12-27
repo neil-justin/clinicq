@@ -26,6 +26,7 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentLedgerEntry> PaymentLedgerEntries => Set<PaymentLedgerEntry>();
     public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
+    public DbSet<PaymentCancellationIntent> PaymentCancellationIntents => Set<PaymentCancellationIntent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -152,6 +153,26 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
         modelBuilder.Entity<PaymentWebhookEvent>()
             .HasIndex(entry => new { entry.ProcessedAtUtc, entry.DeadLetteredAtUtc, entry.NextAttemptAtUtc })
             .HasDatabaseName("IX_PaymentWebhookEvents_Pending");
+
+        modelBuilder.Entity<PaymentCancellationIntent>().HasKey(intent => intent.Id);
+        modelBuilder.Entity<PaymentCancellationIntent>()
+            .HasOne<Payment>().WithMany().HasForeignKey(intent => intent.PaymentId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<PaymentCancellationIntent>()
+            .HasIndex(intent => intent.PaymentId)
+            .HasDatabaseName("UX_PaymentCancellationIntents_PaymentId")
+            .IsUnique();
+        modelBuilder.Entity<PaymentCancellationIntent>()
+            .HasIndex(intent => new
+            {
+                intent.CompletedAtUtc,
+                intent.DeadLetteredAtUtc,
+                intent.NextAttemptAtUtc,
+                intent.LeaseUntilUtc,
+            })
+            .HasDatabaseName("IX_PaymentCancellationIntents_Pending")
+            .HasFilter("\"CompletedAtUtc\" IS NULL AND \"DeadLetteredAtUtc\" IS NULL");
+        modelBuilder.HasSequence<long>("PaymentCancellationFencingTokenSequence");
     }
 }
 
