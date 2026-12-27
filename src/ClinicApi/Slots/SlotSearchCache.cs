@@ -1,15 +1,15 @@
+using ClinicApi.Platform;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using ClinicApi.Api;
 using ClinicApi.Data;
 using ClinicApi.Domain;
 using Microsoft.EntityFrameworkCore;
 using StackExchange.Redis;
 
-namespace ClinicApi.Platform;
+namespace ClinicApi.Slots;
 
 public sealed record SlotSearchQuery(
     DateOnly Date,

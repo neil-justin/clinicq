@@ -97,6 +97,11 @@ goes, not how much of it to write.
   guarantees and why. If it needs a paragraph, the interface is too complicated.
 - Obvious beats clever: precise names, one pattern used everywhere, no one-liners
   that need decoding.
+- Source folders are feature slices. New endpoints, contracts, workflows, workers and
+  guards go in the owning slice (`Bookings`, `Payments`, `Slots`, `Waitlist`,
+  `Assistant`, `Patients`, ...), not in `Api/`, `Data/` or `Platform/`.
+  `ArchitectureTests` enforces the slice allowlist, slice namespaces, and that route
+  mapping lives only in slice `*Endpoints.cs` files.
 
 Important decisions go in `docs/adr/` using the template in `docs/adr/README.md`,
 including its `Use of AI` section. Update the relevant runbook or ADR when

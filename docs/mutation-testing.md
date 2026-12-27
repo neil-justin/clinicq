@@ -7,7 +7,7 @@ reading the nightly `mutation-report` artifact.
 
 Stryker mutates three source files against the unit suite:
 
-- `src/ClinicApi/Domain/ClinicTime.cs`
+- `src/ClinicApi/Domain/Shared/ClinicTime.cs`
 - `src/ClinicApi/Domain/SlotSearch.cs`
 - `src/ClinicApi/Data/TransactionRetry.cs`
 

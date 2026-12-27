@@ -1,6 +1,7 @@
+using ClinicApi.Data;
 using ClinicApi.Domain;
 
-namespace ClinicApi.Data;
+namespace ClinicApi.Bookings;
 
 public sealed class BookingArchiveWorker(
     IServiceScopeFactory scopes,

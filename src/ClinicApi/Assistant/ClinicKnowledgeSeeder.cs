@@ -1,8 +1,8 @@
-using ClinicApi.Assistant;
+using ClinicApi.Data;
 using ClinicApi.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace ClinicApi.Data;
+namespace ClinicApi.Assistant;
 
 public static class ClinicKnowledgeSeeder
 {

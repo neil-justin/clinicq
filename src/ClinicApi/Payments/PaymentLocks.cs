@@ -8,6 +8,13 @@ namespace ClinicApi.Payments;
 
 public static class PaymentLocks
 {
+    public static Task LockBookingForPaymentAsync(ClinicDbContext db, Guid bookingId, CancellationToken ct)
+    {
+        var key = $"payment-booking:{bookingId:N}";
+        return db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtext({key}))", ct).WaitAsync(ct);
+    }
+
     public static Task LockPaymentAsync(ClinicDbContext db, Guid paymentId, CancellationToken ct)
     {
         var key = $"payment:{paymentId:N}";

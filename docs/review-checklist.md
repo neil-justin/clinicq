@@ -49,6 +49,9 @@ reason, and human approval when accepting one.
 
 - Does the module have one clear responsibility and a small interface?
 - Are names and patterns consistent with the surrounding code?
+- Does the change keep endpoints, contracts, workflows and workers in the owning
+  feature slice (`ArchitectureTests` enforces slice folders, namespaces and route
+  placement)?
 - Are important decisions recorded in `docs/adr/` with context and consequences?
 - Is AI usage stated in the ADR's `Use of AI` section when relevant?
 
