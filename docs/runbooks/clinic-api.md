@@ -158,6 +158,49 @@ confirmation sweep is paused, backed off behind a provider outage, or stuck on a
 6. Record the lag, pending count, provider outcome, and whether any paid booking waited. Do not
    copy patient billing details into the incident record.
 
+## Clinicq API payment cancellation refund lag
+
+Means the oldest pending cancellation refund intent has waited more than 300 seconds past its
+due time (exported as `clinic_payments_cancellation_refund_lag_seconds`), so the cancellation
+worker is paused, backed off behind a provider outage, or stuck on a lease.
+
+1. Check the **Payment cancellation refund lag (s)** panel and confirm the cancellation worker
+   is enabled: `Payments:Cancellation:Enabled` is not `false`,
+   `Payments:Cancellation:PollSeconds` defaults to 5, and the worker settings are sane:
+   `Payments:Cancellation:BatchSize` (default 20), `Payments:Cancellation:LeaseSeconds` (30),
+   `Payments:Cancellation:BaseBackoffSeconds` (30),
+   `Payments:Cancellation:MaxBackoffSeconds` (300), and `Payments:Cancellation:MaxAttempts` (5).
+2. In Grafana Explore, search the API logs for `Payment cancellation sweep pass failed.` and
+   open one trace by its `TraceId`; compare the provider adapter spans with the payment lock
+   wait. A broken provider circuit breaker skips provider calls until its break duration passes.
+3. Against Neon, inspect unfinished intents, backoff times, leases, and dead letters:
+
+   ```sql
+   SELECT "Id", "PaymentId", "BookingId", "Attempts", "LastError", "CreatedAtUtc",
+          "NextAttemptAtUtc", "LeaseOwner", "LeaseUntilUtc", "DeadLetteredAtUtc"
+   FROM "PaymentCancellationIntents"
+   WHERE "CompletedAtUtc" IS NULL
+   ORDER BY COALESCE("NextAttemptAtUtc", "CreatedAtUtc")
+   LIMIT 20;
+   ```
+
+4. A row leased past `LeaseUntilUtc` is reclaimable by the next sweep; wait for
+   `Payments:Cancellation:LeaseSeconds` (default 30) before assuming the worker is stuck. An
+   intent that reaches `MaxAttempts` provider failures is parked with `DeadLetteredAtUtc`.
+   Replay a dead-lettered intent by id with a staff token:
+   `POST /v1/payments/cancellation-intents/{id}/replay` returns `204` and re-queues it with a
+   fresh attempt count.
+5. Check the payment and its ledger for the intent's `PaymentId`. A pending checkout is marked
+   expired as the cancellation outcome; a paid or partially refunded payment is refunded for
+   the remaining balance under the payment lock. A refund webhook or reconciliation confirms
+   settlement without writing a second ledger row. Do not update `Payments` or the append-only
+   `PaymentLedgerEntries` by hand.
+6. If a payment was charged after its checkout was marked expired, follow
+   [payment reconciliation drift](#clinicq-api-payment-reconciliation-drift), compare the
+   provider dashboard, and use the staff refund endpoint if a manual correction is needed.
+7. Record the lag, unfinished and dead-letter counts, provider outcome, and whether any refund
+   waited. Do not copy patient billing details into the incident record.
+
 ## Security or AI incident
 
 If a credential leaks, AI tool misuse, suspicious agent command, unapproved
