@@ -40,6 +40,14 @@ services:
         sync: false
       - key: Payments__CancelUrl
         sync: false
+      - key: Payments__WebhookSecret
+        sync: false
+      - key: Payments__WebhookLivemode
+        value: "false"
+      - key: Payments__WebhookPreviousSecret
+        sync: false
+      - key: Payments__WebhookPreviousSecretExpiresAtUtc
+        sync: false
       - key: Auth__SigningKey
         sync: false
       - key: Groq__Model

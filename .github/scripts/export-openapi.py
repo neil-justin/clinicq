@@ -30,6 +30,8 @@ def start_api(dll: Path, port: int) -> subprocess.Popen:
             "Outbox__Enabled": "false",
             "Retention__Enabled": "false",
             "Archive__Enabled": "false",
+            "Payments__Webhook__Enabled": "false",
+            "Payments__Reconciliation__Enabled": "false",
             "Traffic__RateLimit__Enabled": "false",
             "Traffic__Concurrency__Enabled": "false",
         }
