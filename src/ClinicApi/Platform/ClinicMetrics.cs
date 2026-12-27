@@ -22,5 +22,12 @@ public static class ClinicMetrics
             unit: "s",
             description: "Age in seconds of the oldest pending outbox message.");
 
+    public static readonly Counter<long> PaymentDrift =
+        Meter.CreateCounter<long>(
+            "clinic.payments.drift",
+            description: "Payment state or amount drift observed between local records and provider events or reconciliation.");
+
     public static void SetOutboxLag(double seconds) => _outboxLagSeconds = seconds;
+
+    public static void RecordPaymentDrift() => PaymentDrift.Add(1);
 }

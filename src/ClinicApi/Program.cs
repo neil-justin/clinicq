@@ -40,6 +40,10 @@ builder.Services.AddScoped<RetentionPurge>();
 builder.Services.AddHostedService<RetentionPurgeWorker>();
 builder.Services.AddScoped<BookingArchive>();
 builder.Services.AddHostedService<BookingArchiveWorker>();
+builder.Services.AddScoped<PaymentWebhookProcessor>();
+builder.Services.AddHostedService<PaymentWebhookRetryWorker>();
+builder.Services.AddScoped<PaymentReconciliation>();
+builder.Services.AddHostedService<PaymentReconciliationWorker>();
 builder.Services.AddSingleton<ClinicRedis>();
 builder.Services.AddSingleton<SlotSearchCache>(services =>
 {

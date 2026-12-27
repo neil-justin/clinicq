@@ -108,6 +108,17 @@ public static class ClinicApiEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .RequireAuthorization(ClinicAuth.StaffPolicy);
+        v1.MapPost("/payments/webhooks/{provider}", ReceivePaymentWebhookAsync)
+            .Produces(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        v1.MapPost("/payments/webhooks/dead-letters/{id:guid}/replay", ReplayPaymentWebhookDeadLetterAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(ClinicAuth.StaffPolicy);
         v1.MapPost("/waitlist", JoinWaitlistAsync)
             .Accepts<WaitlistRequest>("application/json")
             .Produces<WaitlistResponse>(StatusCodes.Status201Created)
@@ -1118,6 +1129,69 @@ public static class ClinicApiEndpoints
         }, () => db.ChangeTracker.Clear(), ct);
     }
 
+    private const int MaxWebhookBodyBytes = 1_048_576;
+
+    private static async Task<IResult> ReceivePaymentWebhookAsync(
+        string provider,
+        HttpRequest request,
+        IPaymentProvider paymentProvider,
+        IOptions<PaymentsOptions> options,
+        PaymentWebhookProcessor processor,
+        ClinicTime clinicTime,
+        CancellationToken ct)
+    {
+        if (!string.Equals(provider, paymentProvider.Name, StringComparison.OrdinalIgnoreCase))
+            return Problem(404, "payment_provider_not_found", "No payment provider with that name.");
+        if (string.IsNullOrWhiteSpace(options.Value.WebhookSecret))
+            return Problem(503, "payment_webhook_unconfigured", "The payment webhook secret is not configured on this service.");
+        if (request.ContentLength is > MaxWebhookBodyBytes)
+            return Problem(413, "webhook_too_large", "The webhook body is too large.");
+
+        byte[] rawBody;
+        try
+        {
+            using var buffer = new MemoryStream();
+            var chunk = new byte[8192];
+            int read;
+            while ((read = await request.Body.ReadAsync(chunk, ct)) > 0)
+            {
+                if (buffer.Length + read > MaxWebhookBodyBytes)
+                    return Problem(413, "webhook_too_large", "The webhook body is too large.");
+                buffer.Write(chunk, 0, read);
+            }
+            rawBody = buffer.ToArray();
+        }
+        catch (IOException)
+        {
+            return Problem(400, "invalid_webhook_body", "The webhook body could not be read.");
+        }
+
+        var signature = request.Headers["Paymongo-Signature"].ToString();
+        ProviderWebhookEvent webhookEvent;
+        try
+        {
+            webhookEvent = paymentProvider.VerifyWebhook(rawBody, signature, clinicTime.UtcNowOffset);
+        }
+        catch (PaymentWebhookException ex)
+        {
+            var status = ex.Code == "invalid_webhook_signature" ? 401 : 400;
+            return Problem(status, ex.Code, ex.Message);
+        }
+
+        var payloadHash = Convert.ToHexStringLower(SHA256.HashData(rawBody));
+        await processor.IngestAsync(paymentProvider.Name, webhookEvent, payloadHash, request, ct);
+        return Results.Ok();
+    }
+
+    private static async Task<IResult> ReplayPaymentWebhookDeadLetterAsync(
+        Guid id,
+        HttpRequest request,
+        PaymentWebhookProcessor processor,
+        CancellationToken ct) =>
+        await processor.ReplayDeadLetterAsync(id, request, ct)
+            ? Results.NoContent()
+            : Problem(404, "dead_letter_not_found", "No dead letter with that id.");
+
     private static async Task<IResult> StartBookingArchiveAsync(
         BookingArchive archive,
         ClinicTime clinicTime,
@@ -1357,12 +1431,8 @@ public static class ClinicApiEndpoints
             $"SELECT pg_advisory_xact_lock(hashtext({key}))", ct).WaitAsync(ct);
     }
 
-    private static Task LockPaymentAsync(ClinicDbContext db, Guid paymentId, CancellationToken ct)
-    {
-        var key = $"payment:{paymentId:N}";
-        return db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT pg_advisory_xact_lock(hashtext({key}))", ct).WaitAsync(ct);
-    }
+    private static Task LockPaymentAsync(ClinicDbContext db, Guid paymentId, CancellationToken ct) =>
+        PaymentLocks.LockPaymentAsync(db, paymentId, ct);
 
     private static IResult Replay(IdempotencyRecord record, string hash) =>
         record.RequestHash == hash

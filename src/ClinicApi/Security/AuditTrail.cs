@@ -35,4 +35,28 @@ public static class AuditTrail
             request.HttpContext.Items[CorrelationIdMiddleware.ItemKey] as string,
             details is null ? null : JsonSerializer.Serialize(details, JsonOptions)));
     }
+
+    public static void AddSystem(
+        ClinicDbContext db,
+        HttpRequest? request,
+        DateTime occurredAtUtc,
+        string actorRole,
+        string action,
+        string resourceType,
+        Guid? resourceId,
+        Guid? patientId,
+        object? details = null)
+    {
+        db.AuditLogs.Add(new AuditLog(
+            ClinicId.New(),
+            occurredAtUtc,
+            null,
+            actorRole,
+            action,
+            resourceType,
+            resourceId,
+            patientId,
+            request?.HttpContext.Items[CorrelationIdMiddleware.ItemKey] as string,
+            details is null ? null : JsonSerializer.Serialize(details, JsonOptions)));
+    }
 }
