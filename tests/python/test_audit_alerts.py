@@ -71,6 +71,14 @@ class AuditTests(unittest.TestCase):
         self.assertTrue(any("duplicate alert uid" in error for error in errors))
         self.assertTrue(any("duplicates the query and threshold" in error for error in errors))
 
+    def test_overlong_uid_is_rejected(self):
+        alerts = load_alerts()
+        alerts["alert_rules"][0]["uid"] = "a" * 41
+
+        errors = audit_alerts.audit(ROOT, alerts, load_check(), REPO_SLUG)
+
+        self.assertTrue(any("at most 40 characters" in error for error in errors))
+
     def test_missing_telemetry_cannot_be_silenced_on_probe_and_outbox(self):
         alerts = load_alerts()
         for rule in alerts["alert_rules"]:

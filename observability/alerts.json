@@ -390,7 +390,7 @@
       ]
     },
     {
-      "uid": "clinic-api-payment-cancellation-refund-lag",
+      "uid": "clinic-api-cancel-refund-lag",
       "title": "Clinicq API payment cancellation refund lag",
       "ruleGroup": "clinic-booking-api",
       "condition": "B",
