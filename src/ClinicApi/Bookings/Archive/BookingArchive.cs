@@ -1,8 +1,9 @@
 using System.Text.RegularExpressions;
+using ClinicApi.Data;
 using ClinicApi.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace ClinicApi.Data;
+namespace ClinicApi.Bookings;
 
 /// <summary>
 /// Detaches closed monthly Bookings partitions and moves their rows into BookingsArchive

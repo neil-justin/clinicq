@@ -9,6 +9,7 @@ using ClinicApi.Patients;
 using ClinicApi.Payments;
 using ClinicApi.Platform;
 using ClinicApi.Security;
+using ClinicApi.Slots;
 using ClinicApi.Waitlist;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;

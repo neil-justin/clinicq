@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json.Serialization;
 using ClinicApi.Data;
+using ClinicApi.Slots;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClinicApi.Platform;

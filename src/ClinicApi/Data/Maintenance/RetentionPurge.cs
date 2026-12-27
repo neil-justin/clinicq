@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ClinicApi.Bookings;
 using ClinicApi.Domain;
 using Microsoft.EntityFrameworkCore;
 

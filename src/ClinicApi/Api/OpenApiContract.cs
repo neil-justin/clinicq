@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi;
 
-namespace ClinicApi.Platform;
+namespace ClinicApi.Api;
 
 /// <summary>Declares bearer auth and the idempotency header in the generated OpenAPI contract.</summary>
 public static class OpenApiContract
