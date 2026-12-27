@@ -42,6 +42,7 @@ builder.Services.AddScoped<BookingArchive>();
 builder.Services.AddHostedService<BookingArchiveWorker>();
 builder.Services.AddScoped<PaymentWebhookProcessor>();
 builder.Services.AddHostedService<PaymentWebhookRetryWorker>();
+builder.Services.AddScoped<PaymentConfirmationSweep>();
 builder.Services.AddScoped<PaymentReconciliation>();
 builder.Services.AddHostedService<PaymentReconciliationWorker>();
 builder.Services.AddSingleton<ClinicRedis>();

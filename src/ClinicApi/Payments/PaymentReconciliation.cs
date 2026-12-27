@@ -6,11 +6,12 @@ using Microsoft.EntityFrameworkCore;
 namespace ClinicApi.Payments;
 
 /// <summary>
-/// Periodically compares local payment records with the provider's session state, applies
-/// missed confirmations through the payment state machine, and records drift for mismatches.
+/// Runs the leased confirmation sweep for pending checkout sessions, then compares recent
+/// non-pending payment records with provider state and records mismatches as drift.
 /// </summary>
 public sealed class PaymentReconciliation(
     ClinicDbContext db,
+    PaymentConfirmationSweep confirmationSweep,
     IPaymentProvider provider,
     IConfiguration configuration,
     ClinicTime clinicTime)
@@ -20,6 +21,7 @@ public sealed class PaymentReconciliation(
 
     public async Task<int> ReconcileOnceAsync(CancellationToken ct)
     {
+        await confirmationSweep.SweepOnceAsync(ct);
         if (!provider.IsConfigured)
             return 0;
 
@@ -28,7 +30,8 @@ public sealed class PaymentReconciliation(
         db.ChangeTracker.Clear();
         var candidates = await db.Payments.AsNoTracking()
             .Where(payment => payment.ProviderSessionId != null &&
-                (payment.Status == PaymentStatus.Pending || payment.UpdatedAtUtc >= cutoff))
+                payment.Status != PaymentStatus.Pending &&
+                payment.UpdatedAtUtc >= cutoff)
             .OrderByDescending(payment => payment.UpdatedAtUtc)
             .Select(payment => new { payment.Id, payment.ProviderSessionId })
             .Take(_batchSize)
