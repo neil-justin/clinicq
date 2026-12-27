@@ -26,6 +26,8 @@ namespace ClinicApi.Data.Migrations
 
             modelBuilder.HasSequence("OutboxFencingTokenSequence");
 
+            modelBuilder.HasSequence("PaymentCancellationFencingTokenSequence");
+
             modelBuilder.HasSequence("PaymentConfirmationFencingTokenSequence");
 
             modelBuilder.Entity("ClinicApi.Domain.ArchivedBooking", b =>
@@ -515,6 +517,64 @@ namespace ClinicApi.Data.Migrations
                     b.ToTable("Payments");
                 });
 
+            modelBuilder.Entity("ClinicApi.Domain.PaymentCancellationIntent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeadLetteredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("LeaseOwner")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("LeaseToken")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("LeaseUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PaymentCancellationIntents_PaymentId");
+
+                    b.HasIndex("CompletedAtUtc", "DeadLetteredAtUtc", "NextAttemptAtUtc", "LeaseUntilUtc")
+                        .HasDatabaseName("IX_PaymentCancellationIntents_Pending")
+                        .HasFilter("\"CompletedAtUtc\" IS NULL AND \"DeadLetteredAtUtc\" IS NULL");
+
+                    b.ToTable("PaymentCancellationIntents");
+                });
+
             modelBuilder.Entity("ClinicApi.Domain.PaymentLedgerEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -731,6 +791,15 @@ namespace ClinicApi.Data.Migrations
                         .WithMany()
                         .HasForeignKey("PatientId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ClinicApi.Domain.PaymentCancellationIntent", b =>
+                {
+                    b.HasOne("ClinicApi.Domain.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ClinicApi.Domain.PaymentLedgerEntry", b =>

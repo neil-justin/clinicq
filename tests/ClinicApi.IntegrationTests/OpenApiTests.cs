@@ -62,5 +62,8 @@ public class OpenApiTests : IClassFixture<ClinicApiFactory>
         Assert.True(paths.TryGetProperty(
             "/v1/payments/webhooks/dead-letters/{id}/replay", out var paymentDeadLetterReplay));
         Assert.True(paymentDeadLetterReplay.GetProperty("post").TryGetProperty("security", out _));
+        Assert.True(paths.TryGetProperty(
+            "/v1/payments/cancellation-intents/{id}/replay", out var cancellationReplay));
+        Assert.True(cancellationReplay.GetProperty("post").TryGetProperty("security", out _));
     }
 }

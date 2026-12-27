@@ -18,6 +18,8 @@ public sealed class FakePaymentProvider(IOptions<PaymentsOptions> options) : IPa
     private readonly ConcurrentQueue<ProviderRequest> _requests = new();
     private TaskCompletionSource? _getSessionGate;
     private int _getSessionGateRemaining;
+    private TaskCompletionSource? _refundGate;
+    private int _refundGateRemaining;
     private Exception? _nextFailure;
 
     public string Name => ProviderName;
@@ -33,6 +35,14 @@ public sealed class FakePaymentProvider(IOptions<PaymentsOptions> options) : IPa
         _getSessionGateRemaining = Math.Max(1, callers);
         Volatile.Write(
             ref _getSessionGate,
+            new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+    }
+
+    public void HoldNextRefund(int callers)
+    {
+        _refundGateRemaining = Math.Max(1, callers);
+        Volatile.Write(
+            ref _refundGate,
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
     }
 
@@ -101,7 +111,7 @@ public sealed class FakePaymentProvider(IOptions<PaymentsOptions> options) : IPa
             session.Status, session.PaymentId, session.AmountCentavos);
     }
 
-    public Task<ProviderRefund> RefundAsync(
+    public async Task<ProviderRefund> RefundAsync(
         string providerPaymentId,
         long amountCentavos,
         string idempotencyKey,
@@ -110,9 +120,20 @@ public sealed class FakePaymentProvider(IOptions<PaymentsOptions> options) : IPa
         ThrowIfFailureRequested();
         _requests.Enqueue(new ProviderRequest("refund", idempotencyKey));
 
+        var gate = Volatile.Read(ref _refundGate);
+        if (gate is not null)
+        {
+            if (Interlocked.Decrement(ref _refundGateRemaining) <= 0)
+            {
+                Interlocked.CompareExchange(ref _refundGate, null, gate);
+                gate.TrySetResult();
+            }
+            await gate.Task.WaitAsync(ct);
+        }
+
         var refundId = _refundsByIdempotencyKey.GetOrAdd(
             idempotencyKey, _ => $"re_fake_{ClinicId.New():N}");
-        return Task.FromResult(new ProviderRefund(refundId));
+        return new ProviderRefund(refundId);
     }
 
     public ProviderWebhookEvent VerifyWebhook(

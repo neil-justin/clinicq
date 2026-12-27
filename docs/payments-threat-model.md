@@ -2,8 +2,9 @@
 
 Scope: `POST /v1/payments/checkout`, `GET /v1/payments/{id}`,
 `POST /v1/payments/{id}/confirm`, `POST /v1/payments/{id}/refunds`,
-`POST /v1/payments/webhooks/{provider}`, and
-`POST /v1/payments/webhooks/dead-letters/{id}/replay`.
+`POST /v1/payments/webhooks/{provider}`,
+`POST /v1/payments/webhooks/dead-letters/{id}/replay`,
+`POST /v1/payments/cancellation-intents/{id}/replay`, and booking cancellation.
 
 ## Assets and trust boundaries
 
@@ -40,6 +41,12 @@ Scope: `POST /v1/payments/checkout`, `GET /v1/payments/{id}`,
 | A paid deposit is never confirmed because the client closes the browser | Webhooks are the primary path; the leased confirmation sweep also asks the provider for pending session state, applies paid/failed/expired through the payment state machine under the payment lock, expires stale sessions, and backs off provider failures. A concurrent `/confirm` and sweep write one ledger row. |
 | A stuck lease or provider outage spins the sweep | Pending payments carry a lease with a fencing token, bounded batch, exponential backoff, a stale-session expiry, and a provider circuit breaker; overdue work is exported as `clinic.payments.confirmation_lag` and alerted on. |
 | Webhook secret rotation breaks delivery | The verifier accepts a previous secret only until its configured expiry; current secret is used for signing checks after the overlap. |
+| Provider outage blocks booking cancellation | Cancellation commits booking removal, audit, and a durable cancellation intent in one transaction without calling the provider; a leased worker expires the pending checkout or refunds the remaining deposit later. |
+| Duplicate worker claims refund twice | Intents carry a lease with a fencing token, the worker locks the payment, a deterministic provider idempotency key is reused, and unique ledger idempotency and provider-reference indexes allow one refund row. |
+| Checkout completes while cancellation is processed | The worker re-reads payment state under the payment lock and provider session response; a paid session moves through the state machine and is refunded instead of expiring the payment. |
+| A later cancellation exception is refunded automatically | The server policy only queues a refund when the booking is cancelled before its start time; later exceptions stay with the staff-only manual refund endpoint. |
+| Anyone replays a dead-lettered cancellation intent | Cancellation-intent dead-letter replay requires the staff policy. |
+| Cancellation refunds drift or stall silently | Provider failures use bounded backoff and the provider breaker, exhausted attempts park in dead-letter state, and overdue intents export `clinic.payments.cancellation_refund_lag` with an alert and runbook link. |
 
 ## Out of scope
 

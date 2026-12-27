@@ -119,6 +119,10 @@ public static class ClinicApiEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(ClinicAuth.StaffPolicy);
+        v1.MapPost("/payments/cancellation-intents/{id:guid}/replay", ReplayPaymentCancellationIntentAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(ClinicAuth.StaffPolicy);
         v1.MapPost("/waitlist", JoinWaitlistAsync)
             .Accepts<WaitlistRequest>("application/json")
             .Produces<WaitlistResponse>(StatusCodes.Status201Created)
@@ -637,6 +641,7 @@ public static class ClinicApiEndpoints
         await using var transaction = await db.Database.BeginTransactionAsync(ct).WaitAsync(ct);
         try
         {
+            await LockBookingForPaymentAsync(db, id, ct);
             var deleted = await db.Bookings
                 .Where(existing => existing.Id == id && existing.SlotStartsAtUtc == booking.SlotStartsAtUtc)
                 .ExecuteDeleteAsync(ct)
@@ -689,6 +694,34 @@ public static class ClinicApiEndpoints
             AuditTrail.Add(
                 db, request, user, now, "booking.cancelled", "Booking", booking.Id, booking.PatientId,
                 new { booking.SlotId });
+
+            if (PaymentCancellationPolicy.Covers(booking.SlotStartsAtUtc, now))
+            {
+                var payments = await db.Payments.AsNoTracking()
+                    .Where(payment => payment.BookingId == id)
+                    .ToListAsync(ct)
+                    .WaitAsync(ct);
+                foreach (var payment in payments)
+                {
+                    if (!PaymentCancellationPolicy.RequiresProviderAction(payment))
+                        continue;
+                    var intent = new PaymentCancellationIntent
+                    {
+                        Id = ClinicId.New(),
+                        PaymentId = payment.Id,
+                        BookingId = payment.BookingId,
+                        PatientId = payment.PatientId,
+                        CreatedAtUtc = now,
+                        UpdatedAtUtc = now,
+                        NextAttemptAtUtc = now,
+                    };
+                    db.PaymentCancellationIntents.Add(intent);
+                    AuditTrail.Add(
+                        db, request, user, now, "payment.refund_queued", "PaymentCancellationIntent",
+                        intent.Id, payment.PatientId,
+                        new { payment.Id, payment.BookingId, payment.Status });
+                }
+            }
 
             await db.SaveChangesAsync(ct).WaitAsync(ct);
             await transaction.CommitAsync(ct).WaitAsync(ct);
@@ -1189,6 +1222,14 @@ public static class ClinicApiEndpoints
         PaymentWebhookProcessor processor,
         CancellationToken ct) =>
         await processor.ReplayDeadLetterAsync(id, request, ct)
+            ? Results.NoContent()
+            : Problem(404, "dead_letter_not_found", "No dead letter with that id.");
+
+    private static async Task<IResult> ReplayPaymentCancellationIntentAsync(
+        Guid id,
+        PaymentCancellationSweep sweep,
+        CancellationToken ct) =>
+        await sweep.ReplayDeadLetterAsync(id, ct)
             ? Results.NoContent()
             : Problem(404, "dead_letter_not_found", "No dead letter with that id.");
 

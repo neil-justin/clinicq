@@ -9,6 +9,7 @@ public static class ClinicMetrics
     private static readonly Meter Meter = new(MeterName);
     private static double _outboxLagSeconds;
     private static double _paymentConfirmationLagSeconds;
+    private static double _paymentCancellationRefundLagSeconds;
 
     public static readonly Counter<long> BookingsCreated =
         Meter.CreateCounter<long>("clinic.bookings.created", description: "Bookings created successfully.");
@@ -35,10 +36,20 @@ public static class ClinicMetrics
             unit: "s",
             description: "Seconds past due of the oldest pending payment checkout session awaiting confirmation.");
 
+    public static readonly ObservableGauge<double> PaymentCancellationRefundLag =
+        Meter.CreateObservableGauge(
+            "clinic.payments.cancellation_refund_lag",
+            () => _paymentCancellationRefundLagSeconds,
+            unit: "s",
+            description: "Seconds past due of the oldest cancellation refund intent awaiting processing.");
+
     public static void SetOutboxLag(double seconds) => _outboxLagSeconds = seconds;
 
     public static void SetPaymentConfirmationLag(double seconds) =>
         _paymentConfirmationLagSeconds = seconds;
+
+    public static void SetPaymentCancellationRefundLag(double seconds) =>
+        _paymentCancellationRefundLagSeconds = seconds;
 
     public static void RecordPaymentDrift() => PaymentDrift.Add(1);
 }

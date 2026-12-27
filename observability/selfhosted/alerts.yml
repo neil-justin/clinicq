@@ -46,3 +46,15 @@ groups:
         annotations:
           summary: "The oldest pending payment checkout session is more than 300 seconds past its confirmation sweep."
           runbook_url: "https://github.com/neil-justin/clinicq/blob/main/docs/runbooks/clinic-api.md#clinicq-api-payment-confirmation-lag"
+      - alert: ClinicApiPaymentCancellationRefundLag
+        expr: |
+          max(clinic_payments_cancellation_refund_lag_seconds{
+            service_name="clinic-booking-api"
+          }) > 300
+        for: 5m
+        labels:
+          severity: warning
+          service: clinic-booking-api
+        annotations:
+          summary: "The oldest pending cancellation refund intent is more than 300 seconds past its due time."
+          runbook_url: "https://github.com/neil-justin/clinicq/blob/main/docs/runbooks/clinic-api.md#clinicq-api-payment-cancellation-refund-lag"
