@@ -8,6 +8,7 @@ public static class ClinicMetrics
 
     private static readonly Meter Meter = new(MeterName);
     private static double _outboxLagSeconds;
+    private static double _paymentConfirmationLagSeconds;
 
     public static readonly Counter<long> BookingsCreated =
         Meter.CreateCounter<long>("clinic.bookings.created", description: "Bookings created successfully.");
@@ -27,7 +28,17 @@ public static class ClinicMetrics
             "clinic.payments.drift",
             description: "Payment state or amount drift observed between local records and provider events or reconciliation.");
 
+    public static readonly ObservableGauge<double> PaymentConfirmationLag =
+        Meter.CreateObservableGauge(
+            "clinic.payments.confirmation_lag",
+            () => _paymentConfirmationLagSeconds,
+            unit: "s",
+            description: "Seconds past due of the oldest pending payment checkout session awaiting confirmation.");
+
     public static void SetOutboxLag(double seconds) => _outboxLagSeconds = seconds;
+
+    public static void SetPaymentConfirmationLag(double seconds) =>
+        _paymentConfirmationLagSeconds = seconds;
 
     public static void RecordPaymentDrift() => PaymentDrift.Add(1);
 }
