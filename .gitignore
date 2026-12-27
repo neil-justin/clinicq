@@ -10,6 +10,7 @@ __pycache__/
 
 BenchmarkDotNet.Artifacts/
 StrykerOutput/
+backup/
 
 .terraform/
 *.tfstate
