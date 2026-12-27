@@ -36,7 +36,9 @@ Scope: `POST /v1/payments/checkout`, `GET /v1/payments/{id}`,
 | Out-of-order or conflicting webhook events | Events apply only through the payment state machine under the payment lock; events whose payment is not ready are deferred, and events that conflict with local state are parked in dead-letter state and surfaced by the drift metric instead of overwriting money records. |
 | Anyone replays a dead-lettered event | Dead-letter replay requires the staff policy. |
 | Provider webhook payload leaks patient details | Raw webhook bodies are never stored; only identifiers, amounts, a payload hash, and error codes are kept. |
-| Local records drift from provider state | A periodic reconciliation worker compares payment state with the provider and applies missed confirmations through the same state machine; mismatches increment the `clinic.payments.drift` counter, add a drift audit row, and trigger an alert. |
+| Local records drift from provider state | The reconciliation worker runs a leased confirmation sweep for pending sessions and compares recent non-pending payments with the provider; mismatches increment the `clinic.payments.drift` counter, add a drift audit row, and trigger an alert. |
+| A paid deposit is never confirmed because the client closes the browser | Webhooks are the primary path; the leased confirmation sweep also asks the provider for pending session state, applies paid/failed/expired through the payment state machine under the payment lock, expires stale sessions, and backs off provider failures. A concurrent `/confirm` and sweep write one ledger row. |
+| A stuck lease or provider outage spins the sweep | Pending payments carry a lease with a fencing token, bounded batch, exponential backoff, a stale-session expiry, and a provider circuit breaker; overdue work is exported as `clinic.payments.confirmation_lag` and alerted on. |
 | Webhook secret rotation breaks delivery | The verifier accepts a previous secret only until its configured expiry; current secret is used for signing checks after the overlap. |
 
 ## Out of scope

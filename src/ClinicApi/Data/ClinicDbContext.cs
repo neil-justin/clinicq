@@ -115,6 +115,16 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
         modelBuilder.Entity<Payment>()
             .HasIndex(payment => payment.PatientId)
             .HasDatabaseName("IX_Payments_PatientId");
+        modelBuilder.Entity<Payment>()
+            .HasIndex(payment => new
+            {
+                payment.Status,
+                payment.ConfirmationNextAttemptAtUtc,
+                payment.ConfirmationLeaseUntilUtc,
+            })
+            .HasDatabaseName("IX_Payments_ConfirmationPending")
+            .HasFilter("\"Status\" = 'pending' AND \"ProviderSessionId\" IS NOT NULL");
+        modelBuilder.HasSequence<long>("PaymentConfirmationFencingTokenSequence");
 
         modelBuilder.Entity<PaymentLedgerEntry>().HasKey(entry => entry.Id);
         modelBuilder.Entity<PaymentLedgerEntry>()

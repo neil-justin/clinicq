@@ -26,6 +26,8 @@ namespace ClinicApi.Data.Migrations
 
             modelBuilder.HasSequence("OutboxFencingTokenSequence");
 
+            modelBuilder.HasSequence("PaymentConfirmationFencingTokenSequence");
+
             modelBuilder.Entity("ClinicApi.Domain.ArchivedBooking", b =>
                 {
                     b.Property<Guid>("Id")
@@ -434,6 +436,21 @@ namespace ClinicApi.Data.Migrations
                     b.Property<string>("CheckoutUrl")
                         .HasColumnType("text");
 
+                    b.Property<int>("ConfirmationAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ConfirmationLeaseOwner")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("ConfirmationLeaseToken")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("ConfirmationLeaseUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ConfirmationNextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -490,6 +507,10 @@ namespace ClinicApi.Data.Migrations
 
                     b.HasIndex("PatientId")
                         .HasDatabaseName("IX_Payments_PatientId");
+
+                    b.HasIndex("Status", "ConfirmationNextAttemptAtUtc", "ConfirmationLeaseUntilUtc")
+                        .HasDatabaseName("IX_Payments_ConfirmationPending")
+                        .HasFilter("\"Status\" = 'pending' AND \"ProviderSessionId\" IS NOT NULL");
 
                     b.ToTable("Payments");
                 });

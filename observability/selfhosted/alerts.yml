@@ -34,3 +34,15 @@ groups:
         annotations:
           summary: "Payment state or amount drift was observed between local records and provider events or reconciliation in the last 15 minutes."
           runbook_url: "https://github.com/neil-justin/clinicq/blob/main/docs/runbooks/clinic-api.md#clinicq-api-payment-reconciliation-drift"
+      - alert: ClinicApiPaymentConfirmationLag
+        expr: |
+          max(clinic_payments_confirmation_lag_seconds{
+            service_name="clinic-booking-api"
+          }) > 300
+        for: 5m
+        labels:
+          severity: warning
+          service: clinic-booking-api
+        annotations:
+          summary: "The oldest pending payment checkout session is more than 300 seconds past its confirmation sweep."
+          runbook_url: "https://github.com/neil-justin/clinicq/blob/main/docs/runbooks/clinic-api.md#clinicq-api-payment-confirmation-lag"

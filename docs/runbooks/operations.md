@@ -66,6 +66,7 @@ read them from Render, GitHub secrets, or `.env.local` for Compose.
 | `clinic-api-external-uptime` | [clinic-api.md#clinicq-api-external-uptime-failure](clinic-api.md#clinicq-api-external-uptime-failure) | Render sleep or deploy state, then `scripts/ops.py health` |
 | `clinic-api-outbox-lag` | [clinic-api.md#clinicq-api-waitlist-outbox-lag](clinic-api.md#clinicq-api-waitlist-outbox-lag) | Worker logs, pending rows, dead letters, replay |
 | `clinic-api-payment-reconciliation-drift` | [clinic-api.md#clinicq-api-payment-reconciliation-drift](clinic-api.md#clinicq-api-payment-reconciliation-drift) | Drift audit, webhook dead letters, replay |
+| `clinic-api-payment-confirmation-lag` | [clinic-api.md#clinicq-api-payment-confirmation-lag](clinic-api.md#clinicq-api-payment-confirmation-lag) | Sweep worker logs, provider breaker, pending leases, provider state |
 | Security or AI incident | [clinic-api.md#security-or-ai-incident](clinic-api.md#security-or-ai-incident) | Stop the tool, preserve evidence, rotate credentials |
 
 ## Rollback drill

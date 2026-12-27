@@ -21,6 +21,7 @@ public sealed class PaymentsOptions
     public int WebhookTimestampToleranceSeconds { get; set; } = 300;
     public PaymentWebhookOptions Webhook { get; set; } = new();
     public PaymentReconciliationOptions Reconciliation { get; set; } = new();
+    public PaymentConfirmationOptions Confirmation { get; set; } = new();
 }
 
 public sealed class PaymentWebhookOptions
@@ -39,6 +40,15 @@ public sealed class PaymentReconciliationOptions
     public int PollSeconds { get; set; } = 30;
     public int BatchSize { get; set; } = 20;
     public int WindowHours { get; set; } = 24;
+}
+
+public sealed class PaymentConfirmationOptions
+{
+    public int BatchSize { get; set; } = 20;
+    public int LeaseSeconds { get; set; } = 30;
+    public int BaseBackoffSeconds { get; set; } = 30;
+    public int MaxBackoffSeconds { get; set; } = 300;
+    public int StaleSessionMinutes { get; set; } = 60;
 }
 
 public sealed record CheckoutSession(string ProviderSessionId, string CheckoutUrl);

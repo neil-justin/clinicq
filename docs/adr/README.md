@@ -28,6 +28,7 @@ record before changing a choice it covers.
 10. [Relax agent permissions to config-file protection only](0010-relax-agent-permissions.md)
 21. [Payment ledger, hosted checkout, and provider adapter](0021-payments-ledger-and-provider.md)
 22. [Payment webhooks, durable event inbox, and reconciliation](0022-payment-webhooks-and-reconciliation.md)
+23. [Automatic payment confirmation sweep](0023-automatic-payment-confirmation.md)
 
 ## Adding a record
 

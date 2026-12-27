@@ -69,6 +69,11 @@ public sealed class Payment
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
     public DateTime? PaidAtUtc { get; set; }
+    public int ConfirmationAttempts { get; set; }
+    public DateTime? ConfirmationNextAttemptAtUtc { get; set; }
+    public Guid? ConfirmationLeaseOwner { get; set; }
+    public long? ConfirmationLeaseToken { get; set; }
+    public DateTime? ConfirmationLeaseUntilUtc { get; set; }
     public long Version { get; set; } = 1;
 
     public Money Amount => Money.FromCentavos(AmountCentavos, Currency);
