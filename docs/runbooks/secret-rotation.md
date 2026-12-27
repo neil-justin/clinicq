@@ -17,6 +17,9 @@ update the consumer.
 | `OTEL_EXPORTER_OTLP_HEADERS` | Grafana Cloud token | Render env var |
 | `RENDER_DEPLOY_HOOK` | Render deploy hook | GitHub Actions secret |
 | `PG_CONN_STR`, `RENDER_API_KEY`, `TF_GITHUB_TOKEN` | Neon, Render, GitHub | GitHub Actions secrets for Terraform |
+| `BACKUP_DATABASE_URL` | Neon `production` branch `clinic_reader` connection string | GitHub Actions repository secret; nightly `pg_dump` in `.github/workflows/backup.yml` |
+| `BACKUP_GPG_PUBLIC_KEY` | Operator backup public key | GitHub Actions repository secret; imported into each backup run |
+| `BACKUP_GPG_RECIPIENT` | Fingerprint of the backup public key | GitHub Actions repository variable; encryption recipient; private key stays offline with the operator |
 
 Local defaults in `compose.yaml` and `appsettings.json` are development values only.
 
@@ -90,7 +93,10 @@ psql "$NEON_OWNER_URL" \
 ```
 
 Then set `ConnectionStrings__ClinicReadOnly` on that environment's Render service with the
-reader login and choose **Save and deploy**. A missing value logs
+reader login and choose **Save and deploy**. For the `production` branch, also update the GitHub
+Actions repository secret `BACKUP_DATABASE_URL` with the new `clinic_reader` connection string;
+otherwise the nightly backup fails authentication. See [backups.md](backups.md#configure-the-backup).
+A missing value logs
 `ConnectionStrings:ClinicReadOnly is not configured; using the writer login.` after the
 first read request; check **Logs** after calling `/v1/slots`.
 

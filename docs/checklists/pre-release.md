@@ -28,6 +28,8 @@ and confirmed by the repository owner. See also `docs/review-checklist.md`.
       extra review.
 - [ ] Correct-answer data/actual-data reconciliation is done where available.
 - [ ] Data migrations or schema changes were rehearsed with rollback/recovery checked.
+- [ ] For destructive schema or data changes, the latest encrypted backup artifact is present, a
+      Neon manual snapshot is taken when needed, and the restore path is understood.
 - [ ] Logic errors are checked with property tests, bug hunting, or independent review.
 
 ## Security
