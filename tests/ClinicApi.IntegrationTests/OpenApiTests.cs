@@ -57,5 +57,10 @@ public class OpenApiTests : IClassFixture<ClinicApiFactory>
         Assert.Contains(
             paymentRefunds.GetProperty("post").GetProperty("parameters").EnumerateArray(),
             parameter => parameter.GetProperty("name").GetString() == "Idempotency-Key");
+        Assert.True(paths.TryGetProperty("/v1/payments/webhooks/{provider}", out var paymentWebhook));
+        Assert.False(paymentWebhook.GetProperty("post").TryGetProperty("security", out _));
+        Assert.True(paths.TryGetProperty(
+            "/v1/payments/webhooks/dead-letters/{id}/replay", out var paymentDeadLetterReplay));
+        Assert.True(paymentDeadLetterReplay.GetProperty("post").TryGetProperty("security", out _));
     }
 }
