@@ -121,6 +121,43 @@ that disagrees with the provider, or an event was parked in webhook dead-letter 
 6. Record the counter increase, drift code, dead-letter count, and replay outcome. Do not copy
    webhook payloads or error text that contain patient billing details into the incident record.
 
+## Clinicq API payment confirmation lag
+
+Means the oldest pending checkout session that was due for a sweep has waited more than 300
+seconds past its due time (exported as `clinic_payments_confirmation_lag_seconds`), so the
+confirmation sweep is paused, backed off behind a provider outage, or stuck on a lease.
+
+1. Check the **Payment confirmation sweep lag (s)** panel and confirm the reconciliation worker
+   is enabled: `Payments:Reconciliation:Enabled` is not `false`, `Payments:Reconciliation:PollSeconds`
+   defaults to 30, and the confirmation sweep settings are sane: `Payments:Confirmation:BatchSize`
+   (default 20), `Payments:Confirmation:LeaseSeconds` (30), `Payments:Confirmation:BaseBackoffSeconds`
+   (30), `Payments:Confirmation:MaxBackoffSeconds` (300), and
+   `Payments:Confirmation:StaleSessionMinutes` (60).
+2. In Grafana Explore, search the API logs for `Payment reconciliation pass failed.` and open one
+   trace by its `TraceId`; compare the provider adapter spans and the payment lock wait. A broken
+   provider circuit breaker skips provider calls until its break duration passes.
+3. Against Neon, inspect pending checkout sessions, backoff times, and leases:
+
+   ```sql
+   SELECT "Id", "Provider", "ProviderSessionId", "CreatedAtUtc", "ConfirmationAttempts",
+          "ConfirmationNextAttemptAtUtc", "ConfirmationLeaseOwner", "ConfirmationLeaseUntilUtc"
+   FROM "Payments"
+   WHERE "Status" = 'pending' AND "ProviderSessionId" IS NOT NULL
+   ORDER BY COALESCE("ConfirmationNextAttemptAtUtc", "CreatedAtUtc")
+   LIMIT 20;
+   ```
+
+4. A row leased past `ConfirmationLeaseUntilUtc` is reclaimable by the next sweep; wait for
+   `Payments:Confirmation:LeaseSeconds` (default 30) before assuming the worker is stuck. A row
+   whose `CreatedAtUtc` is older than `StaleSessionMinutes` expires on its next sweep. Do not mark
+   a payment paid or edit the append-only ledger by hand.
+5. If the provider dashboard shows a payment as paid while the row is still pending, follow
+   [payment reconciliation drift](#clinicq-api-payment-reconciliation-drift) to compare state and
+   record the drift. Otherwise wait for the worker pass and confirm the lag returns below
+   threshold.
+6. Record the lag, pending count, provider outcome, and whether any paid booking waited. Do not
+   copy patient billing details into the incident record.
+
 ## Security or AI incident
 
 If a credential leaks, AI tool misuse, suspicious agent command, unapproved
