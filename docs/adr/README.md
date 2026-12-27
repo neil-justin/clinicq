@@ -31,6 +31,7 @@ record before changing a choice it covers.
 23. [Automatic payment confirmation sweep](0023-automatic-payment-confirmation.md)
 24. [Cancellation refunds from a durable intent](0024-payment-cancellation-refunds.md)
 25. [Patient data export and erasure](0025-patient-data-export-and-erasure.md)
+26. [Database backup, retention, and encryption policy](0026-database-backup-policy.md)
 
 ## Adding a record
 
