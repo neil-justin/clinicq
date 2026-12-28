@@ -4,35 +4,54 @@ Use this when setting up account email, or when a token needs to be invalidated 
 
 ## Quick setup (local)
 
-Follow these steps in order. You need one generated key; every other email value comes from your SMTP provider.
+Follow these steps in order. Use Resend's HTTP API in local, staging and production so every environment follows the same path. Render free web services block outbound SMTP ports 25, 465 and 587, while HTTPS port 443 is allowed.
 
 1. **Generate the signing key.** Run `openssl rand -base64 48` and copy the output.
 2. **Create `.env.local`.** Run `cp .env.example .env.local` in the repo root and fill it in.
 3. **Fill the auth values.**
    - `AUTH_SIGNING_KEY`: the value from step 1.
    - `AUTH_PUBLIC_BASE_URL`: the web address that will handle the verify and reset pages. Locally use `http://localhost:4200`.
-4. **Choose email delivery.**
-   - **Quick personal test (Gmail):** in Google Account open **Security & sign-in → 2-Step Verification** and turn it on. Then find **App passwords** in that page's settings or search "App passwords" in the account search bar (direct link: `https://myaccount.google.com/apppasswords`) and create a 16-character password. Set host `smtp.gmail.com`, port `587`, username your Gmail address, password the App Password, and from address the same Gmail address. Gmail provides SPF/DKIM for its own domain, so this does not test your own domain's records.
-   - **Full domain check:** create an SMTP sender in an email provider for a domain you own. Its SMTP page gives host, port, username, password and a verified sender address. Its domain authentication page gives the exact SPF, DKIM and DMARC DNS records to add at your DNS provider.
-   - If `NOTIFICATIONS_EMAIL_HOST` is empty, the app logs notification metadata only: no email arrives, and the link token is not logged, so signup and reset cannot finish.
-5. **Start the local stack.** Run `docker compose --env-file .env.local up --build` from the repo root. The API applies pending migrations at startup when `Database:MigrateOnStartup` is true (the default).
-6. **Walk the live flow with curl.**
+4. **Create a Resend API key.**
+   - Sign up at `https://resend.com` with the address that will receive test mail.
+   - Create an API key with sending permission.
+   - Before verifying a custom domain, Resend's test sender `onboarding@resend.dev` can deliver only to your own Resend account address. That is enough for staging and production acceptance. A verified domain lets you send from your own address and supplies the SPF, DKIM and DMARC records.
+5. **Set the email values in `.env.local`:**
+   ```text
+   NOTIFICATIONS_EMAIL_PROVIDER=resend
+   NOTIFICATIONS_EMAIL_RESEND_API_KEY=re_xxxxxxxxx
+   NOTIFICATIONS_EMAIL_RESEND_API_URL=https://api.resend.com/
+   NOTIFICATIONS_EMAIL_FROM_ADDRESS=onboarding@resend.dev
+   NOTIFICATIONS_EMAIL_FROM_NAME=Clinic
+   ```
+   If the provider is empty and the SMTP host is empty, the app uses `LogNotificationSender`: it logs only that a notification was queued, sends no email, and never logs the token or link.
+6. **Start the local stack.** Run `docker compose --env-file .env.local up --build` from the repo root. The API applies pending migrations at startup when `Database:MigrateOnStartup` is true (the default).
+7. **Walk the live flow with curl.**
    - Signup: `curl -i -X POST "$BASE/v1/auth/signup" -H "Content-Type: application/json" -d '{"name":"Test Patient","email":"you@example.com","password":"correct horse battery staple"}'` returns `202` and sends the verification email.
    - Open the email and copy the `token` query value from the `/verify-email?token=...` link. The link currently opens the future web client route, so the browser refuses `localhost:4200` until that client exists; use the token with `curl` below instead.
    - Verify: `curl -i -X POST "$BASE/v1/auth/verify-email" -H "Content-Type: application/json" -d '{"token":"<token>"}'` returns `204`.
    - Login: `curl -i -X POST "$BASE/v1/auth/token" -H "Content-Type: application/json" -d '{"email":"you@example.com","password":"correct horse battery staple"}'` returns `200` with a token. Logging in before verification returns `403 email_not_verified`.
    - Reset: `curl -i -X POST "$BASE/v1/auth/forgot-password" -H "Content-Type: application/json" -d '{"email":"you@example.com"}'` returns `202` and sends the reset email. Copy its `/reset-password?token=...` value, then `POST /v1/auth/reset-password` with `{"token":"<token>","newPassword":"a brand new correct horse phrase"}` returns `204`. The old password and old tokens stop working.
-7. **For Render.** Add these environment variables in the Render dashboard (the blueprint marks them secret/sync false): `Auth__PublicBaseUrl`, `Notifications__Email__Host`, `Notifications__Email__Port`, `Notifications__Email__Username`, `Notifications__Email__Password`, `Notifications__Email__FromAddress`. Then send a real signup and confirm the email arrives and passes SPF, DKIM and DMARC.
+8. **For Render staging and production.** Add these environment variables in each Render dashboard (the blueprint marks the secret ones `sync: false`):
+   ```text
+   Auth__PublicBaseUrl=https://<api-or-web-origin>
+   Notifications__Email__Provider=resend
+   Notifications__Email__ResendApiKey=<Resend API key>
+   Notifications__Email__ResendApiUrl=https://api.resend.com/
+   Notifications__Email__FromAddress=onboarding@resend.dev
+   Notifications__Email__FromName=Clinic
+   ```
+   Do not use Gmail SMTP on Render free: outbound SMTP ports are blocked. Then send a real signup and confirm the email arrives.
 
 | Variable | Where it comes from |
 | --- | --- |
 | `AUTH_SIGNING_KEY` | Generate yourself with `openssl rand -base64 48`; keep it secret. |
 | `AUTH_PUBLIC_BASE_URL` | Your web origin; local default `http://localhost:4200`. |
-| `NOTIFICATIONS_EMAIL_HOST` | SMTP host on your provider's SMTP settings page. |
-| `NOTIFICATIONS_EMAIL_PORT` | Same page; use `587` for STARTTLS. |
-| `NOTIFICATIONS_EMAIL_USERNAME` | SMTP username shown there. |
-| `NOTIFICATIONS_EMAIL_PASSWORD` | SMTP password or API key created there; Gmail uses an App Password. |
-| `NOTIFICATIONS_EMAIL_FROM_ADDRESS` | A verified sender address from the provider, on your domain for full SPF/DKIM/DMARC checks. |
+| `NOTIFICATIONS_EMAIL_PROVIDER` | `resend` for the HTTP API; leave empty with no SMTP host for log-only mode. |
+| `NOTIFICATIONS_EMAIL_RESEND_API_KEY` | Resend dashboard → API Keys; secret. |
+| `NOTIFICATIONS_EMAIL_RESEND_API_URL` | `https://api.resend.com/` by default. |
+| `NOTIFICATIONS_EMAIL_FROM_ADDRESS` | `onboarding@resend.dev` before domain verification, then a verified domain sender. |
+| `NOTIFICATIONS_EMAIL_FROM_NAME` | Display name on the From line, default `Clinic`. |
+| `NOTIFICATIONS_EMAIL_HOST` etc. | Optional SMTP fallback for local or paid hosts; Render free blocks SMTP ports 25, 465 and 587. |
 
 ## Tokens
 
@@ -70,35 +89,29 @@ per email by `Auth:VerificationRateLimit` (`5` per `900` seconds by default).
 
 ### Email delivery, SPF, DKIM and DMARC
 
-`INotificationSender` selects the transport at startup. When `Notifications:Email:Host` is
-empty the development `LogNotificationSender` is used: it logs only the purpose and user id,
-never the address, name, token, or link. Set `Notifications:Email:Host` to a real SMTP relay
-and provide its port, TLS flag, username, password, and a verified `FromAddress` to send
-mail. The sender never logs the recipient, subject, or body.
+`INotificationSender` selects the transport at startup:
+
+- `Notifications:Email:Provider=resend` uses `ResendNotificationSender`, an HTTPS `POST` to `https://api.resend.com/emails` on port 443. This works on local Docker and Render free.
+- An empty provider with a non-empty `Notifications:Email:Host` uses `SmtpNotificationSender` for local or paid hosts that allow SMTP ports.
+- Otherwise `LogNotificationSender` logs only a generic message; it never logs the address, name, token, or link.
+
+Resend settings:
 
 ```text
-Notifications:Email:Host=smtp.<provider>
-Notifications:Email:Port=587
-Notifications:Email:EnableSsl=true
-Notifications:Email:Username=<relay-user>
-Notifications:Email:Password=<relay-password>
-Notifications:Email:FromAddress=no-reply@<your-domain>
+Notifications:Email:Provider=resend
+Notifications:Email:ResendApiUrl=https://api.resend.com/
+Notifications:Email:ResendApiKey=<secret>
+Notifications:Email:FromAddress=onboarding@resend.dev
 Notifications:Email:FromName=Clinic
 ```
 
-Before sending live mail, authenticate the sending domain with the provider:
+Until you verify a domain in Resend, `onboarding@resend.dev` delivers only to your own Resend account address. To send from your own domain and authenticate it:
 
-- **SPF:** publish the provider's TXT record for the domain (for example
-  `v=spf1 include:<provider-spf> -all`), with exactly one SPF TXT record per domain.
-- **DKIM:** add the provider's CNAME or TXT selector records and verify the signature shows
-  `dkim=pass` on a delivered message.
-- **DMARC:** publish `_dmarc.<your-domain>` TXT starting at
-  `v=DMARC1; p=quarantine; rua=mailto:<postmaster>` and move to `p=reject` after alignment
-  passes.
+- **SPF:** publish the provider's TXT record for the domain (for example `v=spf1 include:<provider-spf> -all`), with exactly one SPF TXT record per domain.
+- **DKIM:** add the provider's CNAME or TXT selector records and verify the signature shows `dkim=pass` on a delivered message.
+- **DMARC:** publish `_dmarc.<your-domain>` TXT starting at `v=DMARC1; p=quarantine; rua=mailto:<postmaster>` and move to `p=reject` after alignment passes.
 
-A live signup, verification, reset and login is the acceptance check after those records
-propagate. The local and CI path uses the log sender or a capturing fake sender, so a green
-suite does not prove DNS authentication.
+A live signup, verification, reset and login is the acceptance check after the provider and DNS are ready. The local and CI path can use the log sender or a capturing fake sender, so a green suite does not prove DNS authentication.
 
 ## Password reset
 
