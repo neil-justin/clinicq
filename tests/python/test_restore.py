@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import shutil
@@ -7,6 +8,7 @@ import sys
 import tempfile
 import unittest
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -185,6 +187,129 @@ if "json_build_object" in sql:
         self.assertEqual(calls[1]["bytes"], len(DUMP_BYTES))
         self.assertIn("json_build_object", calls[2]["sql"])
 
+    def test_report_measures_rto_and_rpo(self):
+        base = self.temp_dir()
+        backup_dir, manifest = self.make_backup(base)
+        pg_restore, psql, gpg, _ = self.make_tools(base)
+        restore_started = datetime(2026, 12, 28, 2, 0, 0, tzinfo=timezone.utc)
+
+        with (
+            mock.patch.object(restore, "utcnow", return_value=restore_started),
+            mock.patch.object(restore.time, "monotonic", side_effect=[10.0, 14.25]),
+        ):
+            report = restore.restore_backup(
+                backup_dir, TARGET_URL, pg_restore, psql, gpg
+            )
+
+        self.assertEqual(report["rtoSeconds"], 4.25)
+        self.assertEqual(report["rpoSeconds"], 7200)
+        self.assertEqual(report["backupCreatedAtUtc"], manifest["createdAtUtc"])
+        self.assertEqual(report["restoreStartedAtUtc"], "2026-12-28T02:00:00Z")
+        self.assertNotIn("restore-secret", json.dumps(report))
+        self.assertNotIn(TARGET_URL, json.dumps(report))
+
+    def test_future_backup_timestamp_clamps_rpo_to_zero(self):
+        base = self.temp_dir()
+        backup_dir, _ = self.make_backup(base)
+        pg_restore, psql, gpg, _ = self.make_tools(base)
+        restore_started = datetime(2026, 12, 27, 23, 59, 0, tzinfo=timezone.utc)
+
+        with (
+            mock.patch.object(restore, "utcnow", return_value=restore_started),
+            mock.patch.object(restore.time, "monotonic", side_effect=[1.0, 2.0]),
+        ):
+            report = restore.restore_backup(
+                backup_dir, TARGET_URL, pg_restore, psql, gpg
+            )
+
+        self.assertEqual(report["rpoSeconds"], 0)
+
+    def test_future_timestamp_beyond_clock_skew_is_rejected(self):
+        base = self.temp_dir()
+        backup_dir, _ = self.make_backup(base)
+        pg_restore, psql, gpg, log_path = self.make_tools(base)
+        restore_started = datetime(2026, 12, 27, 23, 54, 0, tzinfo=timezone.utc)
+
+        with mock.patch.object(restore, "utcnow", return_value=restore_started):
+            with self.assertRaisesRegex(restore.RestoreError, "in the future"):
+                restore.restore_backup(backup_dir, TARGET_URL, pg_restore, psql, gpg)
+        self.assertEqual(self.calls(log_path), [])
+
+    def test_rpo_rounds_up_fractional_seconds(self):
+        base = self.temp_dir()
+        backup_dir, _ = self.make_backup(base)
+        pg_restore, psql, gpg, _ = self.make_tools(base)
+        restore_started = datetime(2026, 12, 28, 0, 0, 0, 900000, tzinfo=timezone.utc)
+
+        with (
+            mock.patch.object(restore, "utcnow", return_value=restore_started),
+            mock.patch.object(restore.time, "monotonic", side_effect=[1.0, 2.0]),
+        ):
+            report = restore.restore_backup(
+                backup_dir, TARGET_URL, pg_restore, psql, gpg
+            )
+
+        self.assertEqual(report["rpoSeconds"], 1)
+
+    def test_missing_manifest_timestamp_is_rejected(self):
+        base = self.temp_dir()
+        backup_dir = base / "backup"
+        backup_dir.mkdir()
+        pg_restore, psql, gpg, log_path = self.make_tools(base)
+        manifest = {
+            "file": "clinicq-20261228T000000Z.dump.gpg",
+            "sha256": "0" * 64,
+            "dumpBytes": len(DUMP_BYTES),
+        }
+        (backup_dir / manifest["file"]).write_bytes(DUMP_BYTES)
+        (backup_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+        with self.assertRaisesRegex(restore.RestoreError, "createdAtUtc"):
+            restore.restore_backup(backup_dir, TARGET_URL, pg_restore, psql, gpg)
+        self.assertEqual(self.calls(log_path), [])
+
+    def test_invalid_manifest_timestamp_is_rejected(self):
+        base = self.temp_dir()
+        backup_dir, _ = self.make_backup(base, {"createdAtUtc": "yesterday"})
+        pg_restore, psql, gpg, log_path = self.make_tools(base)
+
+        with self.assertRaisesRegex(restore.RestoreError, "createdAtUtc"):
+            restore.restore_backup(backup_dir, TARGET_URL, pg_restore, psql, gpg)
+        self.assertEqual(self.calls(log_path), [])
+
+    def test_cli_prints_measured_recovery_objectives(self):
+        base = self.temp_dir()
+        backup_dir, manifest = self.make_backup(base)
+        pg_restore, psql, gpg, _ = self.make_tools(base)
+        restore_started = datetime(2026, 12, 28, 2, 0, 0, tzinfo=timezone.utc)
+        stdout = io.StringIO()
+
+        with (
+            mock.patch.object(restore, "utcnow", return_value=restore_started),
+            mock.patch.object(restore.time, "monotonic", side_effect=[5.0, 8.5]),
+            mock.patch("sys.stdout", stdout),
+        ):
+            exit_code = restore.main(
+                [
+                    "--backup-dir",
+                    str(backup_dir),
+                    "--database-url",
+                    TARGET_URL,
+                    "--pg-restore",
+                    pg_restore[0],
+                    "--psql",
+                    psql[0],
+                    "--gpg",
+                    gpg[0],
+                ]
+            )
+
+        self.assertEqual(exit_code, 0)
+        output = stdout.getvalue()
+        self.assertIn("RTO 3.500s", output)
+        self.assertIn("RPO 7200s", output)
+        self.assertIn(manifest["file"], output)
+
     def test_replace_existing_resets_schema_before_restoring(self):
         base = self.temp_dir()
         backup_dir, _ = self.make_backup(base)
@@ -339,6 +464,8 @@ if "json_build_object" in sql:
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("restore-drill", workflow)
         self.assertIn("docs/runbooks/backups.md#monthly-restore-drill", workflow)
+        self.assertIn("RTO", workflow)
+        self.assertIn("RPO", workflow)
         self.assertNotIn("secrets.", workflow)
 
 

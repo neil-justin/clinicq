@@ -6,12 +6,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shlex
 import subprocess
 import sys
 import tempfile
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_BACKUP_DIR = "backup"
@@ -19,6 +22,8 @@ DEFAULT_PG_RESTORE = "pg_restore"
 DEFAULT_PSQL = "psql"
 DEFAULT_GPG = "gpg"
 MANIFEST_NAME = "manifest.json"
+MANIFEST_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+MAX_CLOCK_SKEW_SECONDS = 300
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
 VERIFY_SQL = """
@@ -76,6 +81,10 @@ def run(command: list[str], what: str, **kwargs) -> subprocess.CompletedProcess:
         raise RestoreError(f"{what} command not found: {command[0]}") from error
 
 
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -84,7 +93,7 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def read_manifest(backup_dir: Path) -> tuple[dict, Path]:
+def read_manifest(backup_dir: Path) -> tuple[dict, Path, datetime]:
     manifest_path = backup_dir / MANIFEST_NAME
     if not manifest_path.is_file():
         raise RestoreError(f"backup manifest not found: {manifest_path}")
@@ -94,6 +103,16 @@ def read_manifest(backup_dir: Path) -> tuple[dict, Path]:
         raise RestoreError(f"backup manifest is not valid JSON: {manifest_path}") from error
     if not isinstance(manifest, dict):
         raise RestoreError("backup manifest must be a JSON object")
+
+    created_raw = manifest.get("createdAtUtc")
+    if not isinstance(created_raw, str) or not created_raw:
+        raise RestoreError("backup manifest createdAtUtc is missing or invalid")
+    try:
+        created_at = datetime.strptime(created_raw, MANIFEST_TIME_FORMAT).replace(
+            tzinfo=timezone.utc
+        )
+    except ValueError as error:
+        raise RestoreError("backup manifest createdAtUtc is missing or invalid") from error
 
     filename = manifest.get("file")
     if not isinstance(filename, str) or not filename:
@@ -114,7 +133,7 @@ def read_manifest(backup_dir: Path) -> tuple[dict, Path]:
         raise RestoreError(f"encrypted backup not found: {encrypted_path}")
     if encrypted_path.resolve().parent != backup_dir.resolve():
         raise RestoreError("encrypted backup must stay in the backup directory")
-    return manifest, encrypted_path
+    return manifest, encrypted_path, created_at
 
 
 def decrypt_dump(
@@ -262,7 +281,14 @@ def restore_backup(
         raise RestoreError(
             "set --database-url or RESTORE_DATABASE_URL to the target database connection string"
         )
-    manifest, encrypted_path = read_manifest(backup_dir)
+    restore_started_at = utcnow()
+    restore_started = time.monotonic()
+    manifest, encrypted_path, backup_created_at = read_manifest(backup_dir)
+    if (backup_created_at - restore_started_at).total_seconds() > MAX_CLOCK_SKEW_SECONDS:
+        raise RestoreError(
+            "backup manifest createdAtUtc is more than "
+            f"{MAX_CLOCK_SKEW_SECONDS} seconds in the future"
+        )
     actual_checksum = sha256_file(encrypted_path)
     if actual_checksum != manifest["sha256"]:
         raise RestoreError(
@@ -280,6 +306,12 @@ def restore_backup(
     report = verify_restore(psql, database_url)
     report["file"] = manifest["file"]
     report["sha256"] = manifest["sha256"]
+    report["backupCreatedAtUtc"] = manifest["createdAtUtc"]
+    report["restoreStartedAtUtc"] = restore_started_at.strftime(MANIFEST_TIME_FORMAT)
+    report["rtoSeconds"] = round(time.monotonic() - restore_started, 3)
+    report["rpoSeconds"] = max(
+        0, math.ceil((restore_started_at - backup_created_at).total_seconds())
+    )
     return report
 
 
@@ -346,7 +378,8 @@ def main(argv: list[str] | None = None) -> int:
         f"restore: verified {report['migrations']} migrations, {report['tables']} tables, "
         f"{report['patients']} patients, {report['slots']} slots, "
         f"{report['bookings']} bookings, {report['auditLogs']} audit rows "
-        f"from {report['file']}"
+        f"from {report['file']}; RTO {report['rtoSeconds']:.3f}s; "
+        f"RPO {report['rpoSeconds']}s (backup created {report['backupCreatedAtUtc']})"
     )
     return 0
 

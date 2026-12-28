@@ -33,6 +33,7 @@ record before changing a choice it covers.
 25. [Patient data export and erasure](0025-patient-data-export-and-erasure.md)
 26. [Database backup, retention, and encryption policy](0026-database-backup-policy.md)
 27. [Database restore, verification, and drill cadence](0027-database-restore-drill.md)
+28. [Recovery objectives from a live restore](0028-recovery-objectives-rto-rpo.md)
 
 ## Adding a record
 
