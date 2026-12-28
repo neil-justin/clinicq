@@ -1,0 +1,39 @@
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<header class="site-header">
+  <a class="brand" routerLink="/" aria-label="Clinicq home">Clinicq</a>
+  <nav class="primary-nav" aria-label="Primary">
+    <ul class="nav-list">
+      @for (link of primaryLinks; track link.path) {
+        <li>
+          <a
+            [routerLink]="link.path"
+            routerLinkActive="is-active"
+            ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="{ exact: link.path === '/' }"
+            >{{ link.label }}</a
+          >
+        </li>
+      }
+    </ul>
+  </nav>
+</header>
+
+<main id="main-content" tabindex="-1">
+  <router-outlet />
+</main>
+
+<footer class="site-footer">
+  <nav aria-label="Legal">
+    <ul class="nav-list">
+      @for (link of legalLinks; track link.path) {
+        <li>
+          <a [routerLink]="link.path" routerLinkActive="is-active" ariaCurrentWhenActive="page">{{
+            link.label
+          }}</a>
+        </li>
+      }
+    </ul>
+  </nav>
+  <p>Clinicq appointment booking.</p>
+</footer>
