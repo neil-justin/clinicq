@@ -36,15 +36,16 @@ def main() -> None:
 VALUES ('{PATIENT_ID}', 'Scan Patient', '{PATIENT_EMAIL}')
 ON CONFLICT ("Id") DO NOTHING;
 
-INSERT INTO "Users" ("Id", "Email", "Role", "PatientId", "PasswordHash")
+INSERT INTO "Users" ("Id", "Email", "Role", "PatientId", "PasswordHash", "EmailVerifiedAtUtc")
 VALUES
-  ('{PATIENT_ID}', '{PATIENT_EMAIL}', 'patient', '{PATIENT_ID}', '{hash_password(patient_password)}'),
-  ('{STAFF_ID}', '{STAFF_EMAIL}', 'staff', NULL, '{hash_password(staff_password)}')
+  ('{PATIENT_ID}', '{PATIENT_EMAIL}', 'patient', '{PATIENT_ID}', '{hash_password(patient_password)}', now()),
+  ('{STAFF_ID}', '{STAFF_EMAIL}', 'staff', NULL, '{hash_password(staff_password)}', now())
 ON CONFLICT ("Id") DO UPDATE SET
   "Email" = EXCLUDED."Email",
   "Role" = EXCLUDED."Role",
   "PatientId" = EXCLUDED."PatientId",
-  "PasswordHash" = EXCLUDED."PasswordHash";
+  "PasswordHash" = EXCLUDED."PasswordHash",
+  "EmailVerifiedAtUtc" = now();
 """
     if args.sql == "-":
         print(sql)
