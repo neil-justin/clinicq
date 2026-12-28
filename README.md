@@ -32,6 +32,8 @@ Container view: patients and staff use the web and Android apps; the API runs on
 
 Optional deployments: one CloudFormation stack creates the AWS VPC, ALB, ECS Fargate service, RDS and ECR path; a kind cluster runs the same image with Helm and ArgoCD.
 
+Endpoint behavior notes: [docs/endpoints/README.md](docs/endpoints/README.md).
+
 ## Tech stack
 
 | Part | Stack | Role |
