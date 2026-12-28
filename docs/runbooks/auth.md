@@ -1,4 +1,4 @@
-# Auth, account lifecycle, revocation, and login throttling
+# Auth, account lifecycle, sessions, revocation, and login throttling
 
 Use this when setting up account email, or when a token needs to be invalidated or a login flood is reported.
 
@@ -53,15 +53,44 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
 | `NOTIFICATIONS_EMAIL_FROM_NAME` | Display name on the From line, default `Clinic`. |
 | `NOTIFICATIONS_EMAIL_HOST` etc. | Optional SMTP fallback for local or paid hosts; Render free blocks SMTP ports 25, 465 and 587. |
 
-## Tokens
+## Tokens and session renewal
 
 - Login: `POST /v1/auth/token` with `{ "email", "password" }`. The response carries a
-  short-lived HMAC bearer token (`Auth:TokenLifetimeMinutes`, default 60 minutes).
+  short-lived HMAC access token (`Auth:TokenLifetimeMinutes`, default 15 minutes), its
+  `expiresAtUtc`, the `role`, a rotating refresh token `refreshToken`, and
+  `refreshTokenExpiresAtUtc` (default 30 days). Every access token gets a unique `jti`.
 - Login tokens include a `ver` claim equal to `Users.TokenVersion`. On every validated
   token the API reads the user's current version; a mismatch returns `401` with
   `unauthenticated`.
 - Tokens issued before versioning existed have no `ver` claim and stay valid until they
   expire.
+- `POST /v1/auth/refresh` with `{ "refreshToken" }` returns the same response shape with a
+  new access token and a new refresh token. Refresh tokens are random 256-bit values stored
+  only as SHA-256 hashes in `RefreshTokens`, grouped by `FamilyId`.
+- A refresh token is single-use: a successful refresh consumes it and issues its successor
+  in the same family. Replaying a consumed token returns `401 invalid_refresh_token` and
+  revokes the whole family, so the newest token also stops working. Expired, revoked, or
+  unknown tokens return the same `401 invalid_refresh_token`.
+
+### Shared web and Android contract
+
+- Login and refresh responses share `TokenResponse`: `token`, `expiresAtUtc`, `role`,
+  `refreshToken`, `refreshTokenExpiresAtUtc`.
+- Clients keep the access token in memory and send it as `Authorization: Bearer`. On a
+  `401 unauthenticated`, call refresh once; if refresh fails, clear the session and return
+  to login. Do not retry the same refresh token after a failure.
+- Web keeps the refresh token in memory for the session, not `localStorage`; a reload
+  requires login until an httpOnly-cookie design exists. Android stores it in
+  `flutter_secure_storage` and uses a serialized refresh interceptor so two requests do not
+  race the same refresh token.
+- `POST /v1/auth/revoke` with the access token is logout and revoke-all: it bumps the user's
+  token version and revokes every refresh token in every family for that user. Password
+  reset does the same for refresh tokens, and patient erasure deletes them with the user.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `Auth:TokenLifetimeMinutes` | `15` | access token lifetime |
+| `Auth:RefreshTokenDays` | `30` | refresh token lifetime from issue |
 
 ## Signup and email verification
 
@@ -125,9 +154,10 @@ seconds by default) and returns `429 password_reset_rate_limited` with `Retry-Af
 
 `POST /v1/auth/reset-password` with `{ "token", "newPassword" }` checks the 12 to 256
 character password rule, consumes the token once in a transaction, replaces the password
-hash, increments `Users.TokenVersion`, and consumes any other pending reset tokens for the
-user. Replay, expiry, or a token of another purpose returns `400 invalid_reset_token`.
-Incrementing the token version makes access tokens issued before the reset return `401`.
+hash, increments `Users.TokenVersion`, revokes every refresh token for the user, and consumes
+any other pending reset tokens for the user. Replay, expiry, or a token of another purpose
+returns `400 invalid_reset_token`. Incrementing the token version makes access tokens issued
+before the reset return `401`.
 The reset writes an `auth.password_reset` audit row without the password or token. Reset
 tokens are deleted when the patient erasure path deletes the user row.
 
@@ -139,11 +169,13 @@ A signed-in user can invalidate all of their tokens immediately:
 curl -i -X POST "$BASE_URL/v1/auth/revoke" -H "Authorization: Bearer $TOKEN"
 ```
 
-Expected: `204 No Content`; the token and any earlier tokens for that user return `401`.
-Logging in again issues a token with the incremented version.
+Expected: `204 No Content`; the access token, any earlier access tokens for that user, and all of
+their refresh tokens across every family return `401`. Logging in again issues a token with
+the incremented version and a new refresh family.
 
-To revoke from SQL during an incident, increment `"TokenVersion"` for the user row. There
-is no unaudited admin endpoint for revoking another account.
+To revoke from SQL during an incident, increment `"TokenVersion"` for the user row and set
+`"RevokedAtUtc"` on that user's rows in `"RefreshTokens"`. There is no unaudited admin
+endpoint for revoking another account.
 
 ## Brute-force throttle
 
@@ -164,5 +196,5 @@ The general request rate limit still applies per caller IP.
 
 ```bash
 dotnet test tests/ClinicApi.IntegrationTests --nologo \
-  --filter "FullyQualifiedName~AuthApiTests|FullyQualifiedName~AccountSignupApiTests|FullyQualifiedName~PasswordResetApiTests"
+  --filter "FullyQualifiedName~AuthApiTests|FullyQualifiedName~AccountSignupApiTests|FullyQualifiedName~PasswordResetApiTests|FullyQualifiedName~SessionRenewalApiTests"
 ```

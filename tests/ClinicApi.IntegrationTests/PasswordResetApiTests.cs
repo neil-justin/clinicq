@@ -29,7 +29,9 @@ public class PasswordResetApiTests : IClassFixture<ClinicApiFactory>
         const string newPassword = "a brand new correct horse phrase";
         var loginBefore = await client.PostAsJsonAsync("/v1/auth/token", new { email = seeded.Email, password = oldPassword });
         Assert.Equal(HttpStatusCode.OK, loginBefore.StatusCode);
-        var oldToken = (await loginBefore.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
+        var loginBeforeBody = await loginBefore.Content.ReadFromJsonAsync<JsonElement>();
+        var oldToken = loginBeforeBody.GetProperty("token").GetString()!;
+        var oldRefreshToken = loginBeforeBody.GetProperty("refreshToken").GetString()!;
 
         var forgot = await client.PostAsJsonAsync("/v1/auth/forgot-password", new { email = seeded.Email.ToUpperInvariant() });
 
@@ -58,6 +60,10 @@ public class PasswordResetApiTests : IClassFixture<ClinicApiFactory>
         var oldTokenAttempt = await client.SendAsync(meRequest);
         Assert.Equal(HttpStatusCode.Unauthorized, oldTokenAttempt.StatusCode);
         Assert.Equal("unauthenticated", await ProblemCode(oldTokenAttempt));
+        var oldRefreshAttempt = await client.PostAsJsonAsync(
+            "/v1/auth/refresh", new { refreshToken = oldRefreshToken });
+        Assert.Equal(HttpStatusCode.Unauthorized, oldRefreshAttempt.StatusCode);
+        Assert.Equal("invalid_refresh_token", await ProblemCode(oldRefreshAttempt));
     }
 
     [Fact]

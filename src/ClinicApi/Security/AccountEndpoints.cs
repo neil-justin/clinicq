@@ -414,6 +414,10 @@ internal static class AccountEndpoints
                 candidate.ConsumedAtUtc == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.ConsumedAtUtc, now), ct)
             .WaitAsync(ct);
+        await db.RefreshTokens
+            .Where(candidate => candidate.UserId == user.Id && candidate.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.RevokedAtUtc, now), ct)
+            .WaitAsync(ct);
         AuditTrail.AddSystem(
             db, request, now, ClinicAuth.PatientRole, "auth.password_reset", "ClinicUser", user.Id, user.PatientId);
         await db.SaveChangesAsync(ct).WaitAsync(ct);
