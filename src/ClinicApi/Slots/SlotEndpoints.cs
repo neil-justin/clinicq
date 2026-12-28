@@ -29,7 +29,36 @@ internal static class SlotEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(ClinicAuth.StaffPolicy);
+        v1.MapDelete("/slots/{id:guid}", DeleteSlotAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(ClinicAuth.StaffPolicy);
         return v1;
+    }
+
+    private static async Task<IResult> DeleteSlotAsync(
+        Guid id,
+        HttpRequest request,
+        ClinicDbContext db,
+        SlotSearchCache cache,
+        CancellationToken ct)
+    {
+        var deleted = await db.Slots
+            .Where(slot => slot.Id == id && !slot.IsBooked)
+            .ExecuteDeleteAsync(ct)
+            .WaitAsync(ct);
+        if (deleted == 0)
+        {
+            var exists = await db.Slots.AsNoTracking().AnyAsync(slot => slot.Id == id, ct).WaitAsync(ct);
+            return exists
+                ? Problem(409, "slot_booked", "Booked slots cannot be removed.")
+                : Problem(404, "slot_not_found", "No slot with that id.");
+        }
+
+        request.HttpContext.Response.Headers["X-Slot-Version"] =
+            (await cache.InvalidateAsync()).ToString(CultureInfo.InvariantCulture);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> ListStaffSlotsAsync(

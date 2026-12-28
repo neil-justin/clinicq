@@ -26,6 +26,10 @@ internal static class WaitlistEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(ClinicAuth.PatientPolicy);
+        v1.MapGet("/outbox/dead-letters", ListDeadLettersAsync)
+            .Produces<PagedResponse<DeadLetterResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .RequireAuthorization(ClinicAuth.StaffPolicy);
         v1.MapPost("/outbox/dead-letters/{id:guid}/replay", ReplayDeadLetterAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -97,6 +101,29 @@ internal static class WaitlistEndpoints
             new WaitlistResponse(entry.Id, entry.PatientId, entry.DoctorId, entry.CreatedAtUtc),
             JsonOptions,
             statusCode: 201);
+    }
+
+    private static async Task<IResult> ListDeadLettersAsync(
+        HttpRequest request,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (!TryParsePagination(request, out var page, out var pageSize))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.OutboxDeadLetters.AsNoTracking();
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var items = await query
+            .OrderByDescending(letter => letter.FailedAtUtc).ThenBy(letter => letter.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(letter => new DeadLetterResponse(
+                letter.Id,
+                letter.Type,
+                letter.Attempts,
+                letter.FailedAtUtc,
+                letter.LastError))
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return Results.Json(new PagedResponse<DeadLetterResponse>(items, page, pageSize, total), JsonOptions);
     }
 
     private static async Task<IResult> ReplayDeadLetterAsync(

@@ -60,6 +60,10 @@ internal static class BookingEndpoints
         v1.MapPost("/bookings/archive", StartBookingArchiveAsync)
             .Produces<BookingArchiveStartResponse>(StatusCodes.Status202Accepted)
             .RequireAuthorization(ClinicAuth.StaffPolicy);
+        v1.MapGet("/bookings/archive/jobs", ListBookingArchiveJobsAsync)
+            .Produces<PagedResponse<BookingArchiveJobResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .RequireAuthorization(ClinicAuth.StaffPolicy);
         v1.MapGet("/bookings/archive/jobs/{id:guid}", GetBookingArchiveJobAsync)
             .Produces<BookingArchiveJobResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -515,6 +519,24 @@ internal static class BookingEndpoints
             new BookingArchiveStartResponse(jobs.Select(ToArchiveJobResponse).ToList()),
             JsonOptions,
             statusCode: StatusCodes.Status202Accepted);
+    }
+
+    private static async Task<IResult> ListBookingArchiveJobsAsync(
+        HttpRequest request,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (!TryParsePagination(request, out var page, out var pageSize))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.BookingArchiveJobs.AsNoTracking();
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var jobs = await query
+            .OrderByDescending(job => job.RequestedAtUtc).ThenBy(job => job.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        var items = jobs.Select(ToArchiveJobResponse).ToList();
+        return Results.Json(new PagedResponse<BookingArchiveJobResponse>(items, page, pageSize, total), JsonOptions);
     }
 
     private static async Task<IResult> GetBookingArchiveJobAsync(
