@@ -1,0 +1,34 @@
+name: Restore drill reminder
+
+on:
+  schedule:
+    - cron: "17 2 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-drill-reminder
+  cancel-in-progress: false
+
+jobs:
+  reminder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      LABEL: restore-drill
+    steps:
+      - name: Open the monthly restore drill issue
+        run: |
+          set -euo pipefail
+          gh label create "$LABEL" --description "Monthly database restore drill reminder" --color 1d76db --force >/dev/null
+          number=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number')
+          if [ -z "$number" ]; then
+            body=$(printf 'Monthly database restore drill is due.\n\nFollow https://github.com/neil-justin/clinicq/blob/main/docs/runbooks/backups.md#monthly-restore-drill\n\nRestore the latest backup into a temporary Neon branch, verify it, record the date and result in the runbook, then close this issue.\n')
+            gh issue create --title "Monthly database restore drill due" --label "$LABEL" --body "$body"
+          fi

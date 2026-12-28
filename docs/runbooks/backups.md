@@ -1,8 +1,8 @@
 # Database backup and recovery
 
-Use this when checking backup coverage, configuring the nightly encrypted dump, decrypting an
-artifact, or responding to a failed backup issue. Backups cover Postgres only; Redis state and
-Render local files are rebuildable.
+Use this when checking backup coverage, configuring the nightly encrypted dump, restoring a
+backup into a branch, running the restore drill, decrypting an artifact, or responding to a failed
+backup issue. Backups cover Postgres only; Redis state and Render local files are rebuildable.
 
 ## Backup layers
 
@@ -163,28 +163,135 @@ The command prints the encrypted file path, byte size, and SHA-256. It exits non
 missing setting, an unknown recipient, a failed dump, a failed archive check, or a failed
 encryption, and leaves no output file behind.
 
-## Download and decrypt an artifact
+## Restore a backup into a branch
 
-Download the artifact from the workflow run page or the CLI. Open
-<https://github.com/neil-justin/clinicq/actions/workflows/backup.yml>, select the run, and
-download `database-backup-<run-id>` under **Artifacts**. A direct run link is
-<https://github.com/neil-justin/clinicq/actions/runs/&lt;run-id&gt;>. Then check the manifest
-SHA-256 and decrypt only into a private temporary directory:
+Never restore directly over `production`. Create a temporary branch in Neon, restore the artifact
+into that branch with `scripts/restore.py`, verify it, then delete the branch when finished.
+
+1. Open the Neon Console (<https://console.neon.tech>), select project `clinic-booking-db`, and
+   choose **Branches** in the sidebar. Choose **New Branch**, name it `restore-<YYYY-MM-DD>`, and
+   select `production` as the source branch. Create the branch.
+2. Select the new branch in the branch selector at the top of the sidebar. Click **Connect**, set
+   Role to the branch owner (for example `neondb_owner`), Database `neondb`, and **Connection
+   pooling** off. Copy the connection string. It starts with `postgresql://neondb_owner:` and has a
+   host ending in `.neon.tech`. Keep it in the shell only; never write it in the repo, GitHub
+   settings, or an issue.
+3. Download the latest successful artifact into a private directory:
+
+   ```bash
+   gh run list --workflow backup.yml --status success --limit 1
+   gh run download <run-id> --repo neil-justin/clinicq \
+     -n database-backup-<run-id> --dir /tmp/clinicq-backup
+   cat /tmp/clinicq-backup/manifest.json
+   ```
+
+   The directory holds `manifest.json` and `clinicq-<timestamp>.dump.gpg`. Open
+   <https://github.com/neil-justin/clinicq/actions/workflows/backup.yml> and pick the run under
+   **Artifacts** if you prefer the browser. The manifest shows `file`, `sha256`, `bytes`,
+   `dumpBytes`, `pgDumpVersion`, `recipient`, and `encryption`.
+4. Restore into the branch with the committed script. It checks the manifest filename and
+   SHA-256, decrypts the ciphertext into a private temporary directory, verifies the archive with
+   `pg_restore --list`, drops and recreates the branch's `public` schema when `--replace-existing`
+   is set, restores in one transaction, deletes the plaintext dump, and runs a verification query:
+
+   ```bash
+   export RESTORE_DATABASE_URL='<branch owner connection string from step 2>'
+   export RESTORE_PG_RESTORE='docker run --rm --interactive --network host pgvector/pgvector:pg19@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837 pg_restore'
+   export RESTORE_PSQL='docker run --rm --network host pgvector/pgvector:pg19@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837 psql'
+   python3 scripts/restore.py --backup-dir /tmp/clinicq-backup --replace-existing
+   ```
+
+   Expected: a line like `restore: verified 28 migrations, 22 tables, 2 patients, 3 slots, 2 bookings, 2 audit rows from clinicq-<timestamp>.dump.gpg` and exit code `0`. Your counts come from the restored branch. The script exits non-zero and prints `error: ...` on a manifest
+   checksum mismatch, missing or wrong private key, invalid archive, restore error, or failed
+   verification. Verification requires migration history, public tables, the `vector` extension,
+   and the `AuditLogs_append_only` trigger. Without `--replace-existing`, restore only succeeds
+   against an empty target database; a populated branch needs the explicit flag.
+
+   The branch owner connection is not the application login. Recreate the read-only grants before
+   using the branch with the API:
+
+   ```bash
+   docker run --rm --network host -v "$PWD/infra/postgres:/sql:ro" \
+     pgvector/pgvector:pg19@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837 \
+     psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 \
+     -v reader_password='<temporary reader password>' -v database_name=neondb \
+     -f /sql/reader-role.sql
+   ```
+
+   Replace the owner user in the branch URL with `clinic_reader:<temporary reader password>` and
+   verify the reader login with the same pg19 `psql` wrapper; the count must match the `bookings`
+   value printed by the restore:
+
+   ```bash
+   docker run --rm --network host \
+     pgvector/pgvector:pg19@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837 \
+     psql "postgresql://clinic_reader:<temporary reader password>@<branch-host>/neondb?sslmode=require" \
+     -tA -c 'SELECT count(*) FROM "Bookings";'
+   ```
+
+   For an end-to-end check, point the staging Render
+   service's `ConnectionStrings__Clinic` and `ConnectionStrings__ClinicReadOnly` at the branch,
+   wait for the deploy, run `python3 scripts/ops.py smoke --base-url "$STAGING_URL"`, then restore
+   its original connection strings and confirm health. Never point `production` at a restore
+   branch.
+5. Delete the branch in the Neon Console (**Branches** -> `restore-<YYYY-MM-DD>` -> delete) and
+   remove the local copy and shell values:
+
+   ```bash
+   unset RESTORE_DATABASE_URL RESTORE_PG_RESTORE RESTORE_PSQL
+   rm -rf /tmp/clinicq-backup
+   ```
+
+The plaintext dump only exists inside the script's temporary directory and is deleted when the
+restore ends. If you inspect an artifact without restoring it, decrypt into a private temporary
+directory, check `sha256sum` against `manifest.json`, run `pg_restore --list`, and delete the
+plaintext immediately.
+
+## Test restore after a bad delete or migration
+
+Run the restore test suite:
 
 ```bash
-gh run download <run-id> --repo neil-justin/clinicq \
-  -n database-backup-<run-id> --dir /tmp/clinicq-backup
-cat /tmp/clinicq-backup/manifest.json
-sha256sum /tmp/clinicq-backup/clinicq-*.dump.gpg
-gpg --output /tmp/clinicq-backup/clinicq.dump \
-  --decrypt /tmp/clinicq-backup/clinicq-<timestamp>.dump.gpg
-pg_restore --list /tmp/clinicq-backup/clinicq.dump | head
-rm /tmp/clinicq-backup/clinicq.dump
+python3 -m unittest tests.python.test_restore -v
 ```
 
-The `sha256sum` line must match `sha256` in `manifest.json`, and `pg_restore --list` must list
-archive entries. Delete the plaintext dump as soon as inspection finishes and never commit it.
-A verified restore from the dump into a fresh branch is a separate drill.
+Expected: `Ran 18 tests` and `OK`. The suite runs the committed backup and restore scripts against
+a pinned `pgvector/pgvector:pg19` container and a temporary GPG key. It restores into an empty
+database, deletes rows and restores after a bad delete, then simulates a bad migration by adding
+an extra table and column, dropping `AuditLogs`, and deleting a migration history row; the restore
+with `--replace-existing` must bring back the rows, migration history, append-only trigger, and
+`vector` extension while removing the extra table and column. Unit cases cover a missing manifest,
+a manifest filename outside the backup directory, SHA-256 mismatch, decryption failure, decrypted
+size mismatch, archive check failure, restore and schema reset failures, connection string
+redaction, and verification failures.
+
+To rehearse the same path on a temporary Neon branch, restore into it as above, then on that
+branch only run a destructive statement such as `DELETE FROM "Patients";` or
+`ALTER TABLE "Patients" DROP COLUMN "Name";`, rerun `scripts/restore.py --backup-dir /tmp/clinicq-backup --replace-existing`, and compare the printed counts with the first restore.
+Delete the branch afterwards.
+
+## Monthly restore drill
+
+Run one live restore into a temporary Neon branch each month and record it below. The scheduled
+workflow `.github/workflows/restore.yml` opens a GitHub issue labelled `restore-drill` on the first
+day of the month at 02:17 UTC (10:17 `Asia/Manila`) when no open reminder exists. The issue links
+this section; do not open a duplicate by hand. Trigger it manually with
+`gh workflow run restore.yml` when testing the reminder.
+
+1. Download the latest successful artifact as in **Restore a backup into a branch** step 3. Record
+   the run id and artifact filename; do not edit or commit the manifest.
+2. Create the throwaway branch, run `scripts/restore.py --backup-dir /tmp/clinicq-backup --replace-existing`, recreate the reader grants, and verify the reader count or the staging
+   smoke check as described above.
+3. Delete the branch and local artifact copy, unset the restore variables, and close the
+   `restore-drill` issue with the result.
+4. Add a row to this table and update the next due date:
+
+| Date (UTC) | Trigger | Backup artifact | Target | Result | Record |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | Automated restore tests | `scripts/backup.py` artifact | Local `pgvector/pgvector:pg19` container | Passed: 18 tests; empty restore, bad delete, bad migration | `python3 -m unittest tests.python.test_restore -v` |
+| YYYY-MM-DD | Monthly reminder or manual | `clinicq-<timestamp>.dump.gpg` | Neon branch `restore-<date>` | Passed: verified counts and reader smoke | `restore.yml` run and branch |
+
+Next live branch drill due: 2027-01-01.
 
 ## Neon instant restore and snapshots
 
@@ -242,5 +349,7 @@ run link. Work through it:
 - The nightly dump is production only. Staging and local Compose databases have no scheduled
   backup.
 - The dump omits ownership and grants; a restore needs the roles and grants recreated on the
-  target branch. A verified restore drill and measured recovery time and recovery point are not
-  recorded yet.
+  target branch. The local restore tests cover a bad delete and a bad migration; a live restore
+  drill into a Neon branch and measured recovery time and recovery point are not recorded yet.
+- The monthly reminder depends on the scheduled workflow; if `restore.yml` is disabled, no
+  `restore-drill` issue opens and the calendar entry is the only backup.
