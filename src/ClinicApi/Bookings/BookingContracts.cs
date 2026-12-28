@@ -6,6 +6,14 @@ public sealed record BookingResponse(Guid Id, Guid SlotId, Guid PatientId, DateT
 
 public sealed record BookingRescheduleRequest(Guid SlotId);
 
+public sealed record BookingListItemResponse(
+    Guid Id,
+    Guid SlotId,
+    Guid PatientId,
+    DateTime CreatedAtUtc,
+    DateTime SlotStartsAtUtc,
+    long Version);
+
 public sealed record BookingArchiveJobResponse(
     Guid Id,
     DateTime MonthStartUtc,

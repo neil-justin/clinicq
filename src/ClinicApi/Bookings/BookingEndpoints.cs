@@ -33,6 +33,11 @@ internal static class BookingEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .RequireAuthorization(ClinicAuth.PatientPolicy);
+        v1.MapGet("/bookings", ListBookingsAsync)
+            .Produces<PagedResponse<BookingListItemResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .RequireAuthorization();
         v1.MapGet("/bookings/{id:guid}", GetBookingAsync)
             .Produces<BookingResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -60,6 +65,38 @@ internal static class BookingEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(ClinicAuth.StaffPolicy);
         return v1;
+    }
+
+    private static async Task<IResult> ListBookingsAsync(
+        HttpRequest request,
+        ClaimsPrincipal user,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (!TryParsePagination(request, out var page, out var pageSize))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.Bookings.AsNoTracking();
+        if (!IsStaff(user))
+        {
+            if (PatientId(user) is not { } patientId)
+                return Problem(403, "forbidden", "Only the patient or staff can list bookings.");
+            query = query.Where(booking => booking.PatientId == patientId);
+        }
+
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var items = await query
+            .OrderBy(booking => booking.SlotStartsAtUtc).ThenBy(booking => booking.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(booking => new BookingListItemResponse(
+                booking.Id,
+                booking.SlotId,
+                booking.PatientId,
+                booking.CreatedAtUtc,
+                booking.SlotStartsAtUtc,
+                booking.Version))
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return Results.Json(new PagedResponse<BookingListItemResponse>(items, page, pageSize, total), JsonOptions);
     }
 
     private static async Task<IResult> GetBookingAsync(

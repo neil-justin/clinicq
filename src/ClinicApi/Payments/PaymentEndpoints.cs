@@ -1,4 +1,5 @@
 using ClinicApi.Security;
+using ClinicApi.Slots;
 using System.Data;
 using System.Globalization;
 using System.Security.Claims;
@@ -29,6 +30,11 @@ internal static class PaymentEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .RequireAuthorization(ClinicAuth.PatientPolicy);
+        v1.MapGet("/payments", ListPaymentsAsync)
+            .Produces<PagedResponse<PaymentResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .RequireAuthorization();
         v1.MapGet("/payments/{id:guid}", GetPaymentAsync)
             .Produces<PaymentResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -63,6 +69,43 @@ internal static class PaymentEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(ClinicAuth.StaffPolicy);
         return v1;
+    }
+
+    private static async Task<IResult> ListPaymentsAsync(
+        HttpRequest request,
+        ClaimsPrincipal user,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (!TryParsePagination(request, out var page, out var pageSize))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.Payments.AsNoTracking();
+        if (!IsStaff(user))
+        {
+            if (PatientId(user) is not { } patientId)
+                return Problem(403, "forbidden", "Only the patient or staff can list payments.");
+            query = query.Where(payment => payment.PatientId == patientId);
+        }
+
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var items = await query
+            .OrderByDescending(payment => payment.CreatedAtUtc).ThenBy(payment => payment.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(payment => new PaymentResponse(
+                payment.Id,
+                payment.BookingId,
+                payment.PatientId,
+                payment.Status,
+                payment.AmountCentavos,
+                payment.Currency,
+                payment.RefundedCentavos,
+                payment.CheckoutUrl,
+                payment.ProviderSessionId,
+                payment.CreatedAtUtc,
+                payment.PaidAtUtc))
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return Results.Json(new PagedResponse<PaymentResponse>(items, page, pageSize, total), JsonOptions);
     }
 
     private static async Task<IResult> GetPaymentAsync(
