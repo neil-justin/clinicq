@@ -1,6 +1,38 @@
 # Auth, account lifecycle, revocation, and login throttling
 
-Use this when a token needs to be invalidated or a login flood is reported.
+Use this when setting up account email, or when a token needs to be invalidated or a login flood is reported.
+
+## Quick setup (local)
+
+Follow these steps in order. You need one generated key; every other email value comes from your SMTP provider.
+
+1. **Generate the signing key.** Run `openssl rand -base64 48` and copy the output.
+2. **Create `.env.local`.** Run `cp .env.example .env.local` in the repo root and fill it in.
+3. **Fill the auth values.**
+   - `AUTH_SIGNING_KEY`: the value from step 1.
+   - `AUTH_PUBLIC_BASE_URL`: the web address that will handle the verify and reset pages. Locally use `http://localhost:4200`.
+4. **Choose email delivery.**
+   - **Quick personal test (Gmail):** in Google Account open **Security & sign-in → 2-Step Verification** and turn it on. Then find **App passwords** in that page's settings or search "App passwords" in the account search bar (direct link: `https://myaccount.google.com/apppasswords`) and create a 16-character password. Set host `smtp.gmail.com`, port `587`, username your Gmail address, password the App Password, and from address the same Gmail address. Gmail provides SPF/DKIM for its own domain, so this does not test your own domain's records.
+   - **Full domain check:** create an SMTP sender in an email provider for a domain you own. Its SMTP page gives host, port, username, password and a verified sender address. Its domain authentication page gives the exact SPF, DKIM and DMARC DNS records to add at your DNS provider.
+   - If `NOTIFICATIONS_EMAIL_HOST` is empty, the app logs notification metadata only: no email arrives, and the link token is not logged, so signup and reset cannot finish.
+5. **Start the local stack.** Run `docker compose --env-file .env.local up --build` from the repo root. The API applies pending migrations at startup when `Database:MigrateOnStartup` is true (the default).
+6. **Walk the live flow with curl.**
+   - Signup: `curl -i -X POST "$BASE/v1/auth/signup" -H "Content-Type: application/json" -d '{"name":"Test Patient","email":"you@example.com","password":"correct horse battery staple"}'` returns `202` and sends the verification email.
+   - Open the email and copy the `token` query value from the `/verify-email?token=...` link. The link currently opens the future web client route, so the browser refuses `localhost:4200` until that client exists; use the token with `curl` below instead.
+   - Verify: `curl -i -X POST "$BASE/v1/auth/verify-email" -H "Content-Type: application/json" -d '{"token":"<token>"}'` returns `204`.
+   - Login: `curl -i -X POST "$BASE/v1/auth/token" -H "Content-Type: application/json" -d '{"email":"you@example.com","password":"correct horse battery staple"}'` returns `200` with a token. Logging in before verification returns `403 email_not_verified`.
+   - Reset: `curl -i -X POST "$BASE/v1/auth/forgot-password" -H "Content-Type: application/json" -d '{"email":"you@example.com"}'` returns `202` and sends the reset email. Copy its `/reset-password?token=...` value, then `POST /v1/auth/reset-password` with `{"token":"<token>","newPassword":"a brand new correct horse phrase"}` returns `204`. The old password and old tokens stop working.
+7. **For Render.** Add these environment variables in the Render dashboard (the blueprint marks them secret/sync false): `Auth__PublicBaseUrl`, `Notifications__Email__Host`, `Notifications__Email__Port`, `Notifications__Email__Username`, `Notifications__Email__Password`, `Notifications__Email__FromAddress`. Then send a real signup and confirm the email arrives and passes SPF, DKIM and DMARC.
+
+| Variable | Where it comes from |
+| --- | --- |
+| `AUTH_SIGNING_KEY` | Generate yourself with `openssl rand -base64 48`; keep it secret. |
+| `AUTH_PUBLIC_BASE_URL` | Your web origin; local default `http://localhost:4200`. |
+| `NOTIFICATIONS_EMAIL_HOST` | SMTP host on your provider's SMTP settings page. |
+| `NOTIFICATIONS_EMAIL_PORT` | Same page; use `587` for STARTTLS. |
+| `NOTIFICATIONS_EMAIL_USERNAME` | SMTP username shown there. |
+| `NOTIFICATIONS_EMAIL_PASSWORD` | SMTP password or API key created there; Gmail uses an App Password. |
+| `NOTIFICATIONS_EMAIL_FROM_ADDRESS` | A verified sender address from the provider, on your domain for full SPF/DKIM/DMARC checks. |
 
 ## Tokens
 
