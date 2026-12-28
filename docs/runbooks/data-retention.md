@@ -14,6 +14,9 @@ a row stands as written until the database is restored from backup.
 | `booking.viewed` | `GET /v1/bookings/{id}` returns a booking | `Booking` | `PatientId` |
 | `booking.cancelled` | `DELETE /v1/bookings/{id}` commits | `Booking` | `PatientId` |
 | `waitlist.joined` | `POST /v1/waitlist` commits | `WaitlistEntry` | `PatientId` |
+| `patient.signed_up` | `POST /v1/auth/signup` commits | `Patient` | `PatientId` |
+| `auth.email_verified` | `POST /v1/auth/verify-email` commits | `ClinicUser` | `PatientId` |
+| `auth.password_reset` | `POST /v1/auth/reset-password` commits | `ClinicUser` | `PatientId` |
 | `patient.exported` | `GET /v1/patients/me/export` starts streaming | `Patient` | `PatientId` |
 | `patient.erased` | `DELETE /v1/patients/me` commits | `Patient` | `PatientId` |
 | `retention.purged` | every retention run commits | `Retention` | none |

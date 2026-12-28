@@ -30,6 +30,44 @@ namespace ClinicApi.Data.Migrations
 
             modelBuilder.HasSequence("PaymentConfirmationFencingTokenSequence");
 
+            modelBuilder.Entity("ClinicApi.Domain.AccountToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ConsumedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AccountTokens_TokenHash");
+
+                    b.HasIndex("UserId", "Purpose", "ConsumedAtUtc")
+                        .HasDatabaseName("IX_AccountTokens_User_Purpose");
+
+                    b.ToTable("AccountTokens");
+                });
+
             modelBuilder.Entity("ClinicApi.Domain.ArchivedBooking", b =>
                 {
                     b.Property<Guid>("Id")
@@ -256,6 +294,9 @@ namespace ClinicApi.Data.Migrations
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("EmailVerifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -771,6 +812,15 @@ namespace ClinicApi.Data.Migrations
                     b.HasIndex("PatientId");
 
                     b.ToTable("Waitlist");
+                });
+
+            modelBuilder.Entity("ClinicApi.Domain.AccountToken", b =>
+                {
+                    b.HasOne("ClinicApi.Domain.ClinicUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ClinicApi.Domain.Booking", b =>

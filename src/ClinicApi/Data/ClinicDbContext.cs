@@ -20,6 +20,7 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<OutboxDeadLetter> OutboxDeadLetters => Set<OutboxDeadLetter>();
     public DbSet<ClinicUser> Users => Set<ClinicUser>();
+    public DbSet<AccountToken> AccountTokens => Set<AccountToken>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<BookingEvent> BookingEvents => Set<BookingEvent>();
     public DbSet<AssistantDailyUsage> AssistantDailyUsage => Set<AssistantDailyUsage>();
@@ -91,6 +92,18 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
         modelBuilder.Entity<ClinicUser>()
             .HasOne<Patient>().WithMany().HasForeignKey(user => user.PatientId)
             .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<AccountToken>()
+            .HasKey(token => token.Id);
+        modelBuilder.Entity<AccountToken>()
+            .HasOne<ClinicUser>().WithMany().HasForeignKey(token => token.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<AccountToken>()
+            .HasIndex(token => token.TokenHash)
+            .HasDatabaseName("UX_AccountTokens_TokenHash")
+            .IsUnique();
+        modelBuilder.Entity<AccountToken>()
+            .HasIndex(token => new { token.UserId, token.Purpose, token.ConsumedAtUtc })
+            .HasDatabaseName("IX_AccountTokens_User_Purpose");
 
         modelBuilder.Entity<AuditLog>().HasIndex(entry => entry.OccurredAtUtc);
         modelBuilder.Entity<AuditLog>().HasIndex(entry => entry.PatientId);
