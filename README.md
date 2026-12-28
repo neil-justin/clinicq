@@ -4,8 +4,8 @@ Appointment booking and waitlist for a single clinic. Patients find open slots, 
 reschedule and pay a deposit from a web or Android app; clinic staff manage the same
 schedule. One API serves both clients and is deployed from every push to `main`.
 
-Status: the API and its deployment path are in place. The web client, the Android client,
-and the remaining operational tooling are still being added.
+Status: the API and its deployment path are in place. The web client is being built; the
+Android client and the remaining operational tooling are still being added.
 
 ## What it does
 
@@ -50,8 +50,8 @@ Endpoint behavior notes: [docs/endpoints/README.md](docs/endpoints/README.md).
 
 ## Local setup
 
-Needs the .NET 10 SDK and Docker with Compose. The Angular web client and Flutter Android
-app are not in the repository yet.
+Needs the .NET 10 SDK, Docker with Compose, and Node.js 24.15 or newer for the web client.
+The Flutter Android app is not in the repository yet.
 
 1. Create a local env file and set `AUTH_SIGNING_KEY` to at least 32 characters. The other
    values have working local defaults.
@@ -83,7 +83,16 @@ app are not in the repository yet.
    dotnet test
    ```
 
-Stop the local stack with `docker compose --env-file .env.local down`.
+5. Serve the web client from another terminal and open `http://localhost:4200`.
+
+   ```bash
+   cd web
+   npm ci
+   npm start
+   ```
+
+Stop the web server with Ctrl+C, then
+`docker compose --env-file .env.local down` in the API terminal.
 
 ## Contributing
 
