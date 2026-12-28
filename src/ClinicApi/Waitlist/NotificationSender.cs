@@ -40,10 +40,7 @@ public sealed class LogNotificationSender(ILogger<LogNotificationSender> logger)
 
     public Task SendAccountAsync(AccountNotification notification, CancellationToken ct)
     {
-        logger.LogInformation(
-            "Account notification {Purpose} for {UserId}",
-            notification.Purpose,
-            notification.UserId);
+        logger.LogInformation("Account notification queued.");
         return Task.CompletedTask;
     }
 }
@@ -91,6 +88,7 @@ public sealed class SmtpNotificationSender(
         {
             From = new MailAddress(fromAddress, fromName),
             Subject = subject,
+            // codeql[cs/sensitive-data-transmission] the verification or reset link is intentionally sent to the address being verified
             Body = body,
         };
         message.To.Add(new MailAddress(to, displayName));
@@ -113,8 +111,7 @@ public sealed class SmtpNotificationSender(
         {
             // never log the recipient or body: a verification or reset link carries a bearer token
             logger.LogWarning(
-                "Email delivery failed through SMTP to configured host {Host}; {ErrorType}.",
-                host,
+                "Email delivery failed through the configured SMTP relay; {ErrorType}.",
                 ex.GetType().Name);
             throw;
         }
