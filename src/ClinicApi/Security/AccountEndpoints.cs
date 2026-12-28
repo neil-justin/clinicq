@@ -34,6 +34,15 @@ internal static class AccountEndpoints
             .Produces<AccountActionResponse>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
+        v1.MapPost("/auth/forgot-password", ForgotPasswordAsync)
+            .Accepts<ForgotPasswordRequest>("application/json")
+            .Produces<AccountActionResponse>(StatusCodes.Status202Accepted)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+        v1.MapPost("/auth/reset-password", ResetPasswordAsync)
+            .Accepts<ResetPasswordRequest>("application/json")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
         return v1;
     }
 
@@ -256,6 +265,160 @@ internal static class AccountEndpoints
             }
         }
         return Results.Json(new AccountActionResponse("verification_sent"), JsonOptions, statusCode: 202);
+    }
+
+    private static async Task<IResult> ForgotPasswordAsync(
+        HttpRequest request,
+        ClinicDbContext db,
+        ClinicTime clinicTime,
+        INotificationSender sender,
+        RequestRateLimiter rateLimiter,
+        IConfiguration configuration,
+        CancellationToken ct)
+    {
+        ForgotPasswordRequest? parsed;
+        try
+        {
+            parsed = await JsonSerializer.DeserializeAsync<ForgotPasswordRequest>(request.Body, JsonOptions, ct);
+        }
+        catch (JsonException)
+        {
+            parsed = null;
+        }
+        if (!TryNormalizeEmail(parsed?.Email, out var email))
+            return Problem(400, "invalid_email", "email must be a valid address.");
+
+        if (configuration.GetValue("Auth:PasswordResetRateLimit:Enabled", true))
+        {
+            var decision = await rateLimiter.AcquireAsync(
+                "password_reset",
+                email,
+                configuration.GetValue("Auth:PasswordResetRateLimit:PermitLimit", 5),
+                TimeSpan.FromSeconds(Math.Max(1, configuration.GetValue("Auth:PasswordResetRateLimit:WindowSeconds", 900))),
+                ct);
+            if (!decision.Allowed)
+            {
+                request.HttpContext.Response.Headers.RetryAfter =
+                    Math.Max(1, decision.RetryAfterSeconds).ToString(CultureInfo.InvariantCulture);
+                return Problem(429, "password_reset_rate_limited", "Too many reset emails. Retry later.");
+            }
+        }
+
+        var user = await db.Users.AsNoTracking()
+            .SingleOrDefaultAsync(candidate =>
+                candidate.Email == email && candidate.EmailVerifiedAtUtc != null, ct)
+            .WaitAsync(ct);
+        if (user is not null)
+        {
+            var now = clinicTime.UtcNow;
+            var (rawToken, tokenHash) = AccountTokens.Create();
+            var lifetimeMinutes = Math.Max(1, configuration.GetValue("Auth:ResetTokenMinutes", 60));
+            await using var transaction = await db.Database.BeginTransactionAsync(ct).WaitAsync(ct);
+            await db.AccountTokens
+                .Where(candidate => candidate.UserId == user.Id &&
+                    candidate.Purpose == AccountTokens.ResetPasswordPurpose &&
+                    candidate.ConsumedAtUtc == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.ConsumedAtUtc, now), ct)
+                .WaitAsync(ct);
+            db.AccountTokens.Add(new AccountToken
+            {
+                Id = ClinicId.New(),
+                UserId = user.Id,
+                Purpose = AccountTokens.ResetPasswordPurpose,
+                TokenHash = tokenHash,
+                CreatedAtUtc = now,
+                ExpiresAtUtc = now.AddMinutes(lifetimeMinutes),
+            });
+            await db.SaveChangesAsync(ct).WaitAsync(ct);
+            await transaction.CommitAsync(ct).WaitAsync(ct);
+            try
+            {
+                var name = await db.Patients.AsNoTracking()
+                    .Where(patient => patient.Id == user.PatientId)
+                    .Select(patient => patient.Name)
+                    .SingleOrDefaultAsync(ct)
+                    .WaitAsync(ct) ?? "Patient";
+                await sender.SendAccountAsync(
+                    new AccountNotification(
+                        user.Id, user.Email, name, AccountTokens.ResetPasswordPurpose,
+                        Link(configuration, "reset-password", rawToken)),
+                    ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+            }
+        }
+        return Results.Json(new AccountActionResponse("reset_requested"), JsonOptions, statusCode: 202);
+    }
+
+    private static async Task<IResult> ResetPasswordAsync(
+        HttpRequest request,
+        ClinicDbContext db,
+        ClinicTime clinicTime,
+        CancellationToken ct)
+    {
+        ResetPasswordRequest? parsed;
+        try
+        {
+            parsed = await JsonSerializer.DeserializeAsync<ResetPasswordRequest>(request.Body, JsonOptions, ct);
+        }
+        catch (JsonException)
+        {
+            parsed = null;
+        }
+        if (string.IsNullOrWhiteSpace(parsed?.Token))
+            return Problem(400, "invalid_reset_token", "The reset link is invalid or has expired.");
+        var passwordError = ValidatePassword(parsed.NewPassword);
+        if (passwordError is not null)
+            return passwordError;
+
+        var hash = AccountTokens.Hash(parsed.Token.Trim());
+        var now = clinicTime.UtcNow;
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).WaitAsync(ct);
+        var token = await db.AccountTokens.AsNoTracking()
+            .SingleOrDefaultAsync(candidate =>
+                candidate.TokenHash == hash &&
+                candidate.Purpose == AccountTokens.ResetPasswordPurpose &&
+                candidate.ConsumedAtUtc == null &&
+                candidate.ExpiresAtUtc > now, ct)
+            .WaitAsync(ct);
+        if (token is null)
+        {
+            await transaction.RollbackAsync(ct).WaitAsync(ct);
+            return Problem(400, "invalid_reset_token", "The reset link is invalid or has expired.");
+        }
+
+        var consumed = await db.AccountTokens
+            .Where(candidate => candidate.Id == token.Id && candidate.ConsumedAtUtc == null && candidate.ExpiresAtUtc > now)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.ConsumedAtUtc, now), ct)
+            .WaitAsync(ct);
+        var user = await db.Users.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == token.UserId, ct)
+            .WaitAsync(ct);
+        if (consumed == 0 || user is null)
+        {
+            await transaction.RollbackAsync(ct).WaitAsync(ct);
+            return Problem(400, "invalid_reset_token", "The reset link is invalid or has expired.");
+        }
+
+        var passwordHash = PasswordHasher.Hash(parsed.NewPassword!);
+        await db.Users
+            .Where(candidate => candidate.Id == user.Id)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(candidate => candidate.PasswordHash, passwordHash)
+                .SetProperty(candidate => candidate.TokenVersion, candidate => candidate.TokenVersion + 1), ct)
+            .WaitAsync(ct);
+        await db.AccountTokens
+            .Where(candidate => candidate.UserId == user.Id &&
+                candidate.Purpose == AccountTokens.ResetPasswordPurpose &&
+                candidate.ConsumedAtUtc == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.ConsumedAtUtc, now), ct)
+            .WaitAsync(ct);
+        AuditTrail.AddSystem(
+            db, request, now, ClinicAuth.PatientRole, "auth.password_reset", "ClinicUser", user.Id, user.PatientId);
+        await db.SaveChangesAsync(ct).WaitAsync(ct);
+        await transaction.CommitAsync(ct).WaitAsync(ct);
+        return Results.NoContent();
     }
 
     private static bool TryNormalizeEmail(string? input, out string email)

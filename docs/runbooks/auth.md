@@ -68,6 +68,24 @@ A live signup, verification, reset and login is the acceptance check after those
 propagate. The local and CI path uses the log sender or a capturing fake sender, so a green
 suite does not prove DNS authentication.
 
+## Password reset
+
+`POST /v1/auth/forgot-password` with `{ "email" }` always answers `202` with
+`{"status":"reset_requested"}` whether or not the account exists, so the endpoint does not
+reveal registered emails. For a verified account it invalidates previous unused reset links,
+stores a new SHA-256 token hash with a lifetime of `Auth:ResetTokenMinutes` (`60` by default),
+and sends `{Auth:PublicBaseUrl}/reset-password?token=<raw-token>` through the notification
+sender. It is limited per normalized email by `Auth:PasswordResetRateLimit` (`5` per `900`
+seconds by default) and returns `429 password_reset_rate_limited` with `Retry-After`.
+
+`POST /v1/auth/reset-password` with `{ "token", "newPassword" }` checks the 12 to 256
+character password rule, consumes the token once in a transaction, replaces the password
+hash, increments `Users.TokenVersion`, and consumes any other pending reset tokens for the
+user. Replay, expiry, or a token of another purpose returns `400 invalid_reset_token`.
+Incrementing the token version makes access tokens issued before the reset return `401`.
+The reset writes an `auth.password_reset` audit row without the password or token. Reset
+tokens are deleted when the patient erasure path deletes the user row.
+
 ## Revoke
 
 A signed-in user can invalidate all of their tokens immediately:
@@ -101,5 +119,5 @@ The general request rate limit still applies per caller IP.
 
 ```bash
 dotnet test tests/ClinicApi.IntegrationTests --nologo \
-  --filter "FullyQualifiedName~AuthApiTests|FullyQualifiedName~AccountSignupApiTests"
+  --filter "FullyQualifiedName~AuthApiTests|FullyQualifiedName~AccountSignupApiTests|FullyQualifiedName~PasswordResetApiTests"
 ```
