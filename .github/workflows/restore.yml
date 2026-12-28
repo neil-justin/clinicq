@@ -29,6 +29,6 @@ jobs:
           gh label create "$LABEL" --description "Monthly database restore drill reminder" --color 1d76db --force >/dev/null
           number=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number')
           if [ -z "$number" ]; then
-            body=$(printf 'Monthly database restore drill is due.\n\nFollow https://github.com/neil-justin/clinicq/blob/main/docs/runbooks/backups.md#monthly-restore-drill\n\nRestore the latest backup into a temporary Neon branch, verify it, record the date and result in the runbook, then close this issue.\n')
+            body=$(printf 'Monthly database restore drill is due.\n\nFollow https://github.com/neil-justin/clinicq/blob/main/docs/runbooks/backups.md#monthly-restore-drill\n\nRestore the latest backup into a temporary Neon branch, verify it, record the date, RTO/RPO, and result in the runbook, then close this issue.\n')
             gh issue create --title "Monthly database restore drill due" --label "$LABEL" --body "$body"
           fi
