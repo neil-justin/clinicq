@@ -15,7 +15,21 @@ public sealed record AccountNotification(
     string Email,
     string DisplayName,
     string Purpose,
-    string Link);
+    string Link)
+{
+    public (string Subject, string Body) Compose() => Purpose switch
+    {
+        "verify_email" => (
+            "Verify your clinic account",
+            $"Use this link to verify your email address:\n\n{Link}\n\n"
+            + "If you did not create an account, ignore this message."),
+        "reset_password" => (
+            "Reset your clinic password",
+            $"Use this link to reset your password:\n\n{Link}\n\n"
+            + "If you did not request a reset, ignore this message."),
+        _ => ("Clinic account notice", Link),
+    };
+}
 
 public interface INotificationSender
 {
@@ -59,18 +73,7 @@ public sealed class SmtpNotificationSender(
 
     public async Task SendAccountAsync(AccountNotification notification, CancellationToken ct)
     {
-        var (subject, body) = notification.Purpose switch
-        {
-            "verify_email" => (
-                "Verify your clinic account",
-                $"Use this link to verify your email address:\n\n{notification.Link}\n\n"
-                + "If you did not create an account, ignore this message."),
-            "reset_password" => (
-                "Reset your clinic password",
-                $"Use this link to reset your password:\n\n{notification.Link}\n\n"
-                + "If you did not request a reset, ignore this message."),
-            _ => ("Clinic account notice", notification.Link),
-        };
+        var (subject, body) = notification.Compose();
         await SendAsync(notification.Email, notification.DisplayName, subject, body, ct);
     }
 
