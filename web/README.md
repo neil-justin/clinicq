@@ -7,5 +7,6 @@ for local setup.
 npm ci
 npm start                      # http://localhost:4200
 npm run build
-npm test -- --watch=false
+npm run test:architecture
+npm test -- --watch=false      # architecture check then unit tests
 ```

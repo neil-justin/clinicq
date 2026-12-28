@@ -34,6 +34,7 @@ record before changing a choice it covers.
 26. [Database backup, retention, and encryption policy](0026-database-backup-policy.md)
 27. [Database restore, verification, and drill cadence](0027-database-restore-drill.md)
 28. [Recovery objectives from a live restore](0028-recovery-objectives-rto-rpo.md)
+29. [Angular client feature-slice layout](0029-angular-feature-slices.md)
 
 ## Adding a record
 
