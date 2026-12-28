@@ -53,7 +53,8 @@ public class AuthApiTests : IClassFixture<ClinicApiFactory>
             var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
             db.Users.Add(new ClinicUser(
                 ClinicId.New(), email, ClinicAuth.PatientRole, seeded.PatientId,
-                PasswordHasher.Hash("correct horse battery staple")));
+                PasswordHasher.Hash("correct horse battery staple"))
+            { EmailVerifiedAtUtc = DateTime.UtcNow });
             await db.SaveChangesAsync();
         }
 
@@ -83,7 +84,8 @@ public class AuthApiTests : IClassFixture<ClinicApiFactory>
             var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
             db.Users.Add(new ClinicUser(
                 ClinicId.New(), email, ClinicAuth.PatientRole, seeded.PatientId,
-                PasswordHasher.Hash("right-password")));
+                PasswordHasher.Hash("right-password"))
+            { EmailVerifiedAtUtc = DateTime.UtcNow });
             await db.SaveChangesAsync();
         }
 
@@ -203,7 +205,9 @@ public class AuthApiTests : IClassFixture<ClinicApiFactory>
         {
             var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
             db.Users.Add(new ClinicUser(
-                ClinicId.New(), email, ClinicAuth.PatientRole, seeded.PatientId, PasswordHasher.Hash(password)));
+                ClinicId.New(), email, ClinicAuth.PatientRole, seeded.PatientId,
+                PasswordHasher.Hash(password))
+            { EmailVerifiedAtUtc = DateTime.UtcNow });
             await db.SaveChangesAsync();
         }
         var client = _factory.CreateClient();
@@ -236,7 +240,9 @@ public class AuthApiTests : IClassFixture<ClinicApiFactory>
         {
             var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
             db.Users.Add(new ClinicUser(
-                ClinicId.New(), email, ClinicAuth.PatientRole, seeded.PatientId, PasswordHasher.Hash(password)));
+                ClinicId.New(), email, ClinicAuth.PatientRole, seeded.PatientId,
+                PasswordHasher.Hash(password))
+            { EmailVerifiedAtUtc = DateTime.UtcNow });
             await db.SaveChangesAsync();
         }
         using var host = _factory.CreateHost("Testing", new Dictionary<string, string?>

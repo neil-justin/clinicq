@@ -72,6 +72,8 @@ internal static class AuthEndpoints
             .WaitAsync(ct);
         if (user is null || !PasswordHasher.Verify(parsed.Password, user.PasswordHash))
             return Problem(401, "invalid_credentials", "Email or password is incorrect.");
+        if (user.EmailVerifiedAtUtc is null)
+            return Problem(403, "email_not_verified", "Verify your email before signing in.");
 
         var token = issuer.Issue(user);
         return Results.Json(

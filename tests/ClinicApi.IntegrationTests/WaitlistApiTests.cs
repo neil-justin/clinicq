@@ -335,11 +335,17 @@ public class WaitlistApiTests : IClassFixture<ClinicApiFactory>
             ParentSpanIds.Add(Activity.Current?.ParentSpanId.ToString());
             return Task.CompletedTask;
         }
+
+        public Task SendAccountAsync(AccountNotification notification, CancellationToken ct) =>
+            Task.CompletedTask;
     }
 
     private sealed class FailingSender : INotificationSender
     {
         public Task SendAsync(WaitlistNotification notification, CancellationToken ct) =>
+            throw new InvalidOperationException("smtp down");
+
+        public Task SendAccountAsync(AccountNotification notification, CancellationToken ct) =>
             throw new InvalidOperationException("smtp down");
     }
 
@@ -358,6 +364,9 @@ public class WaitlistApiTests : IClassFixture<ClinicApiFactory>
                 _allStarted.TrySetResult();
             await _allStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
         }
+
+        public Task SendAccountAsync(AccountNotification notification, CancellationToken ct) =>
+            Task.CompletedTask;
     }
 
     private sealed record Seeded(Guid DoctorId, Guid SlotId, IReadOnlyList<Guid> PatientIds);

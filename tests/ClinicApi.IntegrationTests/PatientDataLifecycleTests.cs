@@ -275,7 +275,9 @@ public class PatientDataLifecycleTests : IClassFixture<ClinicApiFactory>
             var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
             db.Patients.Add(new Patient(patientId, "Login Patient", email));
             db.Users.Add(new ClinicUser(
-                ClinicId.New(), email, ClinicAuth.PatientRole, patientId, PasswordHasher.Hash(password)));
+                ClinicId.New(), email, ClinicAuth.PatientRole, patientId,
+                PasswordHasher.Hash(password))
+            { EmailVerifiedAtUtc = DateTime.UtcNow });
             await db.SaveChangesAsync();
         }
 
@@ -329,7 +331,9 @@ public class PatientDataLifecycleTests : IClassFixture<ClinicApiFactory>
             db.Doctors.Add(new Doctor(doctorId, "Dr Lifecycle"));
             db.Patients.Add(new Patient(patientId, name, email));
             db.Users.Add(new ClinicUser(
-                userId, email, ClinicAuth.PatientRole, patientId, PasswordHasher.Hash("password")));
+                userId, email, ClinicAuth.PatientRole, patientId,
+                PasswordHasher.Hash("password"))
+            { EmailVerifiedAtUtc = DateTime.UtcNow });
             db.Slots.Add(new Slot(slotId, doctorId, now.AddDays(10), true));
             db.Slots.Add(new Slot(pendingSlotId, doctorId, now.AddDays(20), true));
             db.Slots.Add(new Slot(archivedSlotId, doctorId, now.AddDays(-400), true));

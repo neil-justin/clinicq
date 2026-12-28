@@ -34,7 +34,15 @@ builder.Services.AddClinicPayments(builder.Configuration, builder.Environment);
 builder.Services.AddClinicResponseCompression();
 builder.Services.AddGroqAssistant(builder.Configuration);
 builder.AddClinicObservability();
-builder.Services.AddSingleton<INotificationSender, LogNotificationSender>();
+builder.Services.AddSingleton<INotificationSender>(services =>
+{
+    var configuration = services.GetRequiredService<IConfiguration>();
+    var loggerFactory = services.GetRequiredService<ILoggerFactory>();
+    return string.IsNullOrWhiteSpace(configuration["Notifications:Email:Host"])
+        ? new LogNotificationSender(loggerFactory.CreateLogger<LogNotificationSender>())
+        : new SmtpNotificationSender(
+            configuration, loggerFactory.CreateLogger<SmtpNotificationSender>());
+});
 builder.Services.AddScoped<BookingAbuseGuard>();
 builder.Services.AddScoped<WaitlistOutbox>();
 builder.Services.AddHostedService<WaitlistOutboxWorker>();

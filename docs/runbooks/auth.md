@@ -1,4 +1,4 @@
-# Auth, revocation, and login throttling
+# Auth, account lifecycle, revocation, and login throttling
 
 Use this when a token needs to be invalidated or a login flood is reported.
 
@@ -11,6 +11,62 @@ Use this when a token needs to be invalidated or a login flood is reported.
   `unauthenticated`.
 - Tokens issued before versioning existed have no `ver` claim and stay valid until they
   expire.
+
+## Signup and email verification
+
+`POST /v1/auth/signup` with `{ "name", "email", "password" }` creates a patient and an
+unverified login. Passwords must be 12 to 256 characters; the response is `202` with
+`{"status":"verification_sent"}`. A duplicate normalized email returns `409 email_taken`.
+Login with the correct password returns `403 email_not_verified` until the email is verified.
+
+The verification link goes to `{Auth:PublicBaseUrl}/verify-email?token=<raw-token>`. Only the
+SHA-256 hash is stored in `AccountTokens`, the raw token is never logged, and
+`POST /v1/auth/verify-email` with `{ "token" }` consumes it once (`204`); replay, expiry, or a
+wrong purpose returns `400 invalid_verification_token`. `POST /v1/auth/resend-verification`
+with `{ "email" }` always answers `202`, invalidates the previous unused link, and is limited
+per email by `Auth:VerificationRateLimit` (`5` per `900` seconds by default).
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `Auth:PublicBaseUrl` | `http://localhost:4200` | base URL used in verification and reset links |
+| `Auth:VerificationTokenHours` | `24` | verification link lifetime |
+| `Auth:VerificationRateLimit:Enabled` | `true` | per-email resend limit switch |
+| `Auth:VerificationRateLimit:PermitLimit` | `5` | resend emails allowed per window |
+| `Auth:VerificationRateLimit:WindowSeconds` | `900` | resend window length |
+| `Auth:PasswordResetRateLimit:PermitLimit` | `5` | reset emails allowed per email per window |
+| `Auth:PasswordResetRateLimit:WindowSeconds` | `900` | reset email window length |
+
+### Email delivery, SPF, DKIM and DMARC
+
+`INotificationSender` selects the transport at startup. When `Notifications:Email:Host` is
+empty the development `LogNotificationSender` is used: it logs only the purpose and user id,
+never the address, name, token, or link. Set `Notifications:Email:Host` to a real SMTP relay
+and provide its port, TLS flag, username, password, and a verified `FromAddress` to send
+mail. The sender never logs the recipient, subject, or body.
+
+```text
+Notifications:Email:Host=smtp.<provider>
+Notifications:Email:Port=587
+Notifications:Email:EnableSsl=true
+Notifications:Email:Username=<relay-user>
+Notifications:Email:Password=<relay-password>
+Notifications:Email:FromAddress=no-reply@<your-domain>
+Notifications:Email:FromName=Clinic
+```
+
+Before sending live mail, authenticate the sending domain with the provider:
+
+- **SPF:** publish the provider's TXT record for the domain (for example
+  `v=spf1 include:<provider-spf> -all`), with exactly one SPF TXT record per domain.
+- **DKIM:** add the provider's CNAME or TXT selector records and verify the signature shows
+  `dkim=pass` on a delivered message.
+- **DMARC:** publish `_dmarc.<your-domain>` TXT starting at
+  `v=DMARC1; p=quarantine; rua=mailto:<postmaster>` and move to `p=reject` after alignment
+  passes.
+
+A live signup, verification, reset and login is the acceptance check after those records
+propagate. The local and CI path uses the log sender or a capturing fake sender, so a green
+suite does not prove DNS authentication.
 
 ## Revoke
 
@@ -45,5 +101,5 @@ The general request rate limit still applies per caller IP.
 
 ```bash
 dotnet test tests/ClinicApi.IntegrationTests --nologo \
-  --filter "FullyQualifiedName~AuthApiTests"
+  --filter "FullyQualifiedName~AuthApiTests|FullyQualifiedName~AccountSignupApiTests"
 ```

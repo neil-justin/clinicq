@@ -35,7 +35,11 @@ public class PiiLogsTests : IClassFixture<ClinicApiFactory>
             db.Doctors.Add(new Doctor(doctorId, "Dr Pii"));
             db.Patients.Add(new Patient(patientId, patientName, email));
             db.Slots.Add(new Slot(slotId, doctorId, slotStart, false));
-            db.Users.Add(new ClinicUser(userId, email, ClinicAuth.PatientRole, patientId, PasswordHasher.Hash(password)));
+            db.Users.Add(new ClinicUser(
+                userId, email, ClinicAuth.PatientRole, patientId, PasswordHasher.Hash(password))
+            {
+                EmailVerifiedAtUtc = DateTime.UtcNow,
+            });
             await db.SaveChangesAsync();
         }
         using var client = _factory.CreateClient();
@@ -69,6 +73,27 @@ public class PiiLogsTests : IClassFixture<ClinicApiFactory>
         Assert.DoesNotContain(patientName, logs, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(password, logs, StringComparison.Ordinal);
         Assert.DoesNotContain(token, logs, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AccountNotificationLog_DoesNotWriteEmailNameOrLinkToken()
+    {
+        var logger = new CaptureLogger<LogNotificationSender>();
+        var sender = new LogNotificationSender(logger);
+        var userId = ClinicId.New();
+        const string email = "private-account@example.test";
+        const string displayName = "Private Account Name";
+        const string link = "https://clinic.example/verify-email?token=secret-verification-token";
+
+        await sender.SendAccountAsync(
+            new AccountNotification(userId, email, displayName, AccountTokens.VerifyEmailPurpose, link),
+            CancellationToken.None);
+
+        var logs = string.Join('\n', logger.Messages);
+        Assert.Contains("Account notification", logs, StringComparison.Ordinal);
+        Assert.DoesNotContain(email, logs, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(displayName, logs, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("secret-verification-token", logs, StringComparison.Ordinal);
     }
 
     private sealed class CaptureLogger<T> : ILogger<T>
