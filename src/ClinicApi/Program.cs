@@ -34,10 +34,23 @@ builder.Services.AddClinicPayments(builder.Configuration, builder.Environment);
 builder.Services.AddClinicResponseCompression();
 builder.Services.AddGroqAssistant(builder.Configuration);
 builder.AddClinicObservability();
+builder.Services.AddHttpClient<ResendNotificationSender>((services, client) =>
+{
+    var configuration = services.GetRequiredService<IConfiguration>();
+    var baseUrl = configuration["Notifications:Email:ResendApiUrl"] ?? "https://api.resend.com/";
+    if (!baseUrl.EndsWith('/'))
+        baseUrl += "/";
+    client.BaseAddress = new Uri(baseUrl);
+    client.Timeout = TimeSpan.FromMilliseconds(
+        Math.Max(1000, configuration.GetValue("Notifications:Email:TimeoutMs", 10000)));
+});
 builder.Services.AddSingleton<INotificationSender>(services =>
 {
     var configuration = services.GetRequiredService<IConfiguration>();
     var loggerFactory = services.GetRequiredService<ILoggerFactory>();
+    var provider = configuration["Notifications:Email:Provider"]?.Trim().ToLowerInvariant();
+    if (provider == "resend")
+        return services.GetRequiredService<ResendNotificationSender>();
     return string.IsNullOrWhiteSpace(configuration["Notifications:Email:Host"])
         ? new LogNotificationSender(loggerFactory.CreateLogger<LogNotificationSender>())
         : new SmtpNotificationSender(

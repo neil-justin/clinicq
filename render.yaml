@@ -52,16 +52,16 @@ services:
         sync: false
       - key: Auth__PublicBaseUrl
         sync: false
-      - key: Notifications__Email__Host
-        sync: false
-      - key: Notifications__Email__Port
-        value: "587"
-      - key: Notifications__Email__Username
-        sync: false
-      - key: Notifications__Email__Password
+      - key: Notifications__Email__Provider
+        value: resend
+      - key: Notifications__Email__ResendApiUrl
+        value: https://api.resend.com/
+      - key: Notifications__Email__ResendApiKey
         sync: false
       - key: Notifications__Email__FromAddress
-        sync: false
+        value: onboarding@resend.dev
+      - key: Notifications__Email__FromName
+        value: Clinic
       - key: Groq__Model
         value: openai/gpt-oss-20b
       - key: Clinic__TimeZone
