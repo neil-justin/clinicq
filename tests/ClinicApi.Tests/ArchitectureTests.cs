@@ -20,6 +20,7 @@ public sealed class ArchitectureTests
         "Platform",
         "Data",
         "Security",
+        "Catalog",
         "Slots",
         "Bookings",
         "Payments",

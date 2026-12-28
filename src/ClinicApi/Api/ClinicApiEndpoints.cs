@@ -1,5 +1,6 @@
 using ClinicApi.Assistant;
 using ClinicApi.Bookings;
+using ClinicApi.Catalog;
 using ClinicApi.Patients;
 using ClinicApi.Payments;
 using ClinicApi.Security;
@@ -16,6 +17,7 @@ public static class ClinicApiEndpoints
     {
         var v1 = app.MapGroup("/v1");
         v1.MapAuthEndpoints();
+        v1.MapCatalogEndpoints();
         v1.MapSlotEndpoints();
         v1.MapBookingEndpoints();
         v1.MapPaymentEndpoints();
