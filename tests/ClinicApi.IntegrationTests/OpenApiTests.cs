@@ -148,4 +148,25 @@ public class OpenApiTests : IClassFixture<ClinicApiFactory>
         Assert.True(paths.GetProperty("/v1/auth/verify-email").GetProperty("post")
             .GetProperty("responses").TryGetProperty("400", out _));
     }
+
+    [Fact]
+    public async Task Document_DescribesRefreshRouteAndTokenResponse()
+    {
+        var client = _factory.CreateClient("Development");
+
+        var response = await client.GetAsync("/openapi/v1.json");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var document = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var paths = document.GetProperty("paths");
+        Assert.True(paths.TryGetProperty("/v1/auth/refresh", out var refreshRoute));
+        var refreshPost = refreshRoute.GetProperty("post");
+        Assert.True(refreshPost.GetProperty("responses").TryGetProperty("200", out _));
+        Assert.True(refreshPost.GetProperty("responses").TryGetProperty("401", out _));
+        Assert.False(refreshPost.TryGetProperty("security", out _));
+        var tokenResponse = document.GetProperty("components").GetProperty("schemas").GetProperty("TokenResponse");
+        var properties = tokenResponse.GetProperty("properties");
+        Assert.True(properties.TryGetProperty("refreshToken", out _));
+        Assert.True(properties.TryGetProperty("refreshTokenExpiresAtUtc", out _));
+    }
 }
