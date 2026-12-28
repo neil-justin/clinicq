@@ -21,6 +21,7 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
     public DbSet<OutboxDeadLetter> OutboxDeadLetters => Set<OutboxDeadLetter>();
     public DbSet<ClinicUser> Users => Set<ClinicUser>();
     public DbSet<AccountToken> AccountTokens => Set<AccountToken>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<BookingEvent> BookingEvents => Set<BookingEvent>();
     public DbSet<AssistantDailyUsage> AssistantDailyUsage => Set<AssistantDailyUsage>();
@@ -104,6 +105,21 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
         modelBuilder.Entity<AccountToken>()
             .HasIndex(token => new { token.UserId, token.Purpose, token.ConsumedAtUtc })
             .HasDatabaseName("IX_AccountTokens_User_Purpose");
+        modelBuilder.Entity<RefreshToken>()
+            .HasKey(token => token.Id);
+        modelBuilder.Entity<RefreshToken>()
+            .HasOne<ClinicUser>().WithMany().HasForeignKey(token => token.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<RefreshToken>()
+            .HasIndex(token => token.TokenHash)
+            .HasDatabaseName("UX_RefreshTokens_TokenHash")
+            .IsUnique();
+        modelBuilder.Entity<RefreshToken>()
+            .HasIndex(token => new { token.FamilyId, token.RevokedAtUtc })
+            .HasDatabaseName("IX_RefreshTokens_Family");
+        modelBuilder.Entity<RefreshToken>()
+            .HasIndex(token => new { token.UserId, token.RevokedAtUtc })
+            .HasDatabaseName("IX_RefreshTokens_User");
 
         modelBuilder.Entity<AuditLog>().HasIndex(entry => entry.OccurredAtUtc);
         modelBuilder.Entity<AuditLog>().HasIndex(entry => entry.PatientId);

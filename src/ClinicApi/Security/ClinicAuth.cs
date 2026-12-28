@@ -159,6 +159,7 @@ public sealed class AuthTokenIssuer
         {
             new("sub", user.Id.ToString()),
             new("role", user.Role),
+            new("jti", Guid.NewGuid().ToString("N")),
         };
         if (includeVersion)
             claims.Add(new Claim(ClinicAuth.TokenVersionClaim, user.TokenVersion.ToString(CultureInfo.InvariantCulture)));
