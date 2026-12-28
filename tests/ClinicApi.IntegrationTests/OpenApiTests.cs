@@ -118,4 +118,34 @@ public class OpenApiTests : IClassFixture<ClinicApiFactory>
         Assert.True(deleteSlot.TryGetProperty("security", out _));
         Assert.True(deleteSlot.GetProperty("responses").TryGetProperty("409", out _));
     }
+
+    [Fact]
+    public async Task Document_DescribesAccountLifecycleRoutesAndAnonymousEndpoints()
+    {
+        var client = _factory.CreateClient("Development");
+
+        var response = await client.GetAsync("/openapi/v1.json");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var paths = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("paths");
+        var expected = new Dictionary<string, string>
+        {
+            ["/v1/auth/signup"] = "202",
+            ["/v1/auth/verify-email"] = "204",
+            ["/v1/auth/resend-verification"] = "202",
+            ["/v1/auth/forgot-password"] = "202",
+            ["/v1/auth/reset-password"] = "204",
+        };
+        foreach (var (path, successStatus) in expected)
+        {
+            Assert.True(paths.TryGetProperty(path, out var route), $"missing {path}");
+            var post = route.GetProperty("post");
+            Assert.True(post.GetProperty("responses").TryGetProperty(successStatus, out _), $"missing {successStatus} for {path}");
+            Assert.False(post.TryGetProperty("security", out _), $"unexpected security for {path}");
+        }
+        Assert.True(paths.GetProperty("/v1/auth/signup").GetProperty("post")
+            .GetProperty("responses").TryGetProperty("409", out _));
+        Assert.True(paths.GetProperty("/v1/auth/verify-email").GetProperty("post")
+            .GetProperty("responses").TryGetProperty("400", out _));
+    }
 }
