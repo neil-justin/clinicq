@@ -70,7 +70,7 @@ read them from Render, GitHub secrets, or `.env.local` for Compose.
 | `clinic-api-payment-confirmation-lag` | [clinic-api.md#clinicq-api-payment-confirmation-lag](clinic-api.md#clinicq-api-payment-confirmation-lag) | Sweep worker logs, provider breaker, pending leases, provider state |
 | `clinic-api-cancel-refund-lag` | [clinic-api.md#clinicq-api-payment-cancellation-refund-lag](clinic-api.md#clinicq-api-payment-cancellation-refund-lag) | Cancellation worker logs, refund leases, dead letters, replay |
 | `backup-failure` issue | [backups.md#database-backup-failed](backups.md#database-backup-failed) | Failed backup run, secret or recipient key, Neon status |
-| `restore-drill` issue | [backups.md#monthly-restore-drill](backups.md#monthly-restore-drill) | Monthly restore drill due; restore the latest artifact into a branch and record the result |
+| `restore-drill` issue | [backups.md#monthly-restore-drill](backups.md#monthly-restore-drill) | Monthly restore drill due; restore the latest artifact into a branch and record RTO/RPO and the result |
 | Security or AI incident | [clinic-api.md#security-or-ai-incident](clinic-api.md#security-or-ai-incident) | Stop the tool, preserve evidence, rotate credentials |
 
 ## Rollback drill
@@ -171,8 +171,9 @@ history.
   the weekly chaos workflow is in `.github/workflows/chaos.yml`. Both are detailed in
   [alert-hygiene.md](alert-hygiene.md) and [chaos-calendar.md](chaos-calendar.md).
 - Run the restore drill monthly; `.github/workflows/restore.yml` opens a `restore-drill` issue
-  when none is open, and the result table and next due date live in
-  [backups.md#monthly-restore-drill](backups.md#monthly-restore-drill).
+  when none is open, and the result table, RTO/RPO targets, and next due date live in
+  [backups.md#monthly-restore-drill](backups.md#monthly-restore-drill) and
+  [backups.md#recovery-objectives-rtorpo](backups.md#recovery-objectives-rtorpo).
 - Merged changes to the observability files apply through `.github/workflows/observability.yml`
   and the `observability` GitHub environment. Run it manually if you need to re-sync Grafana;
   see [alert-hygiene.md](alert-hygiene.md#apply-to-grafana-cloud).
