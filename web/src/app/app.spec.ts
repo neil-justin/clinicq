@@ -22,70 +22,55 @@ describe('App shell', () => {
     await fixture.whenStable();
   });
 
-  it('renders landmarks, skip link, and navigation', () => {
+  it('renders the bare landmarks and skip link', () => {
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('a.skip-link')?.getAttribute('href')).toBe('#main-content');
-    expect(element.querySelector('header nav[aria-label="Primary"]')).not.toBeNull();
-    expect(element.querySelector('main#main-content')).not.toBeNull();
-    expect(element.querySelector('footer nav[aria-label="Legal"]')).not.toBeNull();
-    expect(
-      Array.from(element.querySelectorAll('header nav a')).map((link) => link.textContent?.trim()),
-    ).toContain('Home');
-    expect(
-      Array.from(element.querySelectorAll('footer nav a')).map((link) => link.textContent?.trim()),
-    ).toEqual(['Privacy', 'Terms']);
-  });
-
-  it('marks the current page in navigation accessibly', async () => {
-    await router.navigateByUrl('/login');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const currentLinks = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('header nav a[aria-current="page"]'),
+    expect(element.querySelector('a[href="#main-content"]')?.textContent?.trim()).toBe(
+      'Skip to main content',
     );
-
-    expect(currentLinks.map((link) => link.textContent?.trim())).toEqual(['Log in']);
+    expect(element.querySelector('header a')?.textContent?.trim()).toBe('Clinicq');
+    expect(element.querySelector('main#main-content')).not.toBeNull();
+    expect(element.querySelector('header nav')).toBeNull();
   });
 
-  it('renders every route in the route map with its title', async () => {
-    const cases: ReadonlyArray<readonly [string, string]> = [
-      ['/', 'Home'],
-      ['/login', 'Log in'],
-      ['/signup', 'Create an account'],
-      ['/verify-email', 'Verify your email'],
-      ['/forgot-password', 'Forgot password'],
-      ['/reset-password', 'Reset password'],
-      ['/legal/privacy', 'Privacy policy'],
-      ['/legal/terms', 'Terms of service'],
-      ['/book', 'Book an appointment'],
-      ['/book/confirmation', 'Booking confirmed'],
-      ['/waitlist', 'Waitlist'],
-      ['/appointments', 'Appointments'],
-      ['/account', 'Account and data'],
-      ['/chat', 'Chat'],
-      ['/checkout/return', 'Payment status'],
-      ['/staff/schedule', 'Staff schedule'],
-      ['/staff/slots', 'Staff slots'],
-      ['/staff/bookings', 'Staff bookings'],
-      ['/staff/waitlist', 'Staff waitlist'],
-      ['/staff/payments', 'Staff payments'],
-      ['/staff/operations', 'Staff operations'],
-      ['/error', 'Something went wrong'],
-      ['/forbidden', 'Access denied'],
-      ['/not-found', 'Page not found'],
-      ['/this-page-does-not-exist', 'Page not found'],
+  it('renders every route in the route map with its placeholder path', async () => {
+    const cases: ReadonlyArray<readonly [string, string, string]> = [
+      ['/', '/', 'public'],
+      ['/login', '/login', 'public'],
+      ['/signup', '/signup', 'public'],
+      ['/verify-email', '/verify-email', 'public'],
+      ['/forgot-password', '/forgot-password', 'public'],
+      ['/reset-password', '/reset-password', 'public'],
+      ['/legal/privacy', '/legal/privacy', 'legal'],
+      ['/legal/terms', '/legal/terms', 'legal'],
+      ['/book', '/book', 'patient'],
+      ['/book/confirmation', '/book/confirmation', 'patient'],
+      ['/waitlist', '/waitlist', 'patient'],
+      ['/appointments', '/appointments', 'patient'],
+      ['/account', '/account', 'patient'],
+      ['/chat', '/chat', 'patient'],
+      ['/checkout/return', '/checkout/return', 'patient'],
+      ['/staff/schedule', '/staff/schedule', 'staff'],
+      ['/staff/slots', '/staff/slots', 'staff'],
+      ['/staff/bookings', '/staff/bookings', 'staff'],
+      ['/staff/waitlist', '/staff/waitlist', 'staff'],
+      ['/staff/payments', '/staff/payments', 'staff'],
+      ['/staff/operations', '/staff/operations', 'staff'],
+      ['/error', '/error', 'error'],
+      ['/forbidden', '/forbidden', 'error'],
+      ['/not-found', '/not-found', 'error'],
+      ['/this-page-does-not-exist', '**', 'error'],
     ];
 
-    for (const [url, heading] of cases) {
+    for (const [url, path, section] of cases) {
       await router.navigateByUrl(url);
       fixture.detectChanges();
       await fixture.whenStable();
 
       const element = fixture.nativeElement as HTMLElement;
-      expect(element.querySelector('h1')?.textContent?.trim()).toBe(heading);
-      expect(title.getTitle()).toBe(`${heading} — Clinicq`);
+      expect(element.querySelector('h1')?.textContent?.trim()).toBe(path);
+      expect(element.querySelector('article p')?.textContent?.trim()).toBe(section);
+      expect(title.getTitle()).toBe(`${path} — Clinicq`);
     }
   });
 

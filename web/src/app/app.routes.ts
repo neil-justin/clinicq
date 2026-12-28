@@ -18,13 +18,8 @@ export const routes: Routes = [
     path: 'staff',
     loadChildren: () => import('./features/staff/staff.routes').then((m) => m.STAFF_ROUTES),
   },
-  page(
-    'error',
-    'Something went wrong',
-    'An unexpected error stopped this page from loading.',
-    'Error',
-  ),
-  page('forbidden', 'Access denied', 'You do not have permission to open this page.', 'Error'),
-  page('not-found', 'Page not found', 'The page you asked for does not exist.', 'Error'),
-  page('**', 'Page not found', 'The page you asked for does not exist.', 'Error'),
+  page('error', '/error', 'error'),
+  page('forbidden', '/forbidden', 'error'),
+  page('not-found', '/not-found', 'error'),
+  page('**', '**', 'error'),
 ];
