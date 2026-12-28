@@ -29,7 +29,8 @@ and confirmed by the repository owner. See also `docs/review-checklist.md`.
 - [ ] Correct-answer data/actual-data reconciliation is done where available.
 - [ ] Data migrations or schema changes were rehearsed with rollback/recovery checked.
 - [ ] For destructive schema or data changes, the latest encrypted backup artifact is present, a
-      Neon manual snapshot is taken when needed, and the restore path is understood.
+      Neon manual snapshot is taken when needed, and the restore path is understood; run
+      `scripts/restore.py` in a restore drill or note the last recorded drill result.
 - [ ] Logic errors are checked with property tests, bug hunting, or independent review.
 
 ## Security

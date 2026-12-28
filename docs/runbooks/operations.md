@@ -10,11 +10,11 @@ needs to be checked from a shell. Alert-specific procedures live in
 | --- | --- | --- |
 | API | Render service `clinic-booking-api` (production) and `clinic-booking-api-staging` | Free plan, image from GHCR `ghcr.io/neil-justin/clinic-booking:<sha>`, health check `/health/ready` |
 | Database | Neon project `clinic-booking-db`, branches `production` and `staging` | Owner and read-only `clinic_reader` logins; connection strings live in Render env vars |
-| Backups | Neon instant restore and snapshots; GitHub Actions `backup.yml` | Neon Free keeps a 6-hour history window and one manual snapshot; daily encrypted `pg_dump` artifacts are kept 30 days; failures open a `backup-failure` issue |
+| Backups | Neon instant restore and snapshots; GitHub Actions `backup.yml` and `restore.yml` | Neon Free keeps a 6-hour history window and one manual snapshot; daily encrypted `pg_dump` artifacts are kept 30 days; failures open a `backup-failure` issue; `restore.yml` opens a monthly `restore-drill` reminder issue; `scripts/restore.py` restores and verifies an artifact into a branch |
 | Cache, limits | Redis URL in `ConnectionStrings__Redis` | Slot-search cache, version, rate and concurrency leases; a missing Redis degrades to per-replica memory |
 | Edge | Cloudflare Worker `clinicq-api-edge` | Caches public `GET`/`HEAD /v1/slots` for 5 seconds; everything else is `no-store` |
 | Observability | Grafana Cloud folder `clinic-booking` | Dashboard `clinic-booking-api`, alert rules in `observability/alerts.json`, external check `clinic-booking-api-uptime`, local stack in `observability/selfhosted/` |
-| Delivery and drills | GitHub Actions | `ci.yml` pushes the image through staging to production, waits for the pushed version, runs post-deploy smoke, and redeploys the previous image when smoke fails; `rollback.yml` redeploys an earlier tag to `production` or `staging` and waits for `/health/ready`; `nightly.yml` runs e2e, soak/spike load, mutation report, and scans, files a `nightly-failure` issue when any job fails, and closes it on the next passing run; `backup.yml` dumps, verifies and encrypts the production database and files a `backup-failure` issue when the backup fails; `chaos.yml` runs the weekly drills; `observability.yml` applies Grafana config from the observability files on `main` |
+| Delivery and drills | GitHub Actions | `ci.yml` pushes the image through staging to production, waits for the pushed version, runs post-deploy smoke, and redeploys the previous image when smoke fails; `rollback.yml` redeploys an earlier tag to `production` or `staging` and waits for `/health/ready`; `nightly.yml` runs e2e, soak/spike load, mutation report, and scans, files a `nightly-failure` issue when any job fails, and closes it on the next passing run; `backup.yml` dumps, verifies and encrypts the production database and files a `backup-failure` issue when the backup fails; `restore.yml` opens a monthly `restore-drill` reminder issue; `chaos.yml` runs the weekly drills; `observability.yml` applies Grafana config from the observability files on `main` |
 
 Service names, hosts, and placeholders are already in the repo. Keep secrets out of the repo;
 read them from Render, GitHub secrets, or `.env.local` for Compose.
@@ -70,6 +70,7 @@ read them from Render, GitHub secrets, or `.env.local` for Compose.
 | `clinic-api-payment-confirmation-lag` | [clinic-api.md#clinicq-api-payment-confirmation-lag](clinic-api.md#clinicq-api-payment-confirmation-lag) | Sweep worker logs, provider breaker, pending leases, provider state |
 | `clinic-api-cancel-refund-lag` | [clinic-api.md#clinicq-api-payment-cancellation-refund-lag](clinic-api.md#clinicq-api-payment-cancellation-refund-lag) | Cancellation worker logs, refund leases, dead letters, replay |
 | `backup-failure` issue | [backups.md#database-backup-failed](backups.md#database-backup-failed) | Failed backup run, secret or recipient key, Neon status |
+| `restore-drill` issue | [backups.md#monthly-restore-drill](backups.md#monthly-restore-drill) | Monthly restore drill due; restore the latest artifact into a branch and record the result |
 | Security or AI incident | [clinic-api.md#security-or-ai-incident](clinic-api.md#security-or-ai-incident) | Stop the tool, preserve evidence, rotate credentials |
 
 ## Rollback drill
@@ -127,7 +128,7 @@ Next drill due: 2027-03-25.
 | Explain `/health/live` vs `/health/ready`, routing, breakers, or pool saturation | [health.md](health.md) |
 | Rotate a database password, reader login, or signing key | [secret-rotation.md](secret-rotation.md) |
 | Check audit rows, retention purge, partitions, or archive progress | [data-retention.md](data-retention.md) |
-| Check backup coverage, retention, encryption, or decrypt an artifact | [backups.md](backups.md) |
+| Check backup coverage, retention, encryption, restore into a branch, or drill cadence | [backups.md](backups.md) |
 | Explain `429` or `503` traffic responses or tune limits | [traffic-limits.md](traffic-limits.md) |
 | Explain booking-flood or slot-sniping rejections | [booking-abuse.md](booking-abuse.md) |
 | Revoke a token or tune the login throttle | [auth.md](auth.md) |
@@ -150,6 +151,7 @@ Next drill due: 2027-03-25.
 | `python3 scripts/deploy_check.py verify --base-url <url> --new-version <sha> --previous-version <sha> --image-repository <repo>` | Post-deploy smoke with automatic rollback; reads `RENDER_DEPLOY_HOOK` from the environment |
 | `python3 scripts/ops.py archive --base-url <url> --token <staff-token>` | Queueing a booking archive job and polling `jobs/{id}`; add `--job-id <id>` to watch one without queuing and `--no-wait` to only queue |
 | `python3 scripts/backup.py --output-dir <dir>` | One verified, encrypted `pg_dump` outside the nightly workflow; reads `BACKUP_DATABASE_URL` and `BACKUP_GPG_RECIPIENT`, and needs the recipient public key in the GPG keyring; see [backups.md](backups.md) |
+| `python3 scripts/restore.py --backup-dir <dir> --replace-existing` | Restore and verify an encrypted artifact into a branch using `RESTORE_DATABASE_URL` and `RESTORE_PG_RESTORE` / `RESTORE_PSQL` wrappers; see [backups.md](backups.md#restore-a-backup-into-a-branch) |
 | `python3 observability/provision.py --dry-run` | Alert, SLO, dashboard, and alert-hygiene audit before applying |
 
 The reader-role `psql` command in [secret-rotation.md](secret-rotation.md) stays manual on
@@ -168,6 +170,9 @@ history.
 - Review alert hygiene quarterly and whenever an alert, SLO, or linked runbook heading changes;
   the weekly chaos workflow is in `.github/workflows/chaos.yml`. Both are detailed in
   [alert-hygiene.md](alert-hygiene.md) and [chaos-calendar.md](chaos-calendar.md).
+- Run the restore drill monthly; `.github/workflows/restore.yml` opens a `restore-drill` issue
+  when none is open, and the result table and next due date live in
+  [backups.md#monthly-restore-drill](backups.md#monthly-restore-drill).
 - Merged changes to the observability files apply through `.github/workflows/observability.yml`
   and the `observability` GitHub environment. Run it manually if you need to re-sync Grafana;
   see [alert-hygiene.md](alert-hygiene.md#apply-to-grafana-cloud).

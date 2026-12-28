@@ -32,6 +32,7 @@ record before changing a choice it covers.
 24. [Cancellation refunds from a durable intent](0024-payment-cancellation-refunds.md)
 25. [Patient data export and erasure](0025-patient-data-export-and-erasure.md)
 26. [Database backup, retention, and encryption policy](0026-database-backup-policy.md)
+27. [Database restore, verification, and drill cadence](0027-database-restore-drill.md)
 
 ## Adding a record
 
