@@ -19,13 +19,64 @@ internal static class SlotEndpoints
         v1.MapGet("/slots", GetSlotsAsync)
             .Produces<PagedResponse<SlotResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest);
+        v1.MapGet("/staff/slots", ListStaffSlotsAsync)
+            .Produces<PagedResponse<SlotListItemResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .RequireAuthorization(ClinicAuth.StaffPolicy);
         v1.MapPost("/slots", CreateSlotAsync)
             .Accepts<SlotRequest>("application/json")
             .Produces<SlotResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(ClinicAuth.StaffPolicy);
+        v1.MapDelete("/slots/{id:guid}", DeleteSlotAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAuthorization(ClinicAuth.StaffPolicy);
         return v1;
+    }
+
+    private static async Task<IResult> DeleteSlotAsync(
+        Guid id,
+        HttpRequest request,
+        ClinicDbContext db,
+        SlotSearchCache cache,
+        CancellationToken ct)
+    {
+        var deleted = await db.Slots
+            .Where(slot => slot.Id == id && !slot.IsBooked)
+            .ExecuteDeleteAsync(ct)
+            .WaitAsync(ct);
+        if (deleted == 0)
+        {
+            var exists = await db.Slots.AsNoTracking().AnyAsync(slot => slot.Id == id, ct).WaitAsync(ct);
+            return exists
+                ? Problem(409, "slot_booked", "Booked slots cannot be removed.")
+                : Problem(404, "slot_not_found", "No slot with that id.");
+        }
+
+        request.HttpContext.Response.Headers["X-Slot-Version"] =
+            (await cache.InvalidateAsync()).ToString(CultureInfo.InvariantCulture);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> ListStaffSlotsAsync(
+        HttpRequest request,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (!TryParsePagination(request, out var page, out var pageSize))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.Slots.AsNoTracking();
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var items = await query
+            .OrderBy(slot => slot.StartsAtUtc).ThenBy(slot => slot.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(slot => new SlotListItemResponse(slot.Id, slot.DoctorId, slot.StartsAtUtc, slot.IsBooked))
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return Results.Json(new PagedResponse<SlotListItemResponse>(items, page, pageSize, total), JsonOptions);
     }
 
     private static async Task<IResult> CreateSlotAsync(

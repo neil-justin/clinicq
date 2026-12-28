@@ -13,6 +13,11 @@ internal static class PatientEndpoints
 {
     public static RouteGroupBuilder MapPatientEndpoints(this RouteGroupBuilder v1)
     {
+        v1.MapGet("/patients/me", GetPatientProfileAsync)
+            .Produces<PatientResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(ClinicAuth.PatientPolicy);
         v1.MapGet("/patients/me/export", ExportPatientDataAsync)
             .Produces(StatusCodes.Status200OK, null, "application/x-ndjson")
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -23,6 +28,23 @@ internal static class PatientEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(ClinicAuth.PatientPolicy);
         return v1;
+    }
+
+    private static async Task<IResult> GetPatientProfileAsync(
+        ClaimsPrincipal user,
+        ClinicReadDbContext readDb,
+        CancellationToken ct)
+    {
+        if (PatientId(user) is not { } patientId)
+            return Problem(403, "forbidden", "Only the patient can read their own profile.");
+        var patient = await readDb.Patients.AsNoTracking()
+            .Where(candidate => candidate.Id == patientId && candidate.ErasedAtUtc == null)
+            .Select(candidate => new PatientResponse(candidate.Id, candidate.Name, candidate.Email))
+            .SingleOrDefaultAsync(ct)
+            .WaitAsync(ct);
+        return patient is null
+            ? Problem(404, "patient_not_found", "No patient with that id.")
+            : Results.Json(patient, JsonOptions);
     }
 
     private static async Task<IResult> ExportPatientDataAsync(

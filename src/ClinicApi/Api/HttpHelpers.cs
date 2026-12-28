@@ -47,6 +47,16 @@ internal static class HttpHelpers
         return int.TryParse(value, out page) && page >= 1;
     }
 
+    internal static bool TryParsePagination(HttpRequest request, out int page, out int pageSize)
+    {
+        page = 1;
+        pageSize = 20;
+        return TryParsePage(request.Query["page"].ToString(), 1, out page) &&
+               TryParsePage(request.Query["pageSize"].ToString(), 20, out pageSize) &&
+               pageSize <= 100 &&
+               (long)(page - 1) * pageSize <= int.MaxValue;
+    }
+
     internal static bool TryParseMinVersion(string value, out long minVersion)
     {
         minVersion = 0;

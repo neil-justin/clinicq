@@ -1,4 +1,5 @@
 using ClinicApi.Security;
+using ClinicApi.Slots;
 using System.Data;
 using System.Globalization;
 using System.Security.Claims;
@@ -29,6 +30,11 @@ internal static class PaymentEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .RequireAuthorization(ClinicAuth.PatientPolicy);
+        v1.MapGet("/payments", ListPaymentsAsync)
+            .Produces<PagedResponse<PaymentResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .RequireAuthorization();
         v1.MapGet("/payments/{id:guid}", GetPaymentAsync)
             .Produces<PaymentResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -54,15 +60,60 @@ internal static class PaymentEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+        v1.MapGet("/payments/webhooks/dead-letters", ListPaymentWebhookDeadLettersAsync)
+            .Produces<PagedResponse<PaymentWebhookDeadLetterResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .RequireAuthorization(ClinicAuth.StaffPolicy);
         v1.MapPost("/payments/webhooks/dead-letters/{id:guid}/replay", ReplayPaymentWebhookDeadLetterAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAuthorization(ClinicAuth.StaffPolicy);
+        v1.MapGet("/payments/cancellation-intents", ListPaymentCancellationIntentsAsync)
+            .Produces<PagedResponse<PaymentCancellationIntentResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .RequireAuthorization(ClinicAuth.StaffPolicy);
         v1.MapPost("/payments/cancellation-intents/{id:guid}/replay", ReplayPaymentCancellationIntentAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(ClinicAuth.StaffPolicy);
         return v1;
+    }
+
+    private static async Task<IResult> ListPaymentsAsync(
+        HttpRequest request,
+        ClaimsPrincipal user,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (!TryParsePagination(request, out var page, out var pageSize))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.Payments.AsNoTracking();
+        if (!IsStaff(user))
+        {
+            if (PatientId(user) is not { } patientId)
+                return Problem(403, "forbidden", "Only the patient or staff can list payments.");
+            query = query.Where(payment => payment.PatientId == patientId);
+        }
+
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var items = await query
+            .OrderByDescending(payment => payment.CreatedAtUtc).ThenBy(payment => payment.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(payment => new PaymentResponse(
+                payment.Id,
+                payment.BookingId,
+                payment.PatientId,
+                payment.Status,
+                payment.AmountCentavos,
+                payment.Currency,
+                payment.RefundedCentavos,
+                payment.CheckoutUrl,
+                payment.ProviderSessionId,
+                payment.CreatedAtUtc,
+                payment.PaidAtUtc))
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return Results.Json(new PagedResponse<PaymentResponse>(items, page, pageSize, total), JsonOptions);
     }
 
     private static async Task<IResult> GetPaymentAsync(
@@ -543,6 +594,66 @@ internal static class PaymentEndpoints
         var payloadHash = Convert.ToHexStringLower(SHA256.HashData(rawBody));
         await processor.IngestAsync(paymentProvider.Name, webhookEvent, payloadHash, request, ct);
         return Results.Ok();
+    }
+
+    private static async Task<IResult> ListPaymentWebhookDeadLettersAsync(
+        HttpRequest request,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (!TryParsePagination(request, out var page, out var pageSize))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.PaymentWebhookEvents.AsNoTracking()
+            .Where(record => record.DeadLetteredAtUtc != null);
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var items = await query
+            .OrderByDescending(record => record.DeadLetteredAtUtc).ThenBy(record => record.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(record => new PaymentWebhookDeadLetterResponse(
+                record.Id,
+                record.Provider,
+                record.EventId,
+                record.EventType,
+                record.Livemode,
+                record.Attempts,
+                record.ReceivedAtUtc,
+                record.DeadLetteredAtUtc,
+                record.LastError))
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return Results.Json(
+            new PagedResponse<PaymentWebhookDeadLetterResponse>(items, page, pageSize, total),
+            JsonOptions);
+    }
+
+    private static async Task<IResult> ListPaymentCancellationIntentsAsync(
+        HttpRequest request,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (!TryParsePagination(request, out var page, out var pageSize))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.PaymentCancellationIntents.AsNoTracking();
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var items = await query
+            .OrderByDescending(intent => intent.CreatedAtUtc).ThenBy(intent => intent.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(intent => new PaymentCancellationIntentResponse(
+                intent.Id,
+                intent.PaymentId,
+                intent.BookingId,
+                intent.PatientId,
+                intent.CreatedAtUtc,
+                intent.UpdatedAtUtc,
+                intent.CompletedAtUtc,
+                intent.DeadLetteredAtUtc,
+                intent.Attempts,
+                intent.LastError))
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return Results.Json(
+            new PagedResponse<PaymentCancellationIntentResponse>(items, page, pageSize, total),
+            JsonOptions);
     }
 
     private static async Task<IResult> ReplayPaymentWebhookDeadLetterAsync(

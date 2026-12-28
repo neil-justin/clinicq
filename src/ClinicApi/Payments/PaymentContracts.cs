@@ -16,3 +16,26 @@ public sealed record PaymentResponse(
     string? ProviderSessionId,
     DateTime CreatedAtUtc,
     DateTime? PaidAtUtc);
+
+public sealed record PaymentWebhookDeadLetterResponse(
+    Guid Id,
+    string Provider,
+    string EventId,
+    string EventType,
+    bool Livemode,
+    int Attempts,
+    DateTime ReceivedAtUtc,
+    DateTime? DeadLetteredAtUtc,
+    string? LastError);
+
+public sealed record PaymentCancellationIntentResponse(
+    Guid Id,
+    Guid PaymentId,
+    Guid BookingId,
+    Guid PatientId,
+    DateTime CreatedAtUtc,
+    DateTime UpdatedAtUtc,
+    DateTime? CompletedAtUtc,
+    DateTime? DeadLetteredAtUtc,
+    int Attempts,
+    string? LastError);

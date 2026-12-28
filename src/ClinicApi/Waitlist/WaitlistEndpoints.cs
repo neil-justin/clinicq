@@ -3,6 +3,7 @@ using System.Text.Json;
 using ClinicApi.Data;
 using ClinicApi.Domain;
 using ClinicApi.Security;
+using ClinicApi.Slots;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -14,17 +15,52 @@ internal static class WaitlistEndpoints
 {
     public static RouteGroupBuilder MapWaitlistEndpoints(this RouteGroupBuilder v1)
     {
+        v1.MapGet("/waitlist", ListWaitlistAsync)
+            .Produces<PagedResponse<WaitlistResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .RequireAuthorization();
         v1.MapPost("/waitlist", JoinWaitlistAsync)
             .Accepts<WaitlistRequest>("application/json")
             .Produces<WaitlistResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(ClinicAuth.PatientPolicy);
+        v1.MapGet("/outbox/dead-letters", ListDeadLettersAsync)
+            .Produces<PagedResponse<DeadLetterResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .RequireAuthorization(ClinicAuth.StaffPolicy);
         v1.MapPost("/outbox/dead-letters/{id:guid}/replay", ReplayDeadLetterAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequireAuthorization(ClinicAuth.StaffPolicy);
         return v1;
+    }
+
+    private static async Task<IResult> ListWaitlistAsync(
+        HttpRequest request,
+        ClaimsPrincipal user,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (!TryParsePagination(request, out var page, out var pageSize))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.Waitlist.AsNoTracking();
+        if (!IsStaff(user))
+        {
+            if (PatientId(user) is not { } patientId)
+                return Problem(403, "forbidden", "Only the patient or staff can list waitlist entries.");
+            query = query.Where(entry => entry.PatientId == patientId);
+        }
+
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var items = await query
+            .OrderByDescending(entry => entry.CreatedAtUtc).ThenBy(entry => entry.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(entry => new WaitlistResponse(entry.Id, entry.PatientId, entry.DoctorId, entry.CreatedAtUtc))
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return Results.Json(new PagedResponse<WaitlistResponse>(items, page, pageSize, total), JsonOptions);
     }
 
     private static async Task<IResult> JoinWaitlistAsync(
@@ -65,6 +101,29 @@ internal static class WaitlistEndpoints
             new WaitlistResponse(entry.Id, entry.PatientId, entry.DoctorId, entry.CreatedAtUtc),
             JsonOptions,
             statusCode: 201);
+    }
+
+    private static async Task<IResult> ListDeadLettersAsync(
+        HttpRequest request,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (!TryParsePagination(request, out var page, out var pageSize))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.OutboxDeadLetters.AsNoTracking();
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var items = await query
+            .OrderByDescending(letter => letter.FailedAtUtc).ThenBy(letter => letter.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(letter => new DeadLetterResponse(
+                letter.Id,
+                letter.Type,
+                letter.Attempts,
+                letter.FailedAtUtc,
+                letter.LastError))
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return Results.Json(new PagedResponse<DeadLetterResponse>(items, page, pageSize, total), JsonOptions);
     }
 
     private static async Task<IResult> ReplayDeadLetterAsync(

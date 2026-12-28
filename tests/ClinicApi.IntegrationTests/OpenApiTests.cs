@@ -66,4 +66,56 @@ public class OpenApiTests : IClassFixture<ClinicApiFactory>
             "/v1/payments/cancellation-intents/{id}/replay", out var cancellationReplay));
         Assert.True(cancellationReplay.GetProperty("post").TryGetProperty("security", out _));
     }
+
+    [Fact]
+    public async Task Document_DescribesDiscoveryListAndStaffRoutesAndScopes()
+    {
+        var client = _factory.CreateClient("Development");
+
+        var response = await client.GetAsync("/openapi/v1.json");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var paths = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("paths");
+        foreach (var path in new[]
+                 {
+                     "/v1/doctors",
+                     "/v1/services",
+                     "/v1/patients/me",
+                     "/v1/bookings",
+                     "/v1/waitlist",
+                     "/v1/payments",
+                     "/v1/staff/slots",
+                     "/v1/bookings/archive/jobs",
+                     "/v1/outbox/dead-letters",
+                     "/v1/payments/webhooks/dead-letters",
+                     "/v1/payments/cancellation-intents",
+                 })
+        {
+            Assert.True(paths.TryGetProperty(path, out var route), $"missing {path}");
+            Assert.True(route.GetProperty("get").GetProperty("responses").TryGetProperty("200", out _), $"missing 200 for {path}");
+        }
+
+        Assert.False(paths.GetProperty("/v1/doctors").GetProperty("get").TryGetProperty("security", out _));
+        Assert.False(paths.GetProperty("/v1/services").GetProperty("get").TryGetProperty("security", out _));
+        foreach (var path in new[]
+                 {
+                     "/v1/patients/me",
+                     "/v1/bookings",
+                     "/v1/waitlist",
+                     "/v1/payments",
+                     "/v1/staff/slots",
+                     "/v1/bookings/archive/jobs",
+                     "/v1/outbox/dead-letters",
+                     "/v1/payments/webhooks/dead-letters",
+                     "/v1/payments/cancellation-intents",
+                 })
+        {
+            Assert.True(paths.GetProperty(path).GetProperty("get").TryGetProperty("security", out _), $"missing security for {path}");
+        }
+
+        Assert.True(paths.TryGetProperty("/v1/slots/{id}", out var slotById));
+        var deleteSlot = slotById.GetProperty("delete");
+        Assert.True(deleteSlot.TryGetProperty("security", out _));
+        Assert.True(deleteSlot.GetProperty("responses").TryGetProperty("409", out _));
+    }
 }
