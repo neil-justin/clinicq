@@ -8,8 +8,9 @@
 The web client was scaffolded and documented for Cloudflare Pages (`wrangler pages deploy`,
 a Pages project, and Pages Functions for the future auth BFF). Cloudflare now marks the
 Pages dashboard workflow as legacy and directs new static sites and CLI deployments to
-Workers Static Assets, which natively support `_headers` and `_redirects` and let a Worker
-serve both the static app and a same-origin BFF without Pages Functions.
+Workers Static Assets, which natively support `_headers` and SPA fallback
+(`assets.not_found_handling`) and let a Worker serve both the static app and a same-origin
+BFF without Pages Functions.
 
 ## Decision
 
@@ -26,8 +27,9 @@ configured in `web/wrangler.jsonc`; CI runs `wrangler deploy`. The auth BFF plan
 
 ## Consequences
 
-- Positive: one current platform, same-origin BFF path, existing `_headers`/`_redirects` keep
-  working, and no Pages project prerequisite.
+- Positive: one current platform, same-origin BFF path, existing `_headers` keep working,
+  SPA fallback is one `not_found_handling` setting in `wrangler.jsonc`, and no Pages project
+  prerequisite.
 - Negative: deployment moves to a Worker name and `workers.dev` origin; stale Pages docs and
   setup steps must be updated.
 - Unresolved items: live deploy still requires Cloudflare account credentials; custom domain

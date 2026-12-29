@@ -12,7 +12,7 @@ npm run check:api              # fail if generated API files are stale
 npm run test:architecture
 npm run test:worker            # Worker BFF session/proxy unit tests (node:test)
 npm test -- --watch=false      # architecture, Worker tests, API drift check, then unit tests
-npm run build:web              # production build + runtime config.js + static _headers/_redirects
+npm run build:web              # production build + runtime config.js + static _headers
 npm run preview:dist           # serve dist/web/browser at http://127.0.0.1:4173 with SPA fallback
 npm run e2e                    # Playwright route/deep-link smoke + axe accessibility
 npm run lighthouse             # Lighthouse CI budgets against the built app
@@ -72,7 +72,8 @@ workflow sets it from `WEB_API_ORIGIN`).
 `.github/workflows/web.yml` verifies PRs and pushes, then deploys `main` to the `web`
 Worker (Workers Static Assets plus the BFF entry point, configured in `wrangler.jsonc`)
 and uploads source maps to Sentry before deleting the `.map` files from the deploy.
-`_headers` and `_redirects` are served natively by Workers Static Assets.
+`_headers` is served natively by Workers Static Assets; SPA deep-link fallback comes from
+`assets.not_found_handling: "single-page-application"` in `wrangler.jsonc`.
 
 Repository/environment setup:
 
