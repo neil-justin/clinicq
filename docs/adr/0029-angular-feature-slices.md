@@ -36,11 +36,11 @@ The Angular client uses feature slices by domain under `web/src/app`:
   `core/`; `shared/` and `core/` must not import slices; slices must not import another
   slice directly.
 
-Enforcement lives in `web/scripts/check-architecture.mjs` and runs through `npm test` in
-`web/`. The check fails on unexpected top-level folders or root files, unlisted slice
-names, missing or misplaced slice route files, route tables outside allowed files, and
-crosses the dependency direction above. `AGENTS.md` and `docs/review-checklist.md` name
-the rule for contributors.
+Enforcement lives in `web/.dependency-cruiser.cjs` and runs through `npm test` in `web/`.
+The dependency-cruiser rules fail on circular dependencies, cross-slice imports, features
+importing app-root files, shared/core importing features, unlisted feature slices and
+nested feature folders. Route-table tests cover the route map and root redirects;
+`AGENTS.md` and `docs/review-checklist.md` name the rule for contributors.
 
 Android folder layout is deferred to `and01`. The Android track may reuse these slice
 names where they fit the patient route table, but this record does not constrain Flutter

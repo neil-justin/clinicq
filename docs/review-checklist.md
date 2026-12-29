@@ -53,8 +53,7 @@ reason, and human approval when accepting one.
   feature slice (`ArchitectureTests` enforces slice folders, namespaces and route
   placement)?
 - Does web client code stay in its feature slice with routes only in slice route files
-  (`web/scripts/check-architecture.mjs` enforces folders, route placement and import
-  direction)?
+  (`web/.dependency-cruiser.cjs` enforces feature-slice boundaries and import direction)?
 - Are important decisions recorded in `docs/adr/` with context and consequences?
 - Is AI usage stated in the ADR's `Use of AI` section when relevant?
 
