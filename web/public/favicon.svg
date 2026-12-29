@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Clinicq">
-  <rect x="14" y="14" width="92" height="92" rx="27" fill="#1B93F3" />
-  <rect x="52" y="28" width="16" height="64" rx="6" fill="#FFFFFF" />
-  <rect x="28" y="52" width="64" height="16" rx="6" fill="#FFFFFF" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 22 76 76" role="img" aria-label="Clinicq">
+  <rect x="52" y="28" width="16" height="64" rx="6" fill="#1B93F3" />
+  <rect x="28" y="52" width="64" height="16" rx="6" fill="#1B93F3" />
   <circle cx="86" cy="84" r="7" fill="#F05A3C" />
 </svg>
