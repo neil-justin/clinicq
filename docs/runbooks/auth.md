@@ -79,10 +79,17 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
 - Clients keep the access token in memory and send it as `Authorization: Bearer`. On a
   `401 unauthenticated`, call refresh once; if refresh fails, clear the session and return
   to login. Do not retry the same refresh token after a failure.
-- Web keeps the refresh token in memory for the session, not `localStorage`; a reload
-  requires login until an httpOnly-cookie design exists. Android stores it in
-  `flutter_secure_storage` and uses a serialized refresh interceptor so two requests do not
-  race the same refresh token.
+- Web uses a same-origin Backend-for-Frontend (BFF), implemented with Cloudflare Pages
+  Functions, as the OAuth confidential client (Authorization Code + PKCE). The BFF holds the
+  access, refresh and ID tokens server-side in a session store and attaches the Bearer token
+  when proxying allowlisted API requests. The browser gets only an `HttpOnly`, `Secure`,
+  `SameSite=Strict` session cookie (`SameSite=Lax` only if a redirect flow requires it) and
+  sends a CSRF header on state-changing calls. Never store tokens in `localStorage` or
+  `sessionStorage`. Refresh rotation is single-flight per session; logout calls
+  `POST /v1/auth/revoke` and destroys the BFF session. Implementation and verification live
+  in `m16l5` (login/session/logout) and `m16l8` (renewal/rotation). Android stores its
+  refresh token in `flutter_secure_storage` and uses a serialized refresh interceptor so two
+  requests do not race the same refresh token.
 - `POST /v1/auth/revoke` with the access token is logout and revoke-all: it bumps the user's
   token version and revokes every refresh token in every family for that user. Password
   reset does the same for refresh tokens, and patient erasure deletes them with the user.
