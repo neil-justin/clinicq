@@ -47,7 +47,7 @@ describe('App shell', () => {
     expect(element.querySelector('a[href="#main-content"]')?.textContent?.trim()).toBe(
       'Skip to main content',
     );
-    expect(element.querySelector('header a')?.textContent?.trim()).toBe('clinicq');
+    expect(element.querySelector('header a')?.getAttribute('aria-label')).toBe('Clinicq home');
     expect(element.querySelector('main#main-content')).not.toBeNull();
     expect(element.querySelector('header nav')?.textContent).toContain('Sign in');
     expect(element.querySelector('header nav')?.textContent).toContain('Create account');
