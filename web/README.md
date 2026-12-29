@@ -36,8 +36,11 @@ per-session Durable Object (`SESSIONS`), and returns only an `HttpOnly`, `Secure
 API requests require `X-CSRF-Token`; the Angular interceptor adds it from memory. No token
 is written to `localStorage` or `sessionStorage`. `/v1/*` requests other than the
 BFF-owned token/refresh/revoke/Google routes are proxied with the session bearer token.
-`API_ORIGIN` is the upstream API origin (a Worker var; the deploy workflow sets it from
-`WEB_API_ORIGIN`).
+The session store owns refresh rotation: expiring tokens or an API `401` refresh once
+(single-flight per session), retry once, and return `401 session_expired` after a rejected
+refresh. Logout revokes the current token and destroys the session. State-changing requests
+also require a same-origin `Origin` when the browser sends one. `API_ORIGIN` is the upstream
+API origin (a Worker var; the deploy workflow sets it from `WEB_API_ORIGIN`).
 
 ## Cloudflare Workers Static Assets and Sentry
 

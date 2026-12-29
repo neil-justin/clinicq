@@ -90,6 +90,52 @@ describe('AuthSession and auth interceptor', () => {
     });
   });
 
+  it('refreshes the session through the BFF and clears it when refresh is rejected', async () => {
+    const loaded = session.ensureLoaded();
+    http.expectOne('/bff/session').flush(patientSession);
+    await loaded;
+
+    const refreshed = firstValueFrom(session.refresh());
+    const refreshRequest = http.expectOne('/bff/auth/refresh');
+    expect(refreshRequest.request.method).toBe('POST');
+    expect(refreshRequest.request.headers.get('X-CSRF-Token')).toBe('csrf-token');
+    refreshRequest.flush({ ...patientSession, expiresAtUtc: '2026-12-30T12:30:00Z' });
+    await expect(refreshed).resolves.toMatchObject({ expiresAtUtc: '2026-12-30T12:30:00Z' });
+
+    const rejected = firstValueFrom(session.refresh());
+    http
+      .expectOne('/bff/auth/refresh')
+      .flush(
+        { type: 'about:blank', title: 'session_expired', status: 401, code: 'session_expired' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+    await expect(rejected).rejects.toMatchObject({ code: 'session_expired' });
+    expect(session.authenticated()).toBe(false);
+  });
+
+  it('retries once when the BFF refresh is unavailable and keeps the session', async () => {
+    const loaded = session.ensureLoaded();
+    http.expectOne('/bff/session').flush(patientSession);
+    await loaded;
+
+    const client = TestBed.inject(HttpClient);
+    const request = firstValueFrom(client.get('/v1/doctors'));
+    const first = http.expectOne('/v1/doctors');
+    first.flush(
+      {
+        type: 'about:blank',
+        title: 'session_refresh_unavailable',
+        status: 502,
+        code: 'session_refresh_unavailable',
+      },
+      { status: 502, statusText: 'Bad Gateway' },
+    );
+    const second = http.expectOne('/v1/doctors');
+    second.flush([{ id: 'doctor-1' }]);
+    await expect(request).resolves.toEqual([{ id: 'doctor-1' }]);
+    expect(session.authenticated()).toBe(true);
+  });
+
   it('adds CSRF before prefixing a same-origin relative API path', async () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({

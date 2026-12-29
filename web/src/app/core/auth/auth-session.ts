@@ -46,6 +46,16 @@ export class AuthSession {
     );
   }
 
+  refresh(): Observable<SessionInfo> {
+    return this.http.post<SessionInfo>('/bff/auth/refresh', null).pipe(
+      tap((session) => this.setSession(session)),
+      catchError((error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 401) this.clear();
+        return throwError(() => toApiError(error));
+      }),
+    );
+  }
+
   logout(): Observable<void> {
     return this.http.post<void>('/bff/auth/logout', null).pipe(
       catchError(() => of(undefined)),

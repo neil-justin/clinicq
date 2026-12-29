@@ -10,8 +10,10 @@ const BFF_ONLY_PATHS = new Set([
   '/v1/auth/google',
 ]);
 const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const REFRESH_WINDOW_MS = 30_000;
 
 const memorySessions = new Map();
+const memoryRefreshInFlight = new Map();
 
 function nowMs() {
   return Date.now();
@@ -73,6 +75,16 @@ function sessionExpired(session) {
   return !Number.isFinite(refreshExpires) || refreshExpires <= nowMs();
 }
 
+function accessExpiresSoon(session) {
+  const accessExpires = Date.parse(session.accessTokenExpiresAtUtc);
+  return !Number.isFinite(accessExpires) || accessExpires - nowMs() <= REFRESH_WINDOW_MS;
+}
+
+function accessExpired(session) {
+  const accessExpires = Date.parse(session.accessTokenExpiresAtUtc);
+  return !Number.isFinite(accessExpires) || accessExpires <= nowMs();
+}
+
 function sessionView(session) {
   return {
     authenticated: true,
@@ -83,8 +95,8 @@ function sessionView(session) {
   };
 }
 
-function problem(status, code, detail, title = code) {
-  return jsonResponse({ type: 'about:blank', title, status, detail, code }, status);
+function problem(status, code, detail, title = code, headers = {}) {
+  return jsonResponse({ type: 'about:blank', title, status, detail, code }, status, headers);
 }
 
 function jsonResponse(body, status = 200, headers = {}) {
@@ -115,7 +127,6 @@ async function readSession(env, id) {
   const stub = sessionStoreStub(env, id);
   if (stub) {
     const response = await stub.fetch(`https://session-store/${encodeURIComponent(id)}`);
-    if (response.status === 404) return null;
     if (!response.ok) return null;
     session = await response.json();
   } else {
@@ -181,6 +192,12 @@ async function readJsonBody(request) {
   }
 }
 
+function sameOrigin(request) {
+  const origin = request.headers.get('Origin');
+  if (!origin) return true;
+  return origin === new URL(request.url).origin;
+}
+
 async function passThroughProblem(upstream) {
   const body = await upstream.text();
   const headers = {
@@ -188,14 +205,13 @@ async function passThroughProblem(upstream) {
   };
   const retryAfter = upstream.headers.get('Retry-After');
   if (retryAfter) headers['Retry-After'] = retryAfter;
-  if (!body)
-    return new Response(null, {
-      status: upstream.status,
-      headers: { ...headers, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
-    });
-  return new Response(body, {
+  return new Response(body || null, {
     status: upstream.status,
-    headers: { ...headers, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+    headers: {
+      ...headers,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
   });
 }
 
@@ -227,6 +243,8 @@ async function createSessionFromTokenResponse(env, tokens) {
 }
 
 async function login(request, env) {
+  if (!sameOrigin(request))
+    return problem(403, 'csrf_failed', 'Cross-origin requests are not allowed.', 'csrf_failed');
   const body = await readJsonBody(request);
   if (
     !body ||
@@ -276,8 +294,87 @@ function csrfValid(request, session) {
   return constantTimeEqual(request.headers.get('X-CSRF-Token'), session.csrfToken);
 }
 
+async function refreshSession(env, session) {
+  const stub = sessionStoreStub(env, session.id);
+  if (stub) {
+    let response;
+    try {
+      response = await stub.fetch(
+        `https://session-store/${encodeURIComponent(session.id)}/refresh`,
+        {
+          method: 'POST',
+          headers: { 'X-Expected-Refresh-Token': session.refreshToken },
+        },
+      );
+    } catch {
+      return { state: 'unavailable' };
+    }
+    if (response.status === 401) return { state: 'expired' };
+    if (!response.ok) return { state: 'unavailable' };
+    const payload = await response.json().catch(() => null);
+    if (!payload || !payload.session) return { state: 'unavailable' };
+    return payload.state === 'ok'
+      ? { state: 'ok', session: payload.session }
+      : { state: 'unavailable' };
+  }
+
+  const inFlight = memoryRefreshInFlight.get(session.id);
+  if (inFlight) return inFlight;
+  const pending = (async () => {
+    const current = memorySessions.get(session.id) ?? null;
+    if (!current) return { state: 'expired' };
+    if (sessionExpired(current)) {
+      memorySessions.delete(session.id);
+      return { state: 'expired' };
+    }
+    // another request already rotated this session; reuse its successor
+    if (current.refreshToken !== session.refreshToken) return { state: 'ok', session: current };
+    const upstream = await callApi(env, '/v1/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ refreshToken: current.refreshToken }),
+    });
+    if (!upstream) return { state: 'unavailable' };
+    if (upstream.status === 401 || upstream.status === 400) {
+      memorySessions.delete(session.id);
+      return { state: 'expired' };
+    }
+    if (!upstream.ok) return { state: 'unavailable' };
+    const tokens = await upstream.json().catch(() => null);
+    if (!validTokenResponse(tokens)) return { state: 'unavailable' };
+    const updated = {
+      ...current,
+      role: tokens.role,
+      accessToken: tokens.token,
+      accessTokenExpiresAtUtc: tokens.expiresAtUtc,
+      refreshToken: tokens.refreshToken,
+      refreshTokenExpiresAtUtc: tokens.refreshTokenExpiresAtUtc,
+      updatedAtUtc: new Date().toISOString(),
+    };
+    memorySessions.set(session.id, updated);
+    return { state: 'ok', session: updated };
+  })();
+  memoryRefreshInFlight.set(session.id, pending);
+  try {
+    return await pending;
+  } finally {
+    memoryRefreshInFlight.delete(session.id);
+  }
+}
+
+async function expiredSessionResponse(env, session) {
+  if (session) await deleteSession(env, session.id);
+  return problem(
+    401,
+    'session_expired',
+    'Your session expired. Sign in again.',
+    'session_expired',
+    { 'Set-Cookie': clearSessionCookie() },
+  );
+}
+
 async function revokeUpstream(env, session) {
-  await callApi(env, '/v1/auth/revoke', {
+  return callApi(env, '/v1/auth/revoke', {
     method: 'POST',
     headers: { Authorization: `Bearer ${session.accessToken}` },
   });
@@ -286,10 +383,18 @@ async function revokeUpstream(env, session) {
 async function logout(request, env) {
   const session = await currentSession(request, env);
   if (!session) return problem(401, 'unauthenticated', 'No active session.', 'unauthenticated');
-  if (!csrfValid(request, session))
+  if (!sameOrigin(request) || !csrfValid(request, session))
     return problem(403, 'csrf_failed', 'CSRF token is missing or invalid.', 'csrf_failed');
 
-  await revokeUpstream(env, session).catch(() => undefined);
+  try {
+    const revoke = await revokeUpstream(env, session);
+    if (revoke?.status === 401) {
+      const refreshed = await refreshSession(env, session);
+      if (refreshed.state === 'ok') await revokeUpstream(env, refreshed.session);
+    }
+  } catch {
+    // local logout still clears the browser session when the API is unreachable
+  }
   await deleteSession(env, session.id);
   return new Response(null, {
     status: 204,
@@ -307,38 +412,34 @@ async function sessionInfo(request, env) {
   return jsonResponse(sessionView(session), 200);
 }
 
+async function refreshSessionHandler(request, env) {
+  const session = await currentSession(request, env);
+  if (!session) return problem(401, 'unauthenticated', 'No active session.', 'unauthenticated');
+  if (!sameOrigin(request) || !csrfValid(request, session))
+    return problem(403, 'csrf_failed', 'CSRF token is missing or invalid.', 'csrf_failed');
+
+  const result = await refreshSession(env, session);
+  if (result.state === 'expired') return expiredSessionResponse(env, session);
+  if (result.state !== 'ok')
+    return problem(
+      502,
+      'session_refresh_unavailable',
+      'Could not renew your session. Try again.',
+      'session_refresh_unavailable',
+    );
+  return jsonResponse(sessionView(result.session), 200, {
+    'Set-Cookie': sessionCookie(
+      result.session.id,
+      expiresInSeconds(result.session.refreshTokenExpiresAtUtc),
+    ),
+  });
+}
+
 function isAllowedProxyPath(pathname) {
   return pathname.startsWith('/v1/') && !BFF_ONLY_PATHS.has(pathname);
 }
 
-async function proxyApi(request, env, url) {
-  if (!isAllowedProxyPath(url.pathname))
-    return problem(
-      404,
-      'not_found',
-      'Route is not available through the browser session.',
-      'not_found',
-    );
-
-  const cookieId = readSessionCookie(request);
-  const session = cookieId ? await readSession(env, cookieId) : null;
-  if (!session) {
-    const headers = cookieId ? { 'Set-Cookie': clearSessionCookie() } : {};
-    return jsonResponse(
-      {
-        type: 'about:blank',
-        title: 'unauthenticated',
-        status: 401,
-        detail: 'Sign in to continue.',
-        code: 'unauthenticated',
-      },
-      401,
-      headers,
-    );
-  }
-  if (STATE_CHANGING.has(request.method) && !csrfValid(request, session))
-    return problem(403, 'csrf_failed', 'CSRF token is missing or invalid.', 'csrf_failed');
-
+async function proxyOnce(request, env, url, session, body) {
   const headers = new Headers();
   for (const [name, value] of request.headers) {
     const lower = name.toLowerCase();
@@ -356,18 +457,13 @@ async function proxyApi(request, env, url) {
   }
   headers.set('Authorization', `Bearer ${session.accessToken}`);
 
-  const body =
-    STATE_CHANGING.has(request.method) || request.method === 'DELETE'
-      ? await request.arrayBuffer()
-      : undefined;
   const upstream = await callApi(env, `${url.pathname}${url.search}`, {
     method: request.method,
     headers,
     body: body && body.byteLength > 0 ? body : undefined,
     redirect: 'manual',
   });
-  if (!upstream)
-    return problem(502, 'upstream_unavailable', 'Service is unavailable.', 'upstream_unavailable');
+  if (!upstream) return null;
 
   const responseHeaders = new Headers();
   for (const [name, value] of upstream.headers) {
@@ -379,6 +475,83 @@ async function proxyApi(request, env, url) {
   return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
 }
 
+async function proxyApi(request, env, url) {
+  if (!isAllowedProxyPath(url.pathname))
+    return problem(
+      404,
+      'not_found',
+      'Route is not available through the browser session.',
+      'not_found',
+    );
+
+  let session = await currentSession(request, env);
+  if (!session) {
+    const hadCookie = Boolean(readSessionCookie(request));
+    return problem(
+      401,
+      'unauthenticated',
+      'Sign in to continue.',
+      'unauthenticated',
+      hadCookie ? { 'Set-Cookie': clearSessionCookie() } : {},
+    );
+  }
+  if (STATE_CHANGING.has(request.method)) {
+    if (!sameOrigin(request) || !csrfValid(request, session))
+      return problem(403, 'csrf_failed', 'CSRF token is missing or invalid.', 'csrf_failed');
+  }
+
+  const readBody =
+    STATE_CHANGING.has(request.method) || request.method === 'DELETE'
+      ? new Uint8Array(await request.arrayBuffer())
+      : undefined;
+
+  let refreshed = false;
+  if (accessExpiresSoon(session)) {
+    const result = await refreshSession(env, session);
+    if (result.state === 'expired') return expiredSessionResponse(env, session);
+    if (result.state === 'ok') {
+      session = result.session;
+      refreshed = true;
+    } else if (accessExpired(session)) {
+      return problem(
+        502,
+        'session_refresh_unavailable',
+        'Could not renew your session. Try again.',
+        'session_refresh_unavailable',
+      );
+    }
+  }
+
+  let response = await proxyOnce(request, env, url, session, readBody);
+  if (!response)
+    return problem(502, 'upstream_unavailable', 'Service is unavailable.', 'upstream_unavailable');
+
+  if (response.status === 401 && !refreshed) {
+    const result = await refreshSession(env, session);
+    if (result.state === 'expired') return expiredSessionResponse(env, session);
+    if (result.state !== 'ok')
+      return problem(
+        502,
+        'session_refresh_unavailable',
+        'Could not renew your session. Try again.',
+        'session_refresh_unavailable',
+      );
+    session = result.session;
+    refreshed = true;
+    response = await proxyOnce(request, env, url, session, readBody);
+    if (!response)
+      return problem(
+        502,
+        'upstream_unavailable',
+        'Service is unavailable.',
+        'upstream_unavailable',
+      );
+  }
+
+  if (response.status === 401) return expiredSessionResponse(env, session);
+  return response;
+}
+
 export async function handleRequest(request, env) {
   const url = new URL(request.url);
   try {
@@ -386,6 +559,8 @@ export async function handleRequest(request, env) {
       return await login(request, env);
     if (url.pathname === '/bff/auth/logout' && request.method === 'POST')
       return await logout(request, env);
+    if (url.pathname === '/bff/auth/refresh' && request.method === 'POST')
+      return await refreshSessionHandler(request, env);
     if (url.pathname === '/bff/session' && request.method === 'GET')
       return await sessionInfo(request, env);
     if (url.pathname.startsWith('/bff/'))

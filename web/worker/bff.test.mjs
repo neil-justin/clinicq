@@ -219,6 +219,262 @@ test('logout revokes upstream, requires CSRF, deletes the session and clears the
   assert.equal(after.status, 401);
 });
 
+test('proxy refreshes an expiring access token before forwarding', async () => {
+  const calls = [];
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url, init) => {
+      calls.push({ url, auth: new Headers(init.headers).get('Authorization') });
+      if (url.endsWith('/v1/auth/token'))
+        return json(tokenResponse({ expiresAtUtc: new Date(Date.now() + 5_000).toISOString() }));
+      if (url.endsWith('/v1/auth/refresh'))
+        return json(
+          tokenResponse({
+            token: 'rotated-access',
+            refreshToken: 'rotated-refresh',
+            role: 'staff',
+          }),
+        );
+      return json({ ok: true });
+    },
+  };
+  const login = await handleRequest(loginRequest(), env);
+  const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
+
+  const response = await handleRequest(
+    new Request('https://web.example.test/v1/doctors', { headers: { Cookie: cookie } }),
+    env,
+  );
+
+  assert.equal(response.status, 200);
+  const refreshCall = calls.find((call) => call.url.endsWith('/v1/auth/refresh'));
+  assert.ok(refreshCall);
+  const doctorsCall = calls.filter((call) => call.url.endsWith('/v1/doctors')).at(-1);
+  assert.equal(doctorsCall.auth, 'Bearer rotated-access');
+  // one refresh call covered the expiring token before the API request
+  assert.equal(calls.filter((call) => call.url.endsWith('/v1/doctors')).length, 1);
+});
+
+test('proxy retries once after a 401 using the rotated refresh token', async () => {
+  const calls = [];
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url, init) => {
+      const auth = new Headers(init.headers).get('Authorization');
+      calls.push({ url, auth, body: init.body });
+      if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
+      if (url.endsWith('/v1/auth/refresh'))
+        return json(tokenResponse({ token: 'new-access', refreshToken: 'new-refresh' }));
+      if (url.endsWith('/v1/patients/me') && auth === 'Bearer new-access')
+        return json({ id: 'patient-1' });
+      return json({ title: 'unauthenticated', code: 'unauthenticated' }, 401);
+    },
+  };
+  const login = await handleRequest(loginRequest(), env);
+  const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
+
+  const response = await handleRequest(
+    new Request('https://web.example.test/v1/patients/me', { headers: { Cookie: cookie } }),
+    env,
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { id: 'patient-1' });
+  assert.equal(calls.filter((call) => call.url.endsWith('/v1/auth/refresh')).length, 1);
+  const refresh = calls.find((call) => call.url.endsWith('/v1/auth/refresh'));
+  assert.equal(refresh.body, JSON.stringify({ refreshToken: 'refresh-token-secret' }));
+  const apis = calls.filter((call) => call.url.endsWith('/v1/patients/me'));
+  assert.deepEqual(
+    apis.map((call) => call.auth),
+    ['Bearer access-token-secret', 'Bearer new-access'],
+  );
+});
+
+test('rejected refresh expires the browser session and clears the cookie', async () => {
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url) => {
+      if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
+      if (url.endsWith('/v1/auth/refresh')) return json({ code: 'invalid_refresh_token' }, 401);
+      return json({ code: 'unauthenticated' }, 401);
+    },
+  };
+  const login = await handleRequest(loginRequest(), env);
+  const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
+
+  const response = await handleRequest(
+    new Request('https://web.example.test/v1/patients/me', { headers: { Cookie: cookie } }),
+    env,
+  );
+
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).code, 'session_expired');
+  assert.match(response.headers.get('Set-Cookie'), /Max-Age=0/);
+  const after = await handleRequest(
+    new Request('https://web.example.test/bff/session', { headers: { Cookie: cookie } }),
+    env,
+  );
+  assert.equal(after.status, 401);
+});
+
+test('concurrent requests share one refresh rotation', async () => {
+  let refreshCalls = 0;
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url) => {
+      if (url.endsWith('/v1/auth/token'))
+        return json(tokenResponse({ expiresAtUtc: new Date(Date.now() + 2_000).toISOString() }));
+      if (url.endsWith('/v1/auth/refresh')) {
+        refreshCalls++;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return json(tokenResponse({ token: 'rotated-access', refreshToken: 'rotated-refresh' }));
+      }
+      return json({ ok: true });
+    },
+  };
+  const login = await handleRequest(loginRequest(), env);
+  const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
+
+  const [first, second] = await Promise.all([
+    handleRequest(
+      new Request('https://web.example.test/v1/doctors', { headers: { Cookie: cookie } }),
+      env,
+    ),
+    handleRequest(
+      new Request('https://web.example.test/v1/services', { headers: { Cookie: cookie } }),
+      env,
+    ),
+  ]);
+
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.equal(refreshCalls, 1);
+});
+
+test('explicit refresh requires CSRF, rotates the session and refreshes the cookie', async () => {
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url) => {
+      if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
+      if (url.endsWith('/v1/auth/refresh'))
+        return json(
+          tokenResponse({ token: 'next-access', refreshToken: 'next-refresh', role: 'staff' }),
+        );
+      return new Response(null, { status: 404 });
+    },
+  };
+  const login = await handleRequest(loginRequest(), env);
+  const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
+  const csrf = (await login.json()).csrfToken;
+
+  const forbidden = await handleRequest(
+    new Request('https://web.example.test/bff/auth/refresh', {
+      method: 'POST',
+      headers: { Cookie: cookie },
+    }),
+    env,
+  );
+  assert.equal(forbidden.status, 403);
+
+  const refreshed = await handleRequest(
+    new Request('https://web.example.test/bff/auth/refresh', {
+      method: 'POST',
+      headers: { Cookie: cookie, 'X-CSRF-Token': csrf },
+    }),
+    env,
+  );
+  assert.equal(refreshed.status, 200);
+  const body = await refreshed.json();
+  assert.equal(body.role, 'staff');
+  assert.equal(body.csrfToken, csrf);
+  assert.equal(JSON.stringify(body).includes('next-access'), false);
+  assert.match(refreshed.headers.get('Set-Cookie'), new RegExp(`${SESSION_COOKIE}=`));
+});
+
+test('logout rotates an expired access token before revoking all tokens', async () => {
+  const calls = [];
+  let revokeAttempts = 0;
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url, init) => {
+      const auth = new Headers(init.headers).get('Authorization');
+      calls.push({ url, auth });
+      if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
+      if (url.endsWith('/v1/auth/refresh'))
+        return json(tokenResponse({ token: 'fresh-access', refreshToken: 'fresh-refresh' }));
+      if (url.endsWith('/v1/auth/revoke')) {
+        revokeAttempts++;
+        return new Response(null, { status: auth === 'Bearer access-token-secret' ? 401 : 204 });
+      }
+      return new Response(null, { status: 404 });
+    },
+  };
+  const login = await handleRequest(loginRequest(), env);
+  const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
+  const csrf = (await login.json()).csrfToken;
+
+  const logout = await handleRequest(
+    new Request('https://web.example.test/bff/auth/logout', {
+      method: 'POST',
+      headers: { Cookie: cookie, 'X-CSRF-Token': csrf },
+    }),
+    env,
+  );
+
+  assert.equal(logout.status, 204);
+  assert.equal(revokeAttempts, 2);
+  const revokeCalls = calls.filter((call) => call.url.endsWith('/v1/auth/revoke'));
+  assert.deepEqual(
+    revokeCalls.map((call) => call.auth),
+    ['Bearer access-token-secret', 'Bearer fresh-access'],
+  );
+  const after = await handleRequest(
+    new Request('https://web.example.test/bff/session', { headers: { Cookie: cookie } }),
+    env,
+  );
+  assert.equal(after.status, 401);
+});
+
+test('cross-origin state-changing requests are rejected even with a valid CSRF token', async () => {
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url) => {
+      if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
+      return json({ ok: true });
+    },
+  };
+  const login = await handleRequest(loginRequest(), env);
+  const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
+  const csrf = (await login.json()).csrfToken;
+
+  const response = await handleRequest(
+    new Request('https://web.example.test/v1/waitlist', {
+      method: 'POST',
+      headers: {
+        Cookie: cookie,
+        'X-CSRF-Token': csrf,
+        Origin: 'https://evil.example',
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    }),
+    env,
+  );
+
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, 'csrf_failed');
+
+  const crossOriginLogin = await handleRequest(
+    new Request('https://web.example.test/bff/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+      body: JSON.stringify({ email: 'ana@example.test', password: 'correct horse battery staple' }),
+    }),
+    env,
+  );
+  assert.equal(crossOriginLogin.status, 403);
+});
+
 test('missing API runtime configuration is reported without leaking details', async () => {
   const response = await handleRequest(loginRequest(), {});
 

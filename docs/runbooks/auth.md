@@ -91,10 +91,17 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
   `sessionStorage`. The Worker exposes `/bff/auth/login`, `/bff/auth/logout` and
   `/bff/session`; `/v1/*` requests proxy to `API_ORIGIN` with the session bearer token,
   except the BFF-owned token, refresh, revoke and Google routes. Sessions live in a
-  per-session Durable Object (`SESSIONS`). Refresh rotation is single-flight per session;
-  logout calls `POST /v1/auth/revoke` and destroys the BFF session. Implementation and
-  verification live in `m16l5` (login/session/logout) and `m16l8` (renewal/rotation).
-  Android stores its
+  per-session Durable Object (`SESSIONS`). Refresh rotation is single-flight inside that
+  Durable Object and in the local fallback: requests that see an access token within 30
+  seconds of expiry, or a `401` from the API, refresh once, retry once with the new bearer
+  token, and reuse the successor if another request already rotated the session. A rejected
+  refresh deletes the session and returns `401 session_expired` with a cleared cookie.
+  Logout refreshes an expired access token if needed, calls `POST /v1/auth/revoke` with the
+  current token so every refresh family is revoked, and destroys the BFF session. State-
+  changing requests require both a same-origin `Origin` (when sent) and matching
+  `X-CSRF-Token`; the cookie is `__Host-` prefixed, `HttpOnly`, `Secure`, `SameSite=Strict`,
+  `Path=/` with no `Domain`. Implementation and verification live in `m16l5`
+  (login/session/logout) and `m16l8` (renewal/rotation). Android stores its
   refresh token in `flutter_secure_storage` and uses a serialized refresh interceptor so two
   requests do not race the same refresh token.
 - `POST /v1/auth/revoke` with the access token is logout and revoke-all: it bumps the user's
