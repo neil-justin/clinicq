@@ -62,6 +62,7 @@ export class GoogleIdentity {
       text: 'continue_with',
       shape: 'rectangular',
       logo_alignment: 'left',
+      width: Math.min(400, Math.max(240, Math.round(parent.clientWidth || 400))),
     });
   }
 
@@ -70,7 +71,7 @@ export class GoogleIdentity {
     if (this.scriptLoad) return this.scriptLoad;
     this.scriptLoad = new Promise<void>((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = 'https://accounts.google.com/gsi/client';
+      script.src = 'https://accounts.google.com/gsi/client?hl=en';
       script.async = true;
       script.defer = true;
       script.dataset['clinicqGoogle'] = 'true';
