@@ -3,6 +3,8 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
+    "config:dev": "node --env-file-if-exists=.env.local scripts/write-runtime-config.mjs public/config.js",
+    "prestart": "npm run config:dev",
     "start": "ng serve",
     "dev:bff": "npm run build:web && wrangler dev --port 8787 --var API_ORIGIN:http://localhost:18080",
     "build": "ng build",
@@ -15,7 +17,7 @@
     "test": "npm run test:architecture && npm run test:worker && npm run check:api && ng test",
     "test:architecture": "depcruise src/app --config .dependency-cruiser.cjs",
     "test:worker": "node --test worker/*.test.mjs",
-    "build:web": "ng build && node scripts/write-runtime-config.mjs && node scripts/write-static-files.mjs",
+    "build:web": "ng build && node --env-file-if-exists=.env.local scripts/write-runtime-config.mjs && node --env-file-if-exists=.env.local scripts/write-static-files.mjs",
     "deploy": "wrangler deploy"
   },
   "private": true,
