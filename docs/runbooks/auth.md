@@ -33,18 +33,21 @@ Follow these steps in order. All environments send mail through the Mailjet Send
    - Reset: `curl -i -X POST "$BASE/v1/auth/forgot-password" -H "Content-Type: application/json" -d '{"email":"you@example.com"}'` returns `202` and sends the reset email. Copy its `/reset-password?token=...` value, then `POST /v1/auth/reset-password` with `{"token":"<token>","newPassword":"a brand new correct horse phrase"}` returns `204`. The old password and old tokens stop working.
 8. **For Render staging and production.** Add these environment variables in each Render dashboard (the blueprint marks the keys and sender address `sync: false`):
    ```text
-   Auth__PublicBaseUrl=https://<api-or-web-origin>
+   Auth__PublicBaseUrl=https://web.<account-workers-subdomain>.workers.dev
    Notifications__Email__MailjetApiKey=<Mailjet API key>
    Notifications__Email__MailjetSecretKey=<Mailjet secret key>
    Notifications__Email__FromAddress=<verified sender address>
    Notifications__Email__FromName=Clinicq
    ```
-   Then send a real signup and confirm the email arrives.
+   Use the web Worker origin for that environment: `https://web.clinicq.workers.dev` for
+   production and `https://web-staging.clinicq.workers.dev` for staging. Never point
+   `Auth__PublicBaseUrl` at the Render API origin; the API does not serve the `/verify-email`
+   or `/reset-password` pages. Then send a real signup and confirm the email arrives.
 
 | Variable                                | Where it comes from                                                                    |
 | --------------------------------------- | -------------------------------------------------------------------------------------- |
 | `AUTH_SIGNING_KEY`                      | Generate yourself with `openssl rand -base64 48`; keep it secret.                      |
-| `AUTH_PUBLIC_BASE_URL`                  | Your web origin; local default `http://localhost:4200`.                                |
+| `AUTH_PUBLIC_BASE_URL`                  | Web Worker origin that serves the verify/reset pages; local default `http://localhost:4200`. |
 | `NOTIFICATIONS_EMAIL_MAILJET_API_KEY`   | Mailjet API Key Management; secret, use as Basic auth username.                        |
 | `NOTIFICATIONS_EMAIL_MAILJET_SECRET_KEY`| Mailjet API Key Management; secret, use as Basic auth password.                        |
 | `NOTIFICATIONS_EMAIL_FROM_ADDRESS`      | Sender address verified in Mailjet; must match the verified sender.                    |
