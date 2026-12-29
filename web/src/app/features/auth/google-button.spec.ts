@@ -14,7 +14,7 @@ describe('GoogleButton', () => {
     delete window.google;
   });
 
-  it('shows a disabled explanation when no Google client ID is configured', () => {
+  it('shows a disabled button when no Google client ID is configured', () => {
     TestBed.configureTestingModule({
       imports: [GoogleButton],
       providers: [{ provide: RUNTIME_CONFIG, useValue: { ...defaultConfig, googleClientId: '' } }],
@@ -27,16 +27,22 @@ describe('GoogleButton', () => {
     expect(element.textContent).toContain('Continue with Google');
   });
 
-  it('styles the Google button like form actions and emits the ID token credential', async () => {
+  it('styles the visual button like form actions and renders GIS into the click overlay', async () => {
     const state: { callback?: (response: { credential?: string }) => void } = {};
-    const prompt = vi.fn(() => state.callback?.({ credential: 'google-id-token' }));
+    const renderButton = vi.fn((parent: HTMLElement, _options?: Record<string, unknown>) => {
+      const native = document.createElement('button');
+      native.type = 'button';
+      native.textContent = 'Continue with Google';
+      native.addEventListener('click', () => state.callback?.({ credential: 'google-id-token' }));
+      parent.appendChild(native);
+    });
     window.google = {
       accounts: {
         id: {
           initialize: (config) => {
             state.callback = config.callback;
           },
-          prompt,
+          renderButton,
         },
       },
     };
@@ -48,15 +54,13 @@ describe('GoogleButton', () => {
     const emitted: string[] = [];
     fixture.componentInstance.credential.subscribe((token) => emitted.push(token));
     fixture.detectChanges();
-
-    const element = fixture.nativeElement as HTMLElement;
-    const button = element.querySelector('button');
-    expect(button?.classList.contains('button-google')).toBe(true);
-    expect(button?.textContent).toContain('Continue with Google');
-    button?.click();
     await fixture.whenStable();
 
-    expect(prompt).toHaveBeenCalledTimes(1);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.google-visual')?.textContent).toContain('Continue with Google');
+    expect(renderButton).toHaveBeenCalledTimes(1);
+    expect(renderButton.mock.calls[0][1]).toMatchObject({ width: 400 });
+    element.querySelector<HTMLButtonElement>('.google-overlay button')?.click();
     expect(emitted).toEqual(['google-id-token']);
   });
 });

@@ -12,7 +12,17 @@ interface GoogleAccountsId {
     auto_select?: boolean;
     cancel_on_tap_outside?: boolean;
   }): void;
-  prompt(): void;
+  renderButton(
+    parent: HTMLElement,
+    options: {
+      theme?: string;
+      size?: string;
+      shape?: string;
+      text?: string;
+      logo_alignment?: string;
+      width?: number;
+    },
+  ): void;
 }
 
 declare global {
@@ -25,29 +35,46 @@ declare global {
   }
 }
 
-/** Loads the official Google Identity Services script and handles credential prompts. */
+/** Loads the official Google Identity Services script and renders its button into an overlay. */
 @Injectable({ providedIn: 'root' })
 export class GoogleIdentity {
   private readonly clientId = inject(RUNTIME_CONFIG).googleClientId.trim();
   readonly configured = this.clientId.length > 0;
   private scriptLoad: Promise<void> | null = null;
-  private credentialHandler: ((credential: string) => void) | null = null;
 
-  async signIn(onCredential: (credential: string) => void): Promise<void> {
+  /** Renders the official GIS button inside the overlay so clicking opens Google's account chooser. */
+  async render(parent: HTMLElement, onCredential: (credential: string) => void): Promise<void> {
     if (!this.configured) throw new Error('Google client ID is not configured.');
     await this.loadScript();
     const accountsId = window.google?.accounts?.id;
     if (!accountsId) throw new Error('Google Identity Services did not load.');
-    this.credentialHandler = onCredential;
     accountsId.initialize({
       client_id: this.clientId,
       callback: (response) => {
-        if (response.credential) this.credentialHandler?.(response.credential);
+        if (response.credential) onCredential(response.credential);
       },
       auto_select: false,
       cancel_on_tap_outside: true,
     });
-    accountsId.prompt();
+    parent.replaceChildren();
+    const width = Math.min(400, Math.max(240, Math.round(parent.clientWidth || 400)));
+    accountsId.renderButton(parent, {
+      theme: 'outline',
+      size: 'large',
+      text: 'continue_with',
+      shape: 'rectangular',
+      logo_alignment: 'left',
+      width,
+    });
+    const rendered = parent.firstElementChild as HTMLElement | null;
+    if (rendered) {
+      const scaleX = parent.clientWidth / width;
+      const scaleY = parent.clientHeight / 44;
+      if (scaleX > 0 && scaleY > 0) {
+        rendered.style.transformOrigin = 'center center';
+        rendered.style.transform = `scale(${scaleX}, ${scaleY})`;
+      }
+    }
   }
 
   private loadScript(): Promise<void> {

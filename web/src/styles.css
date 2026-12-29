@@ -324,6 +324,27 @@ main {
   cursor: not-allowed;
 }
 
+.google-signin {
+  position: relative;
+  width: 100%;
+  min-height: 52px;
+}
+
+.google-visual {
+  pointer-events: none;
+}
+
+.google-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  opacity: 0;
+}
+
 .button-google {
   display: inline-flex;
   align-items: center;
@@ -345,13 +366,18 @@ main {
     color 160ms ease;
 }
 
-.button-google:hover:not(:disabled) {
+.google-signin:hover .google-visual {
   background: var(--soft);
   border-color: #b7d8f3;
 }
 
-.button-google:active:not(:disabled) {
+.google-signin:active .google-visual {
   background: var(--pale);
+}
+
+.google-signin:focus-within .google-visual {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
 }
 
 .button-google svg {
