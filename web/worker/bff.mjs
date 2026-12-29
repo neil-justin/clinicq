@@ -284,6 +284,41 @@ async function login(request, env) {
   });
 }
 
+async function googleLogin(request, env) {
+  if (!sameOrigin(request))
+    return problem(403, 'csrf_failed', 'Cross-origin requests are not allowed.', 'csrf_failed');
+  const body = await readJsonBody(request);
+  if (!body || typeof body.idToken !== 'string' || !body.idToken.trim())
+    return problem(400, 'invalid_body', 'Body must contain idToken.', 'invalid_body');
+
+  const upstream = await callApi(env, '/v1/auth/google', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ idToken: body.idToken.trim() }),
+  });
+  if (!upstream)
+    return problem(
+      502,
+      'upstream_unavailable',
+      'Google sign-in service is unavailable.',
+      'upstream_unavailable',
+    );
+  if (!upstream.ok) return passThroughProblem(upstream);
+
+  const tokens = await upstream.json().catch(() => null);
+  if (!validTokenResponse(tokens))
+    return problem(
+      502,
+      'invalid_upstream_response',
+      'Google sign-in returned an invalid response.',
+      'upstream_error',
+    );
+  const session = await createSessionFromTokenResponse(env, tokens);
+  return jsonResponse(sessionView(session), 200, {
+    'Set-Cookie': sessionCookie(session.id, expiresInSeconds(session.refreshTokenExpiresAtUtc)),
+  });
+}
+
 async function currentSession(request, env) {
   const id = readSessionCookie(request);
   if (!id) return null;
@@ -557,6 +592,8 @@ export async function handleRequest(request, env) {
   try {
     if (url.pathname === '/bff/auth/login' && request.method === 'POST')
       return await login(request, env);
+    if (url.pathname === '/bff/auth/google' && request.method === 'POST')
+      return await googleLogin(request, env);
     if (url.pathname === '/bff/auth/logout' && request.method === 'POST')
       return await logout(request, env);
     if (url.pathname === '/bff/auth/refresh' && request.method === 'POST')

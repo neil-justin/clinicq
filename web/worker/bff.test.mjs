@@ -475,6 +475,63 @@ test('cross-origin state-changing requests are rejected even with a valid CSRF t
   assert.equal(crossOriginLogin.status, 403);
 });
 
+test('Google login forwards the ID token upstream and creates a server-side session', async () => {
+  const calls = [];
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url, init) => {
+      calls.push({ url, body: init.body });
+      if (url.endsWith('/v1/auth/google')) return json(tokenResponse({ role: 'patient' }));
+      return json({ code: 'invalid_google_token' }, { status: 401 });
+    },
+  };
+
+  const response = await handleRequest(
+    new Request('https://web.example.test/bff/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: 'google-id-token' }),
+    }),
+    env,
+  );
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.role, 'patient');
+  assert.equal(JSON.stringify(body).includes('access-token-secret'), false);
+  assert.match(response.headers.get('Set-Cookie'), /HttpOnly/);
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    [`${origin}/v1/auth/google`],
+  );
+  assert.deepEqual(JSON.parse(calls[0].body), { idToken: 'google-id-token' });
+
+  const invalid = await handleRequest(
+    new Request('https://web.example.test/bff/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: 'bad' }),
+    }),
+    { ...env, API_FETCH: async () => json({ code: 'invalid_google_token' }, 401) },
+  );
+  assert.equal(invalid.status, 401);
+  assert.equal(invalid.headers.get('Set-Cookie'), null);
+});
+
+test('Google login requires an idToken', async () => {
+  const env = { API_ORIGIN: origin, API_FETCH: async () => assert.fail('must not call upstream') };
+  const response = await handleRequest(
+    new Request('https://web.example.test/bff/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    }),
+    env,
+  );
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, 'invalid_body');
+});
+
 test('missing API runtime configuration is reported without leaking details', async () => {
   const response = await handleRequest(loginRequest(), {});
 

@@ -94,6 +94,44 @@ describe('Login page', () => {
     expect(router.url).toBe('/');
   });
 
+  it('exchanges a Google credential through the BFF and lands by role', async () => {
+    const fixture = TestBed.createComponent(Login);
+    fixture.detectChanges();
+    fixture.componentInstance.googleSignIn('google-id-token');
+    const request = http.expectOne('/bff/auth/google');
+    expect(request.request.body).toEqual({ idToken: 'google-id-token' });
+    request.flush({
+      authenticated: true,
+      role: 'staff',
+      expiresAtUtc: '2026-12-30T12:15:00Z',
+      refreshTokenExpiresAtUtc: '2027-01-29T12:00:00Z',
+      csrfToken: 'csrf-token',
+    });
+    await fixture.whenStable();
+
+    expect(router.url).toBe('/staff/schedule');
+  });
+
+  it('shows the Google failure message when the backend rejects the token', () => {
+    const fixture = TestBed.createComponent(Login);
+    fixture.detectChanges();
+    fixture.componentInstance.googleSignIn('bad-google-token');
+    http.expectOne('/bff/auth/google').flush(
+      {
+        type: 'about:blank',
+        title: 'invalid_google_token',
+        status: 401,
+        code: 'invalid_google_token',
+      },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent,
+    ).toContain('Google sign-in could not be verified.');
+  });
+
   it('sends a staff user to the staff console when no returnUrl is present', async () => {
     const { fixture, element } = fill('staff@example.test', 'correct horse battery staple');
     element.querySelector('form')?.dispatchEvent(new Event('submit'));

@@ -44,6 +44,7 @@ import type {
   GetSlotsParams,
   GetStaffSlotsParams,
   GetWaitlistParams,
+  GoogleSignInRequest,
   PagedResponseOfBookingArchiveJobResponse,
   PagedResponseOfBookingListItemResponse,
   PagedResponseOfDeadLetterResponse,
@@ -392,6 +393,40 @@ export class ClinicApiV1Service {
     return this.http.post<TData>(
       `/v1/auth/revoke`,
       undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+ postAuthGoogle<TData = TokenResponse>(googleSignInRequest: GoogleSignInRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ postAuthGoogle<TData = TokenResponse>(googleSignInRequest: GoogleSignInRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ postAuthGoogle<TData = TokenResponse>(googleSignInRequest: GoogleSignInRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  postAuthGoogle<TData = TokenResponse>(
+    googleSignInRequest: GoogleSignInRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/auth/google`,
+      googleSignInRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/auth/google`,
+      googleSignInRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/auth/google`,
+      googleSignInRequest,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -1633,6 +1668,7 @@ export type GetReadyClientResult = NonNullable<void>
 export type PostAuthTokenClientResult = NonNullable<TokenResponse>
 export type PostAuthRefreshClientResult = NonNullable<TokenResponse>
 export type PostAuthRevokeClientResult = NonNullable<void>
+export type PostAuthGoogleClientResult = NonNullable<TokenResponse>
 export type PostAuthSignupClientResult = NonNullable<AccountActionResponse>
 export type PostAuthVerifyEmailClientResult = NonNullable<void>
 export type PostAuthResendVerificationClientResult = NonNullable<AccountActionResponse>

@@ -26,6 +26,7 @@ export * from './getPaymentsWebhooksDeadLettersParams';
 export * from './getSlotsParams';
 export * from './getStaffSlotsParams';
 export * from './getWaitlistParams';
+export * from './googleSignInRequest';
 export * from './pagedResponseOfBookingArchiveJobResponse';
 export * from './pagedResponseOfBookingListItemResponse';
 export * from './pagedResponseOfDeadLetterResponse';

@@ -90,6 +90,18 @@ describe('AuthSession and auth interceptor', () => {
     });
   });
 
+  it('exchanges a Google ID token through the BFF without storing tokens', async () => {
+    const login = firstValueFrom(session.googleSignIn('fake-google-token'));
+    const request = http.expectOne('/bff/auth/google');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ idToken: 'fake-google-token' });
+    request.flush(patientSession);
+    await expect(login).resolves.toEqual(patientSession);
+    expect(session.authenticated()).toBe(true);
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
   it('refreshes the session through the BFF and clears it when refresh is rejected', async () => {
     const loaded = session.ensureLoaded();
     http.expectOne('/bff/session').flush(patientSession);

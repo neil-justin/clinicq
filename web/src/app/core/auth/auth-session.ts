@@ -46,6 +46,13 @@ export class AuthSession {
     );
   }
 
+  googleSignIn(idToken: string): Observable<SessionInfo> {
+    return this.http.post<SessionInfo>('/bff/auth/google', { idToken }).pipe(
+      tap((session) => this.setSession(session)),
+      catchError((error: unknown) => throwError(() => this.normalize(error))),
+    );
+  }
+
   refresh(): Observable<SessionInfo> {
     return this.http.post<SessionInfo>('/bff/auth/refresh', null).pipe(
       tap((session) => this.setSession(session)),

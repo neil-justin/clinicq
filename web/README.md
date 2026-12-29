@@ -39,8 +39,11 @@ BFF-owned token/refresh/revoke/Google routes are proxied with the session bearer
 The session store owns refresh rotation: expiring tokens or an API `401` refresh once
 (single-flight per session), retry once, and return `401 session_expired` after a rejected
 refresh. Logout revokes the current token and destroys the session. State-changing requests
-also require a same-origin `Origin` when the browser sends one. `API_ORIGIN` is the upstream
-API origin (a Worker var; the deploy workflow sets it from `WEB_API_ORIGIN`).
+also require a same-origin `Origin` when the browser sends one. Continue with Google uses
+the official Google Identity Services script and posts the ID token to `/bff/auth/google`;
+it is enabled only when `WEB_GOOGLE_CLIENT_ID` is set (see `docs/runbooks/auth.md` for the
+owner Google Cloud setup). `API_ORIGIN` is the upstream API origin (a Worker var; the deploy
+workflow sets it from `WEB_API_ORIGIN`).
 
 ## Cloudflare Workers Static Assets and Sentry
 
