@@ -65,7 +65,7 @@ Staging environment setup:
 `dist/web/browser/config.js` from public build variables (see `web/.env.example`):
 `WEB_API_BASE_URL` (empty for the same-origin BFF), `WEB_GOOGLE_CLIENT_ID`,
 `WEB_SENTRY_DSN`, `WEB_ENVIRONMENT`, and `WEB_API_ORIGIN` (upstream API origin and CSP
-`connect-src` allowlist). None are secrets.
+`connect-src` allowlist; the Sentry DSN origin is added to `connect-src` too). None are secrets.
 
 ## Auth BFF
 
