@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ClinicApi.Platform;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -153,7 +154,11 @@ public class TrafficLimitTests : IClassFixture<ClinicApiFactory>
         try
         {
             var queued = second.GetAsync("/v1/test/slow");
-            await Task.Delay(300);
+            var limiter = secondHost.Services.GetRequiredService<ConcurrencyLimiter>();
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            while (limiter.Waiting == 0 && DateTime.UtcNow < deadline)
+                await Task.Delay(10);
+            Assert.Equal(1, limiter.Waiting);
             Assert.False(queued.IsCompleted);
             var rejected = await overflow.GetAsync("/v1/test/slow");
             gate.Release();

@@ -173,6 +173,8 @@ public sealed class ConcurrencyLimiter
 
     public bool Enabled { get; }
 
+    public int Waiting => Volatile.Read(ref _waiting);
+
     public async Task<ConcurrencyAdmission> AcquireAsync(CancellationToken ct = default)
     {
         if (_redis is not null)
