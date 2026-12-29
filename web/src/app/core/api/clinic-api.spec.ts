@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -6,14 +6,9 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Observable, firstValueFrom } from 'rxjs';
-import {
-  API_BASE_URL,
-  ApiError,
-  ClinicApi,
-  PageQuery,
-  parseRetryAfter,
-  toApiError,
-} from './clinic-api';
+import { API_BASE_URL } from './api-base-url';
+import { apiBaseUrlInterceptor } from './api-base-url.interceptor';
+import { ApiError, ClinicApi, PageQuery, parseRetryAfter, toApiError } from './clinic-api';
 
 describe('ClinicApi', () => {
   let api: ClinicApi;
@@ -21,7 +16,10 @@ describe('ClinicApi', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(withInterceptors([apiBaseUrlInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     api = TestBed.inject(ClinicApi);
     http = TestBed.inject(HttpTestingController);
@@ -318,7 +316,7 @@ describe('ClinicApi with configured API_BASE_URL', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([apiBaseUrlInterceptor])),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.example.test/' },
       ],

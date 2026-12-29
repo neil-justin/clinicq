@@ -1,15 +1,19 @@
-import {
-  HttpClient,
-  HttpErrorResponse,
-  HttpHeaders,
-  HttpParams,
-  HttpResponse,
-} from '@angular/common/http';
-import { Injectable, InjectionToken, inject, signal } from '@angular/core';
+import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
+import { ClinicApiV1Service } from './generated/clinic-api';
 import type {
   BookingListItemResponse,
   DoctorResponse,
+  GetBookingsArchiveJobsParams,
+  GetBookingsParams,
+  GetOutboxDeadLettersParams,
+  GetPaymentsCancellationIntentsParams,
+  GetPaymentsParams,
+  GetPaymentsWebhooksDeadLettersParams,
+  GetSlotsParams,
+  GetStaffSlotsParams,
+  GetWaitlistParams,
   PagedResponseOfBookingArchiveJobResponse,
   PagedResponseOfBookingListItemResponse,
   PagedResponseOfDeadLetterResponse,
@@ -24,13 +28,8 @@ import type {
   ServiceResponse,
   SlotResponse,
 } from './generated/models';
-import { API_OPERATIONS } from './generated/operations';
 
-/** Base URL for API calls. Empty string keeps requests same-origin. */
-export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL', {
-  providedIn: 'root',
-  factory: () => '',
-});
+export { API_BASE_URL } from './api-base-url';
 
 export interface PageQuery {
   page?: number;
@@ -56,7 +55,6 @@ export interface SlotSearchResult {
 }
 
 export interface ApiProblem extends ProblemDetails {
-  code?: string | null;
   errors?: Record<string, string[]>;
 }
 
@@ -193,143 +191,136 @@ function parseOptionalCount(value: string | null): number | null {
   return /^\d+$/.test(trimmed) ? Number(trimmed) : null;
 }
 
+/**
+ * Thin application facade over the orval-generated ClinicApiV1Service.
+ * Adds only response-header handling, slot 304/stale-version logic and ProblemDetails normalization.
+ */
 @Injectable({ providedIn: 'root' })
 export class ClinicApi {
-  private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(API_BASE_URL);
+  private readonly generated = inject(ClinicApiV1Service);
   private readonly acceptJson = new HttpHeaders({ Accept: 'application/json' });
 
-  /** Retired/deprecated API version notice from Deprecation and Sunset response headers. */
   readonly versionNotice = signal<ApiVersionNotice | null>(null);
 
   getDoctors(): Observable<DoctorResponse[]> {
-    return this.getJson<DoctorResponse[]>(API_OPERATIONS.getDoctors);
+    return this.responseBody(
+      this.generated.getDoctors({ headers: this.acceptJson, observe: 'response' }),
+    );
   }
 
   getServices(): Observable<ServiceResponse[]> {
-    return this.getJson<ServiceResponse[]>(API_OPERATIONS.getServices);
+    return this.responseBody(
+      this.generated.getServices({ headers: this.acceptJson, observe: 'response' }),
+    );
   }
 
   getMyProfile(): Observable<PatientResponse> {
-    return this.getJson<PatientResponse>(API_OPERATIONS.getPatientsMe);
+    return this.responseBody(
+      this.generated.getPatientsMe({ headers: this.acceptJson, observe: 'response' }),
+    );
   }
 
-  /**
-   * Slot search carries cache/version headers. A conditional request may return 304, and a
-   * response older than minVersion is rejected instead of surfacing stale slot data.
-   */
   searchSlots(query: SlotSearchQuery): Observable<SlotSearchResult> {
-    let params = this.pageParams(query).set('date', query.date);
-    if (query.doctorId !== undefined) params = params.set('doctorId', query.doctorId);
-    if (query.minVersion !== undefined) params = params.set('minVersion', String(query.minVersion));
+    const params: GetSlotsParams = {
+      date: query.date,
+      ...(query.doctorId !== undefined ? { doctorId: query.doctorId } : {}),
+      ...(query.page !== undefined ? { page: query.page } : {}),
+      ...(query.pageSize !== undefined ? { pageSize: query.pageSize } : {}),
+      ...(query.minVersion !== undefined ? { minVersion: query.minVersion } : {}),
+    };
     let headers = this.acceptJson;
     if (query.ifNoneMatch) headers = headers.set('If-None-Match', query.ifNoneMatch);
 
-    return this.http
-      .get<PagedResponseOfSlotResponse>(this.url(API_OPERATIONS.getSlots.path), {
-        params,
-        headers,
-        observe: 'response',
-      })
-      .pipe(
-        map((response) => this.toSlotResult(response, query)),
-        catchError((error: unknown) => {
-          if (error instanceof HttpErrorResponse && error.status === 304) {
-            this.observeVersion(error.headers);
-            return of(this.notModifiedResult(query, error.headers));
-          }
-          return this.fail(error);
-        }),
-      );
+    return this.generated.getSlots(params, { headers, observe: 'response' }).pipe(
+      map((response) => this.toSlotResult(response, query)),
+      catchError((error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 304) {
+          this.observeVersion(error.headers);
+          return of(this.notModifiedResult(query, error.headers));
+        }
+        return this.fail(error);
+      }),
+    );
   }
 
   listBookings(query: PageQuery = {}): Observable<PagedResponseOfBookingListItemResponse> {
-    return this.getPage<PagedResponseOfBookingListItemResponse>(API_OPERATIONS.getBookings, query);
+    return this.responseBody(
+      this.generated.getBookings(query as GetBookingsParams, this.responseOptions()),
+    );
   }
 
   listWaitlist(query: PageQuery = {}): Observable<PagedResponseOfWaitlistResponse> {
-    return this.getPage<PagedResponseOfWaitlistResponse>(API_OPERATIONS.getWaitlist, query);
+    return this.responseBody(
+      this.generated.getWaitlist(query as GetWaitlistParams, this.responseOptions()),
+    );
   }
 
   listPayments(query: PageQuery = {}): Observable<PagedResponseOfPaymentResponse> {
-    return this.getPage<PagedResponseOfPaymentResponse>(API_OPERATIONS.getPayments, query);
+    return this.responseBody(
+      this.generated.getPayments(query as GetPaymentsParams, this.responseOptions()),
+    );
   }
 
   listStaffSlots(query: PageQuery = {}): Observable<PagedResponseOfSlotListItemResponse> {
-    return this.getPage<PagedResponseOfSlotListItemResponse>(API_OPERATIONS.getStaffSlots, query);
+    return this.responseBody(
+      this.generated.getStaffSlots(query as GetStaffSlotsParams, this.responseOptions()),
+    );
   }
 
   listBookingArchiveJobs(
     query: PageQuery = {},
   ): Observable<PagedResponseOfBookingArchiveJobResponse> {
-    return this.getPage<PagedResponseOfBookingArchiveJobResponse>(
-      API_OPERATIONS.getBookingsArchiveJobs,
-      query,
+    return this.responseBody(
+      this.generated.getBookingsArchiveJobs(
+        query as GetBookingsArchiveJobsParams,
+        this.responseOptions(),
+      ),
     );
   }
 
   listOutboxDeadLetters(query: PageQuery = {}): Observable<PagedResponseOfDeadLetterResponse> {
-    return this.getPage<PagedResponseOfDeadLetterResponse>(
-      API_OPERATIONS.getOutboxDeadLetters,
-      query,
+    return this.responseBody(
+      this.generated.getOutboxDeadLetters(
+        query as GetOutboxDeadLettersParams,
+        this.responseOptions(),
+      ),
     );
   }
 
   listPaymentWebhookDeadLetters(
     query: PageQuery = {},
   ): Observable<PagedResponseOfPaymentWebhookDeadLetterResponse> {
-    return this.getPage<PagedResponseOfPaymentWebhookDeadLetterResponse>(
-      API_OPERATIONS.getPaymentsWebhooksDeadLetters,
-      query,
+    return this.responseBody(
+      this.generated.getPaymentsWebhooksDeadLetters(
+        query as GetPaymentsWebhooksDeadLettersParams,
+        this.responseOptions(),
+      ),
     );
   }
 
   listPaymentCancellationIntents(
     query: PageQuery = {},
   ): Observable<PagedResponseOfPaymentCancellationIntentResponse> {
-    return this.getPage<PagedResponseOfPaymentCancellationIntentResponse>(
-      API_OPERATIONS.getPaymentsCancellationIntents,
-      query,
+    return this.responseBody(
+      this.generated.getPaymentsCancellationIntents(
+        query as GetPaymentsCancellationIntentsParams,
+        this.responseOptions(),
+      ),
     );
   }
 
-  private url(path: string): string {
-    return `${this.baseUrl.replace(/\/$/, '')}${path}`;
+  private responseOptions() {
+    return { headers: this.acceptJson, observe: 'response' } as const;
   }
 
-  private pageParams(query: PageQuery): HttpParams {
-    let params = new HttpParams();
-    if (query.page !== undefined) params = params.set('page', String(query.page));
-    if (query.pageSize !== undefined) params = params.set('pageSize', String(query.pageSize));
-    return params;
-  }
-
-  private getJson<T>(operation: { readonly path: string }): Observable<T> {
-    return this.http
-      .get<T>(this.url(operation.path), { headers: this.acceptJson, observe: 'response' })
-      .pipe(
-        map((response) => {
-          this.observeVersion(response.headers);
-          return response.body as T;
-        }),
-        catchError((error: unknown) => this.fail(error)),
-      );
-  }
-
-  private getPage<T>(operation: { readonly path: string }, query: PageQuery): Observable<T> {
-    return this.http
-      .get<T>(this.url(operation.path), {
-        params: this.pageParams(query),
-        headers: this.acceptJson,
-        observe: 'response',
-      })
-      .pipe(
-        map((response) => {
-          this.observeVersion(response.headers);
-          return response.body as T;
-        }),
-        catchError((error: unknown) => this.fail(error)),
-      );
+  private responseBody<T>(request: Observable<HttpResponse<T>>): Observable<T> {
+    return request.pipe(
+      map((response) => {
+        this.observeVersion(response.headers);
+        return response.body as T;
+      }),
+      catchError((error: unknown) => this.fail(error)),
+    );
   }
 
   private toSlotResult(
@@ -396,3 +387,5 @@ export class ClinicApi {
     });
   }
 }
+
+export type { BookingListItemResponse };

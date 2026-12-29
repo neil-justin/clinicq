@@ -1,8 +1,8 @@
 {
   "ci": {
     "collect": {
-      "startServerCommand": "node scripts/serve-dist.mjs",
-      "startServerReadyPattern": "Serving",
+      "startServerCommand": "npm run preview:dist",
+      "startServerReadyPattern": "Accepting connections",
       "url": ["http://127.0.0.1:4173/"],
       "numberOfRuns": 1,
       "settings": {

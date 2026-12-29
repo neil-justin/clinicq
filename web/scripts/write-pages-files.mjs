@@ -10,7 +10,11 @@ mkdirSync(outputDir, { recursive: true });
 copyFileSync(join(publicDir, '_redirects'), join(outputDir, '_redirects'));
 let headers = readFileSync(join(publicDir, '_headers'), 'utf8');
 const apiOrigin = (process.env.WEB_API_ORIGIN ?? '').replace(/\/$/, '');
-if (apiOrigin) headers = headers.replace('https://*.onrender.com', apiOrigin);
+if (apiOrigin) {
+  if (!/^https?:\/\/[^/\s]+$/.test(apiOrigin))
+    throw new Error('WEB_API_ORIGIN must be an http(s) origin');
+  headers = headers.replace("connect-src 'self' ", `connect-src 'self' ${apiOrigin} `);
+}
 writeFileSync(join(outputDir, '_headers'), headers);
 if (!existsSync(join(outputDir, '_redirects'))) throw new Error('_redirects was not written');
 console.log(`Wrote Pages files to ${outputDir}`);

@@ -92,7 +92,10 @@ jobs:
           WEB_SENTRY_DSN: ${{ vars.WEB_SENTRY_DSN }}
           WEB_API_ORIGIN: ${{ vars.WEB_API_ORIGIN }}
           WEB_ENVIRONMENT: production
-        run: npm run build:pages
+        run: |
+          test -n "$WEB_API_BASE_URL" || { echo "set WEB_API_BASE_URL"; exit 1; }
+          test -n "$WEB_API_ORIGIN" || { echo "set WEB_API_ORIGIN"; exit 1; }
+          npm run build:pages
 
       - name: Upload Sentry source maps
         working-directory: web
