@@ -164,6 +164,57 @@ test('proxy attaches the bearer token, strips browser auth headers and enforces 
   assert.equal(new TextDecoder().decode(writeCall.init.body), '{"doctorId":"d1"}');
 });
 
+test('public signup, verification, reset and discovery routes proxy without a session', async () => {
+  const seen = [];
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url, init) => {
+      seen.push({ url, init });
+      return json({ status: 'verification_sent' }, 202);
+    },
+  };
+
+  const signup = await handleRequest(
+    new Request('https://web.example.test/v1/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Ana', email: 'ana@example.test', password: 'x' }),
+    }),
+    env,
+  );
+  assert.equal(signup.status, 202);
+  assert.equal(seen.at(-1).init.headers.get('Authorization'), null);
+  assert.equal(new TextDecoder().decode(seen.at(-1).init.body).includes('ana@example.test'), true);
+
+  for (const path of [
+    '/v1/auth/verify-email',
+    '/v1/auth/resend-verification',
+    '/v1/auth/forgot-password',
+    '/v1/auth/reset-password',
+  ]) {
+    const response = await handleRequest(
+      new Request(`https://web.example.test${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      }),
+      env,
+    );
+    assert.equal(response.status, 202, path);
+  }
+
+  for (const path of ['/v1/doctors', '/v1/services', '/v1/slots?date=2026-12-30']) {
+    const response = await handleRequest(new Request(`https://web.example.test${path}`), env);
+    assert.equal(response.status, 202, path);
+  }
+
+  const protectedResponse = await handleRequest(
+    new Request('https://web.example.test/v1/patients/me'),
+    env,
+  );
+  assert.equal(protectedResponse.status, 401);
+});
+
 test('proxy blocks direct token, refresh, revoke and google endpoints', async () => {
   const env = { API_ORIGIN: origin, API_FETCH: async () => assert.fail('must not call upstream') };
 

@@ -11,6 +11,14 @@ const BFF_ONLY_PATHS = new Set([
 ]);
 const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const REFRESH_WINDOW_MS = 30_000;
+const PUBLIC_POST_PATHS = new Set([
+  '/v1/auth/signup',
+  '/v1/auth/verify-email',
+  '/v1/auth/resend-verification',
+  '/v1/auth/forgot-password',
+  '/v1/auth/reset-password',
+]);
+const PUBLIC_GET_PATHS = new Set(['/v1/doctors', '/v1/services', '/v1/slots']);
 
 const memorySessions = new Map();
 const memoryRefreshInFlight = new Map();
@@ -490,7 +498,7 @@ async function proxyOnce(request, env, url, session, body) {
       continue;
     headers.set(name, value);
   }
-  headers.set('Authorization', `Bearer ${session.accessToken}`);
+  if (session) headers.set('Authorization', `Bearer ${session.accessToken}`);
 
   const upstream = await callApi(env, `${url.pathname}${url.search}`, {
     method: request.method,
@@ -519,8 +527,11 @@ async function proxyApi(request, env, url) {
       'not_found',
     );
 
+  const isPublic =
+    (request.method === 'POST' && PUBLIC_POST_PATHS.has(url.pathname)) ||
+    (request.method === 'GET' && PUBLIC_GET_PATHS.has(url.pathname));
   let session = await currentSession(request, env);
-  if (!session) {
+  if (!session && !isPublic) {
     const hadCookie = Boolean(readSessionCookie(request));
     return problem(
       401,
@@ -531,7 +542,8 @@ async function proxyApi(request, env, url) {
     );
   }
   if (STATE_CHANGING.has(request.method)) {
-    if (!sameOrigin(request) || !csrfValid(request, session))
+    const csrfOk = !session || isPublic || csrfValid(request, session);
+    if (!sameOrigin(request) || !csrfOk)
       return problem(403, 'csrf_failed', 'CSRF token is missing or invalid.', 'csrf_failed');
   }
 
@@ -541,7 +553,7 @@ async function proxyApi(request, env, url) {
       : undefined;
 
   let refreshed = false;
-  if (accessExpiresSoon(session)) {
+  if (session && accessExpiresSoon(session)) {
     const result = await refreshSession(env, session);
     if (result.state === 'expired') return expiredSessionResponse(env, session);
     if (result.state === 'ok') {
@@ -561,7 +573,7 @@ async function proxyApi(request, env, url) {
   if (!response)
     return problem(502, 'upstream_unavailable', 'Service is unavailable.', 'upstream_unavailable');
 
-  if (response.status === 401 && !refreshed) {
+  if (session && response.status === 401 && !refreshed) {
     const result = await refreshSession(env, session);
     if (result.state === 'expired') return expiredSessionResponse(env, session);
     if (result.state !== 'ok')
@@ -583,7 +595,7 @@ async function proxyApi(request, env, url) {
       );
   }
 
-  if (response.status === 401) return expiredSessionResponse(env, session);
+  if (session && response.status === 401) return expiredSessionResponse(env, session);
   return response;
 }
 
