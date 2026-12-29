@@ -7,6 +7,8 @@ for local setup.
 npm ci
 npm start                      # http://localhost:4200
 npm run build
+npm run generate:api           # regenerate models/operations from docs/openapi/v1.json
+npm run check:api              # fail if generated API files are stale
 npm run test:architecture
-npm test -- --watch=false      # architecture check then unit tests
+npm test -- --watch=false      # architecture, API drift check, then unit tests
 ```

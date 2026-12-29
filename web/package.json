@@ -6,7 +6,9 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "npm run test:architecture && ng test",
+    "generate:api": "node scripts/generate-api-client.mjs",
+    "check:api": "node scripts/generate-api-client.mjs --check",
+    "test": "npm run test:architecture && npm run check:api && ng test",
     "test:architecture": "node scripts/check-architecture.mjs"
   },
   "private": true,
