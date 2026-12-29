@@ -25,6 +25,7 @@ export class Login {
     password: ['', [Validators.required]],
   });
   readonly loading = signal(false);
+  readonly showPassword = signal(false);
   readonly errorCode = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly errorDetail = signal<string | null>(null);

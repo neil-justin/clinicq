@@ -47,7 +47,7 @@ describe('App shell', () => {
     expect(element.querySelector('a[href="#main-content"]')?.textContent?.trim()).toBe(
       'Skip to main content',
     );
-    expect(element.querySelector('header a')?.textContent?.trim()).toBe('Clinicq');
+    expect(element.querySelector('header a')?.textContent?.trim()).toBe('clinicq');
     expect(element.querySelector('main#main-content')).not.toBeNull();
     expect(element.querySelector('header nav')?.textContent).toContain('Sign in');
     expect(element.querySelector('header nav')?.textContent).toContain('Create account');
@@ -83,7 +83,7 @@ describe('App shell', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(
-      'Sign in',
+      'Sign in to Clinicq',
     );
     expect(title.getTitle()).toBe('Sign in — Clinicq');
 
@@ -103,7 +103,7 @@ describe('App shell', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(
-      'Create account',
+      'Create your Clinicq account',
     );
     expect(title.getTitle()).toBe('Create account — Clinicq');
 
@@ -111,7 +111,7 @@ describe('App shell', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(
-      'Verify email',
+      'Check your inbox',
     );
     expect(title.getTitle()).toBe('Verify email — Clinicq');
 
@@ -119,7 +119,7 @@ describe('App shell', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(
-      'Forgot password',
+      'Forgot your password?',
     );
     expect(title.getTitle()).toBe('Forgot password — Clinicq');
 
@@ -127,7 +127,7 @@ describe('App shell', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(
-      'Reset password',
+      'Choose a new password',
     );
     expect(title.getTitle()).toBe('Reset password — Clinicq');
   });

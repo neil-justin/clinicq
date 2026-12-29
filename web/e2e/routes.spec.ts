@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-const publicRoutes: ReadonlyArray<readonly [string, string]> = [
+const publicRoutes: ReadonlyArray<readonly [string, string, string?]> = [
   ['/', '/'],
-  ['/login', 'Sign in'],
-  ['/signup', 'Create account'],
-  ['/verify-email?token=e2e-token', 'Verify email'],
-  ['/forgot-password', 'Forgot password'],
-  ['/reset-password?token=e2e-token', 'Reset password'],
+  ['/login', 'Sign in to Clinicq', 'Sign in'],
+  ['/signup', 'Create your Clinicq account', 'Create account'],
+  ['/verify-email?token=e2e-token', 'Check your inbox', 'Verify email'],
+  ['/forgot-password', 'Forgot your password?', 'Forgot password'],
+  ['/reset-password?token=e2e-token', 'Choose a new password', 'Reset password'],
   ['/legal/privacy', '/legal/privacy'],
   ['/legal/terms', '/legal/terms'],
   ['/book', '/book'],
@@ -17,12 +17,12 @@ const publicRoutes: ReadonlyArray<readonly [string, string]> = [
   ['/deep-link-that-does-not-exist', '**'],
 ];
 
-for (const [url, heading] of publicRoutes) {
+for (const [url, heading, title] of publicRoutes) {
   test(`deep link ${url} resolves to ${heading}`, async ({ page }) => {
     const response = await page.goto(url);
     expect(response?.status()).toBe(200);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
-    await expect(page).toHaveTitle(`${heading} — Clinicq`);
+    await expect(page).toHaveTitle(`${title ?? heading} — Clinicq`);
   });
 }
 
@@ -52,7 +52,7 @@ for (const [url, returnUrl] of guardedRoutes) {
         `/login\\?returnUrl=${encodeURIComponent(returnUrl).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
       ),
     );
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to Clinicq');
   });
 }
 

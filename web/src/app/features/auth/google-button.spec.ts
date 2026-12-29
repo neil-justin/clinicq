@@ -24,7 +24,7 @@ describe('GoogleButton', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('button')?.disabled).toBe(true);
-    expect(element.textContent).toContain('Google sign-in is not configured');
+    expect(element.textContent).toContain('Continue with Google');
   });
 
   it('renders the official Google button and emits the ID token credential', async () => {
