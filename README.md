@@ -64,7 +64,7 @@ The Flutter Android app is not in the repository yet.
 2. Start PostgreSQL, Redis, Toxiproxy and the API. Database migrations run at API startup.
 
    ```bash
-   docker compose --env-file .env.local up --build
+   npm run api
    ```
 
 3. Check the API from another terminal and open the interactive API docs.
@@ -80,19 +80,18 @@ The Flutter Android app is not in the repository yet.
    Redis containers through Testcontainers, so Docker must be running.
 
    ```bash
-   dotnet test
+   npm test
    ```
 
-5. Serve the web client from another terminal and open `http://localhost:4200`.
+5. Install the web client dependencies, serve it from another terminal, and open
+   `http://localhost:4200`.
 
    ```bash
-   cd web
-   npm ci
-   npm start
+   npm --prefix web ci
+   npm run web
    ```
 
-Stop the web server with Ctrl+C, then
-`docker compose --env-file .env.local down` in the API terminal.
+Stop the web server with Ctrl+C, then `npm run down` in the API terminal.
 
 ## Contributing
 

@@ -1,0 +1,10 @@
+{
+  "name": "clinicq",
+  "private": true,
+  "scripts": {
+    "api": "docker compose --env-file .env.local up --build",
+    "web": "npm --prefix web start",
+    "down": "docker compose --env-file .env.local down",
+    "test": "dotnet test && npm --prefix web test"
+  }
+}
