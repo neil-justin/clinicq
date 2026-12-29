@@ -130,7 +130,7 @@ public class StaffRecoveryApiTests : IClassFixture<ClinicApiFactory>
             "{\"email\":\"private@example.test\"}",
             5,
             now,
-            "smtp down",
+            "mailjet down",
             null));
         db.PaymentWebhookEvents.Add(new PaymentWebhookEvent
         {

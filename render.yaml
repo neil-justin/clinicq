@@ -58,16 +58,14 @@ services:
         sync: false
       - key: Web__AllowedOrigins
         sync: false
-      - key: Notifications__Email__Provider
-        value: resend
-      - key: Notifications__Email__ResendApiUrl
-        value: https://api.resend.com/
-      - key: Notifications__Email__ResendApiKey
+      - key: Notifications__Email__MailjetApiKey
+        sync: false
+      - key: Notifications__Email__MailjetSecretKey
         sync: false
       - key: Notifications__Email__FromAddress
-        value: onboarding@resend.dev
+        sync: false
       - key: Notifications__Email__FromName
-        value: Clinic
+        value: Clinicq
       - key: Groq__Model
         value: openai/gpt-oss-20b
       - key: Clinic__TimeZone
