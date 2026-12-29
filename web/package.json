@@ -8,12 +8,13 @@
     "watch": "ng build --watch --configuration development",
     "generate:api": "orval --config ./orval.config.ts",
     "check:api": "orval --config ./orval.config.ts && git diff --exit-code -- src/app/core/api/generated",
-    "build:pages": "ng build && node scripts/write-runtime-config.mjs && node scripts/write-pages-files.mjs",
     "preview:dist": "serve -s dist/web/browser -l 4173 --no-clipboard",
     "e2e": "playwright test",
     "lighthouse": "lhci autorun --config=lighthouserc.json",
     "test": "npm run test:architecture && npm run check:api && ng test",
-    "test:architecture": "depcruise src/app --config .dependency-cruiser.cjs"
+    "test:architecture": "depcruise src/app --config .dependency-cruiser.cjs",
+    "build:web": "ng build && node scripts/write-runtime-config.mjs && node scripts/write-static-files.mjs",
+    "deploy": "wrangler deploy"
   },
   "private": true,
   "packageManager": "npm@11.21.3",
@@ -42,6 +43,7 @@
     "prettier": "^3.8.1",
     "serve": "^14.2.8",
     "typescript": "~6.0.2",
-    "vitest": "^5.0.0"
+    "vitest": "^5.0.0",
+    "wrangler": "^4.177.0"
   }
 }

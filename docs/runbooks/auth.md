@@ -42,16 +42,16 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
    ```
    Do not use Gmail SMTP on Render free: outbound SMTP ports are blocked. Then send a real signup and confirm the email arrives.
 
-| Variable | Where it comes from |
-| --- | --- |
-| `AUTH_SIGNING_KEY` | Generate yourself with `openssl rand -base64 48`; keep it secret. |
-| `AUTH_PUBLIC_BASE_URL` | Your web origin; local default `http://localhost:4200`. |
-| `NOTIFICATIONS_EMAIL_PROVIDER` | `resend` for the HTTP API; leave empty with no SMTP host for log-only mode. |
-| `NOTIFICATIONS_EMAIL_RESEND_API_KEY` | Resend dashboard → API Keys; secret. |
-| `NOTIFICATIONS_EMAIL_RESEND_API_URL` | `https://api.resend.com/` by default. |
-| `NOTIFICATIONS_EMAIL_FROM_ADDRESS` | `onboarding@resend.dev` before domain verification, then a verified domain sender. |
-| `NOTIFICATIONS_EMAIL_FROM_NAME` | Display name on the From line, default `Clinic`. |
-| `NOTIFICATIONS_EMAIL_HOST` etc. | Optional SMTP fallback for local or paid hosts; Render free blocks SMTP ports 25, 465 and 587. |
+| Variable                             | Where it comes from                                                                            |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `AUTH_SIGNING_KEY`                   | Generate yourself with `openssl rand -base64 48`; keep it secret.                              |
+| `AUTH_PUBLIC_BASE_URL`               | Your web origin; local default `http://localhost:4200`.                                        |
+| `NOTIFICATIONS_EMAIL_PROVIDER`       | `resend` for the HTTP API; leave empty with no SMTP host for log-only mode.                    |
+| `NOTIFICATIONS_EMAIL_RESEND_API_KEY` | Resend dashboard → API Keys; secret.                                                           |
+| `NOTIFICATIONS_EMAIL_RESEND_API_URL` | `https://api.resend.com/` by default.                                                          |
+| `NOTIFICATIONS_EMAIL_FROM_ADDRESS`   | `onboarding@resend.dev` before domain verification, then a verified domain sender.             |
+| `NOTIFICATIONS_EMAIL_FROM_NAME`      | Display name on the From line, default `Clinic`.                                               |
+| `NOTIFICATIONS_EMAIL_HOST` etc.      | Optional SMTP fallback for local or paid hosts; Render free blocks SMTP ports 25, 465 and 587. |
 
 ## Tokens and session renewal
 
@@ -79,8 +79,8 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
 - Clients keep the access token in memory and send it as `Authorization: Bearer`. On a
   `401 unauthenticated`, call refresh once; if refresh fails, clear the session and return
   to login. Do not retry the same refresh token after a failure.
-- Web uses a same-origin Backend-for-Frontend (BFF), implemented with Cloudflare Pages
-  Functions, as the OAuth confidential client (Authorization Code + PKCE). The BFF holds the
+- Web uses a same-origin Backend-for-Frontend (BFF), implemented in the Angular host Worker
+  (`clinicq-web`), as the OAuth confidential client (Authorization Code + PKCE). The BFF holds the
   access, refresh and ID tokens server-side in a session store and attaches the Bearer token
   when proxying allowlisted API requests. The browser gets only an `HttpOnly`, `Secure`,
   `SameSite=Strict` session cookie (`SameSite=Lax` only if a redirect flow requires it) and
@@ -94,10 +94,10 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
   token version and revokes every refresh token in every family for that user. Password
   reset does the same for refresh tokens, and patient erasure deletes them with the user.
 
-| Setting | Default | Effect |
-| --- | --- | --- |
-| `Auth:TokenLifetimeMinutes` | `15` | access token lifetime |
-| `Auth:RefreshTokenDays` | `30` | refresh token lifetime from issue |
+| Setting                     | Default | Effect                            |
+| --------------------------- | ------- | --------------------------------- |
+| `Auth:TokenLifetimeMinutes` | `15`    | access token lifetime             |
+| `Auth:RefreshTokenDays`     | `30`    | refresh token lifetime from issue |
 
 ## Signup and email verification
 
@@ -113,15 +113,15 @@ wrong purpose returns `400 invalid_verification_token`. `POST /v1/auth/resend-ve
 with `{ "email" }` always answers `202`, invalidates the previous unused link, and is limited
 per email by `Auth:VerificationRateLimit` (`5` per `900` seconds by default).
 
-| Setting | Default | Effect |
-| --- | --- | --- |
-| `Auth:PublicBaseUrl` | `http://localhost:4200` | base URL used in verification and reset links |
-| `Auth:VerificationTokenHours` | `24` | verification link lifetime |
-| `Auth:VerificationRateLimit:Enabled` | `true` | per-email resend limit switch |
-| `Auth:VerificationRateLimit:PermitLimit` | `5` | resend emails allowed per window |
-| `Auth:VerificationRateLimit:WindowSeconds` | `900` | resend window length |
-| `Auth:PasswordResetRateLimit:PermitLimit` | `5` | reset emails allowed per email per window |
-| `Auth:PasswordResetRateLimit:WindowSeconds` | `900` | reset email window length |
+| Setting                                     | Default                 | Effect                                        |
+| ------------------------------------------- | ----------------------- | --------------------------------------------- |
+| `Auth:PublicBaseUrl`                        | `http://localhost:4200` | base URL used in verification and reset links |
+| `Auth:VerificationTokenHours`               | `24`                    | verification link lifetime                    |
+| `Auth:VerificationRateLimit:Enabled`        | `true`                  | per-email resend limit switch                 |
+| `Auth:VerificationRateLimit:PermitLimit`    | `5`                     | resend emails allowed per window              |
+| `Auth:VerificationRateLimit:WindowSeconds`  | `900`                   | resend window length                          |
+| `Auth:PasswordResetRateLimit:PermitLimit`   | `5`                     | reset emails allowed per email per window     |
+| `Auth:PasswordResetRateLimit:WindowSeconds` | `900`                   | reset email window length                     |
 
 ### Email delivery, SPF, DKIM and DMARC
 
@@ -191,11 +191,11 @@ shared Redis limiter, falling back to an in-process window when Redis is unavail
 Above the limit the endpoint returns `429` with `Retry-After` and problem code
 `login_rate_limited`, even when the password is correct.
 
-| Setting | Default | Effect |
-| --- | --- | --- |
-| `Auth:LoginRateLimit:Enabled` | `true` | turn the per-email login window on or off |
-| `Auth:LoginRateLimit:PermitLimit` | `10` | attempts allowed per email per window |
-| `Auth:LoginRateLimit:WindowSeconds` | `60` | window length |
+| Setting                             | Default | Effect                                    |
+| ----------------------------------- | ------- | ----------------------------------------- |
+| `Auth:LoginRateLimit:Enabled`       | `true`  | turn the per-email login window on or off |
+| `Auth:LoginRateLimit:PermitLimit`   | `10`    | attempts allowed per email per window     |
+| `Auth:LoginRateLimit:WindowSeconds` | `60`    | window length                             |
 
 The general request rate limit still applies per caller IP.
 

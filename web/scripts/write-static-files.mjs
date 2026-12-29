@@ -17,4 +17,4 @@ if (apiOrigin) {
 }
 writeFileSync(join(outputDir, '_headers'), headers);
 if (!existsSync(join(outputDir, '_redirects'))) throw new Error('_redirects was not written');
-console.log(`Wrote Pages files to ${outputDir}`);
+console.log(`Wrote static hosting files to ${outputDir}`);

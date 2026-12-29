@@ -5,7 +5,7 @@
 
 ## Context
 
-The production path is Render + Neon + Cloudflare Pages, chosen for a zero budget. A temporary AWS
+The production path is Render + Neon + Cloudflare Workers (web hosting updated by ADR 0030), chosen for a zero budget. A temporary AWS
 account exists to prove the same system on a mainstream cloud with a readable, reproducible setup:
 identity without a stored key, a network with one entry point, compute running the same image, a
 database with credentials that are never printed.
@@ -38,15 +38,15 @@ checks. Rejected: clicking in the console. It cannot be reviewed, replayed or de
 Measured with `aws ce get-cost-and-usage`, grouped by service, over 2026-12-10 → 2026-12-13: the window
 in which the network, compute and data stacks existed for a few hours each.
 
-| Service | Window | Amount (USD) | Notes |
-| --- | --- | --- | --- |
-| Elastic Load Balancing | 2026-12-13 | 0.00 | two short-lived ALBs, hours not days |
-| ECS / Fargate | 2026-12-13 | 0.00 | one 0.25 vCPU / 0.5 GB task per run |
-| RDS | 2026-12-13 | 0.00 | `db.t4g.micro`, deleted within the hour |
-| ECR | 2026-12-11 → 12-13 | −0.0000000036 | a rounding credit; the only non-zero line returned |
-| CloudWatch Logs | 2026-12-13 | 0.00 | 7-day retention, kilobytes |
-| S3 (packaged templates) | 2026-12-13 | 0.00 | four files under 20 KB |
-| **Total** | | **0.00** | |
+| Service                 | Window             | Amount (USD)  | Notes                                              |
+| ----------------------- | ------------------ | ------------- | -------------------------------------------------- |
+| Elastic Load Balancing  | 2026-12-13         | 0.00          | two short-lived ALBs, hours not days               |
+| ECS / Fargate           | 2026-12-13         | 0.00          | one 0.25 vCPU / 0.5 GB task per run                |
+| RDS                     | 2026-12-13         | 0.00          | `db.t4g.micro`, deleted within the hour            |
+| ECR                     | 2026-12-11 → 12-13 | −0.0000000036 | a rounding credit; the only non-zero line returned |
+| CloudWatch Logs         | 2026-12-13         | 0.00          | 7-day retention, kilobytes                         |
+| S3 (packaged templates) | 2026-12-13         | 0.00          | four files under 20 KB                             |
+| **Total**               |                    | **0.00**      |                                                    |
 
 Billed to the account owner: **$0.00**. The budget alarm (`clinic-monthly`, $1 limit, 80% threshold) never
 fired, because it would take $0.80 of net spend to trigger and there was none.

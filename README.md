@@ -36,17 +36,17 @@ Endpoint behavior notes: [docs/endpoints/README.md](docs/endpoints/README.md).
 
 ## Tech stack
 
-| Part | Stack | Role |
-| --- | --- | --- |
-| API | C# on .NET 10, ASP.NET Core | Serves booking, waitlist, payment and assistant endpoints |
-| Data | PostgreSQL with pgvector, Redis | Stores bookings, slots and clinic knowledge; caches slot searches and shares limits |
-| Clients | Angular, Flutter (Dart) | Web app and Android app for patients and staff |
-| AI | Groq model with tool calling | Answers booking questions in plain language |
-| Payments | Hosted checkout (PayMongo test mode) | Collects the deposit and handles refunds without storing card data |
-| Delivery | Docker, GitHub Actions, Render, Cloudflare Pages | Builds, tests and ships each push; hosts the API and web app |
-| Monitoring | OpenTelemetry, Grafana Cloud | Traces, metrics and alerts for the running service |
-| Testing | xUnit, Testcontainers, k6 | Unit, integration, load and failure checks |
-| Optional deployments | AWS (ECS Fargate, RDS, CloudFormation), Terraform, kind/Helm/ArgoCD | Cloud and Kubernetes deployments outside the main site |
+| Part                 | Stack                                                               | Role                                                                                |
+| -------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| API                  | C# on .NET 10, ASP.NET Core                                         | Serves booking, waitlist, payment and assistant endpoints                           |
+| Data                 | PostgreSQL with pgvector, Redis                                     | Stores bookings, slots and clinic knowledge; caches slot searches and shares limits |
+| Clients              | Angular, Flutter (Dart)                                             | Web app and Android app for patients and staff                                      |
+| AI                   | Groq model with tool calling                                        | Answers booking questions in plain language                                         |
+| Payments             | Hosted checkout (PayMongo test mode)                                | Collects the deposit and handles refunds without storing card data                  |
+| Delivery             | Docker, GitHub Actions, Render, Cloudflare Workers                  | Builds, tests and ships each push; hosts the API and web app                        |
+| Monitoring           | OpenTelemetry, Grafana Cloud                                        | Traces, metrics and alerts for the running service                                  |
+| Testing              | xUnit, Testcontainers, k6                                           | Unit, integration, load and failure checks                                          |
+| Optional deployments | AWS (ECS Fargate, RDS, CloudFormation), Terraform, kind/Helm/ArgoCD | Cloud and Kubernetes deployments outside the main site                              |
 
 ## Local setup
 
