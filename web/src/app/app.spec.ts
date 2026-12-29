@@ -56,8 +56,6 @@ describe('App shell', () => {
   it('renders public and auth routes in the route map', async () => {
     const cases: ReadonlyArray<readonly [string, string, string]> = [
       ['/', '/', 'catalog'],
-      ['/forgot-password', '/forgot-password', 'auth'],
-      ['/reset-password', '/reset-password', 'auth'],
       ['/book', '/book', 'bookings'],
       ['/book/confirmation', '/book/confirmation', 'bookings'],
       ['/legal/privacy', '/legal/privacy', 'legal'],
@@ -116,6 +114,22 @@ describe('App shell', () => {
       'Verify email',
     );
     expect(title.getTitle()).toBe('Verify email — Clinicq');
+
+    await router.navigateByUrl('/forgot-password');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(
+      'Forgot password',
+    );
+    expect(title.getTitle()).toBe('Forgot password — Clinicq');
+
+    await router.navigateByUrl('/reset-password?token=test-token');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(
+      'Reset password',
+    );
+    expect(title.getTitle()).toBe('Reset password — Clinicq');
   });
 
   it('redirects the legal root to its first page', async () => {
