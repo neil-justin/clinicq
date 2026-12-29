@@ -99,6 +99,14 @@ input {
   min-height: 32px;
   padding: 4px 0;
   color: var(--ink);
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.site-nav a:hover,
+.site-nav button:hover {
+  color: var(--blue-ink);
+  text-decoration: underline;
   text-decoration-color: var(--blue);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
