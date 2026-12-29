@@ -40,6 +40,24 @@ Open `http://localhost:4200`. Verification/reset links use
 matching API `Auth__Google__WebClientId`) the Google button is disabled; password,
 signup, verification, reset and refresh flows use the local API.
 
+## Staging Worker
+
+Pull requests run the local verify suite only. Pushes to `main` deploy the static app and BFF
+to `web-staging` first, smoke it, then deploy `web` for production. Both Workers share this
+`wrangler.jsonc`; the staging job overrides the name with `--name web-staging` and sets
+`API_ORIGIN` to the staging Render API.
+
+Staging environment setup:
+
+- GitHub `staging` variables: `WEB_API_ORIGIN` (`https://clinic-booking-api-staging.onrender.com`),
+  `WEB_GOOGLE_CLIENT_ID`, `STAGING_WEB_URL` (`https://web-staging.clinicq.workers.dev`), and
+  optionally `WEB_SENTRY_DSN` when a staging Sentry project exists.
+- GitHub `staging` secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+- Render staging API: `Auth__PublicBaseUrl` and `Web__AllowedOrigins` must both be
+  `https://web-staging.clinicq.workers.dev`.
+- Add `https://web-staging.clinicq.workers.dev` to the Google OAuth web client's authorized
+  JavaScript origins when Google sign-in is enabled on staging.
+
 ## Runtime config
 
 `public/config.js` is loaded before the app. For a Worker build, `build:web` rewrites

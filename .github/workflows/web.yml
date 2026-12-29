@@ -61,8 +61,66 @@ jobs:
         run: |
           CHROME_PATH=$(node -e "console.log(require('@playwright/test').chromium.executablePath())") npm run lighthouse
 
-  deploy:
+  deploy-staging:
     needs: [verify]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build worker output
+        working-directory: web
+        env:
+          WEB_GOOGLE_CLIENT_ID: ${{ vars.WEB_GOOGLE_CLIENT_ID }}
+          WEB_SENTRY_DSN: ${{ vars.WEB_SENTRY_DSN }}
+          WEB_API_ORIGIN: ${{ vars.WEB_API_ORIGIN }}
+          WEB_ENVIRONMENT: staging
+        run: |
+          test -n "$WEB_API_ORIGIN" || { echo "set WEB_API_ORIGIN"; exit 1; }
+          npm run build:web
+          find dist/web/browser -name '*.map' -delete
+
+      - name: Deploy to Cloudflare Workers
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WEB_API_ORIGIN: ${{ vars.WEB_API_ORIGIN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in staging"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in staging"; exit 1; }
+          test -n "$WEB_API_ORIGIN" || { echo "set WEB_API_ORIGIN"; exit 1; }
+          npx wrangler deploy --name web-staging --var API_ORIGIN:"$WEB_API_ORIGIN"
+
+      - name: Smoke the staging Worker
+        env:
+          STAGING_WEB_URL: ${{ vars.STAGING_WEB_URL }}
+        run: |
+          test -n "$STAGING_WEB_URL" || { echo "set STAGING_WEB_URL in staging"; exit 1; }
+          base="${STAGING_WEB_URL%/}"
+          root=$(curl -sS --retry 5 --retry-delay 3 -o /dev/null -w '%{http_code}' "$base/")
+          test "$root" = "200" || { echo "staging root returned $root"; exit 1; }
+          session=$(curl -sS --retry 5 --retry-delay 3 -o /dev/null -w '%{http_code}' "$base/bff/session")
+          test "$session" = "401" || { echo "staging /bff/session returned $session"; exit 1; }
+
+  deploy:
+    needs: [verify, deploy-staging]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
