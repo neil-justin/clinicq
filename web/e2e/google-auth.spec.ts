@@ -27,20 +27,12 @@ async function mockGoogleIdentity(page: import('@playwright/test').Page) {
       body: JSON.stringify({ code: 'unauthenticated' }),
     }),
   );
-  await page.route('**/accounts.google.com/gsi/client', (route) =>
+  await page.route('**/accounts.google.com/gsi/client*', (route) =>
     route.fulfill({
       contentType: 'application/javascript',
       body: `window.google = { accounts: { id: {
         initialize: function (config) { window.__clinicqGoogleCallback = config.callback; },
-        renderButton: function (parent) {
-          var button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = 'Continue with Google';
-          button.addEventListener('click', function () {
-            window.__clinicqGoogleCallback({ credential: 'fake-google-id-token' });
-          });
-          parent.appendChild(button);
-        }
+        prompt: function () { window.__clinicqGoogleCallback({ credential: 'fake-google-id-token' }); }
       } } };`,
     }),
   );

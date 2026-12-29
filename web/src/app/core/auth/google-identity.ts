@@ -12,17 +12,7 @@ interface GoogleAccountsId {
     auto_select?: boolean;
     cancel_on_tap_outside?: boolean;
   }): void;
-  renderButton(
-    parent: HTMLElement,
-    options: {
-      theme?: string;
-      size?: string;
-      shape?: string;
-      text?: string;
-      logo_alignment?: string;
-      width?: number;
-    },
-  ): void;
+  prompt(): void;
 }
 
 declare global {
@@ -35,35 +25,29 @@ declare global {
   }
 }
 
-/** Loads the official Google Identity Services script and renders its sign-in button. */
+/** Loads the official Google Identity Services script and handles credential prompts. */
 @Injectable({ providedIn: 'root' })
 export class GoogleIdentity {
   private readonly clientId = inject(RUNTIME_CONFIG).googleClientId.trim();
   readonly configured = this.clientId.length > 0;
   private scriptLoad: Promise<void> | null = null;
+  private credentialHandler: ((credential: string) => void) | null = null;
 
-  async render(parent: HTMLElement, onCredential: (credential: string) => void): Promise<void> {
+  async signIn(onCredential: (credential: string) => void): Promise<void> {
     if (!this.configured) throw new Error('Google client ID is not configured.');
     await this.loadScript();
     const accountsId = window.google?.accounts?.id;
     if (!accountsId) throw new Error('Google Identity Services did not load.');
+    this.credentialHandler = onCredential;
     accountsId.initialize({
       client_id: this.clientId,
       callback: (response) => {
-        if (response.credential) onCredential(response.credential);
+        if (response.credential) this.credentialHandler?.(response.credential);
       },
       auto_select: false,
       cancel_on_tap_outside: true,
     });
-    parent.replaceChildren();
-    accountsId.renderButton(parent, {
-      theme: 'outline',
-      size: 'large',
-      text: 'continue_with',
-      shape: 'rectangular',
-      logo_alignment: 'left',
-      width: Math.min(400, Math.max(240, Math.round(parent.clientWidth || 400))),
-    });
+    accountsId.prompt();
   }
 
   private loadScript(): Promise<void> {

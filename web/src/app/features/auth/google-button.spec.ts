@@ -27,16 +27,16 @@ describe('GoogleButton', () => {
     expect(element.textContent).toContain('Continue with Google');
   });
 
-  it('renders the official Google button and emits the ID token credential', async () => {
+  it('styles the Google button like form actions and emits the ID token credential', async () => {
     const state: { callback?: (response: { credential?: string }) => void } = {};
-    const renderButton = vi.fn();
+    const prompt = vi.fn(() => state.callback?.({ credential: 'google-id-token' }));
     window.google = {
       accounts: {
         id: {
           initialize: (config) => {
             state.callback = config.callback;
           },
-          renderButton,
+          prompt,
         },
       },
     };
@@ -48,12 +48,15 @@ describe('GoogleButton', () => {
     const emitted: string[] = [];
     fixture.componentInstance.credential.subscribe((token) => emitted.push(token));
     fixture.detectChanges();
-    await fixture.whenStable();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(renderButton).toHaveBeenCalledTimes(1);
-    expect(element.querySelector('.google-button')).not.toBeNull();
-    state.callback?.({ credential: 'google-id-token' });
+    const button = element.querySelector('button');
+    expect(button?.classList.contains('button-google')).toBe(true);
+    expect(button?.textContent).toContain('Continue with Google');
+    button?.click();
+    await fixture.whenStable();
+
+    expect(prompt).toHaveBeenCalledTimes(1);
     expect(emitted).toEqual(['google-id-token']);
   });
 });
