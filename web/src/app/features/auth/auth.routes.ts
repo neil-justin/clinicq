@@ -7,8 +7,16 @@ export const AUTH_ROUTES: Routes = [
     title: 'Sign in — Clinicq',
     loadComponent: () => import('./login').then((m) => m.Login),
   },
-  page('signup', '/signup', 'auth'),
-  page('verify-email', '/verify-email', 'auth'),
+  {
+    path: 'signup',
+    title: 'Create account — Clinicq',
+    loadComponent: () => import('./signup').then((m) => m.Signup),
+  },
+  {
+    path: 'verify-email',
+    title: 'Verify email — Clinicq',
+    loadComponent: () => import('./verify-email').then((m) => m.VerifyEmail),
+  },
   page('forgot-password', '/forgot-password', 'auth'),
   page('reset-password', '/reset-password', 'auth'),
 ];

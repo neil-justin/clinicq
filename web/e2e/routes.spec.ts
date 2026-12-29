@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test';
 const publicRoutes: ReadonlyArray<readonly [string, string]> = [
   ['/', '/'],
   ['/login', 'Sign in'],
-  ['/signup', '/signup'],
-  ['/verify-email?token=e2e-token', '/verify-email'],
+  ['/signup', 'Create account'],
+  ['/verify-email?token=e2e-token', 'Verify email'],
   ['/forgot-password', '/forgot-password'],
   ['/reset-password?token=e2e-token', '/reset-password'],
   ['/legal/privacy', '/legal/privacy'],

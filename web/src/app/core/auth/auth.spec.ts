@@ -73,6 +73,7 @@ describe('AuthSession and auth interceptor', () => {
     http.expectOne('/bff/session').flush(patientSession);
     await loaded;
     await router.navigateByUrl('/account');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     const client = TestBed.inject(HttpClient);
     const requestPromise = firstValueFrom(client.get('/v1/patients/me'));
@@ -84,9 +85,9 @@ describe('AuthSession and auth interceptor', () => {
 
     await expect(requestPromise).rejects.toMatchObject({ status: 401 });
     expect(session.authenticated()).toBe(false);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(router.url).toContain('/login');
-    expect(router.url).toContain('returnUrl=%2Faccount');
+    expect(navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { returnUrl: '/account' },
+    });
   });
 
   it('adds CSRF before prefixing a same-origin relative API path', async () => {

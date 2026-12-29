@@ -1,0 +1,125 @@
+<section class="auth-split" aria-labelledby="signup-heading">
+  <aside class="auth-split__panel">
+    <p class="eyebrow">New patient account</p>
+    <p class="auth-split__statement">One account for appointments, waitlists and clinic updates.</p>
+  </aside>
+
+  <div class="auth-split__body">
+    <p class="eyebrow">Account</p>
+    <h1 id="signup-heading">Create account</h1>
+    <p class="auth-lead">Sign up as a patient, then verify your email address.</p>
+
+    @if (success()) {
+      <div class="auth-status" role="status">
+        <p>We sent a verification link to your email address. Open it to activate your account.</p>
+      </div>
+      <div class="auth-actions">
+        <a class="button-primary" routerLink="/login">Go to sign in</a>
+        <a class="text-link" routerLink="/verify-email">Resend verification email</a>
+      </div>
+    } @else {
+      <form [formGroup]="form" (ngSubmit)="submit()" class="auth-form" novalidate>
+        <div class="field">
+          <label for="signup-name">Full name</label>
+          <input
+            id="signup-name"
+            type="text"
+            formControlName="name"
+            autocomplete="name"
+            [attr.aria-invalid]="submitted() && form.controls.name.invalid"
+            [attr.aria-describedby]="
+              submitted() && form.controls.name.invalid ? 'signup-name-error' : null
+            "
+          />
+          @if (submitted() && form.controls.name.invalid) {
+            <p id="signup-name-error" class="field-error">
+              Enter your name (up to 200 characters).
+            </p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="signup-email">Email</label>
+          <input
+            id="signup-email"
+            type="email"
+            formControlName="email"
+            autocomplete="email"
+            inputmode="email"
+            [attr.aria-invalid]="submitted() && form.controls.email.invalid"
+            [attr.aria-describedby]="
+              submitted() && form.controls.email.invalid ? 'signup-email-error' : null
+            "
+          />
+          @if (submitted() && form.controls.email.invalid) {
+            <p id="signup-email-error" class="field-error">
+              @if (form.controls.email.hasError('required')) {
+                Enter your email address.
+              } @else {
+                Enter a valid email address.
+              }
+            </p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="signup-password">Password</label>
+          <input
+            id="signup-password"
+            type="password"
+            formControlName="password"
+            autocomplete="new-password"
+            aria-describedby="signup-password-hint signup-password-error"
+            [attr.aria-invalid]="submitted() && form.controls.password.invalid"
+          />
+          <p id="signup-password-hint" class="field-hint">Use 12 to 256 characters.</p>
+          @if (submitted() && form.controls.password.invalid) {
+            <p id="signup-password-error" class="field-error">
+              Password must be between 12 and 256 characters.
+            </p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="signup-confirm">Confirm password</label>
+          <input
+            id="signup-confirm"
+            type="password"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+            [attr.aria-invalid]="submitted() && form.controls.confirmPassword.invalid"
+            [attr.aria-describedby]="
+              submitted() && form.controls.confirmPassword.invalid ? 'signup-confirm-error' : null
+            "
+          />
+          @if (submitted() && form.invalid) {
+            <p id="signup-confirm-error" class="field-error">
+              @if (form.controls.confirmPassword.hasError('required')) {
+                Confirm your password.
+              } @else if (form.hasError('passwordMismatch')) {
+                Passwords do not match.
+              }
+            </p>
+          }
+        </div>
+
+        @if (errorMessage()) {
+          <div class="form-error" role="alert">
+            <p>{{ errorMessage() }}</p>
+            @if (errorCode() === 'email_taken') {
+              <a class="text-link" routerLink="/login">Sign in instead</a>
+            }
+          </div>
+        }
+
+        <button class="button-primary" type="submit" [disabled]="loading()">
+          {{ loading() ? 'Creating account…' : 'Create account' }}
+        </button>
+      </form>
+    }
+
+    <p class="auth-switch">
+      Already have an account? <a class="text-link" routerLink="/login">Sign in</a>
+    </p>
+  </div>
+</section>

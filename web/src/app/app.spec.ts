@@ -56,8 +56,6 @@ describe('App shell', () => {
   it('renders public and auth routes in the route map', async () => {
     const cases: ReadonlyArray<readonly [string, string, string]> = [
       ['/', '/', 'catalog'],
-      ['/signup', '/signup', 'auth'],
-      ['/verify-email', '/verify-email', 'auth'],
       ['/forgot-password', '/forgot-password', 'auth'],
       ['/reset-password', '/reset-password', 'auth'],
       ['/book', '/book', 'bookings'],
@@ -100,6 +98,24 @@ describe('App shell', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(router.url).toBe('/login?returnUrl=%2Fstaff%2Fbookings');
+  });
+
+  it('renders signup and email verification pages', async () => {
+    await router.navigateByUrl('/signup');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(
+      'Create account',
+    );
+    expect(title.getTitle()).toBe('Create account — Clinicq');
+
+    await router.navigateByUrl('/verify-email');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(
+      'Verify email',
+    );
+    expect(title.getTitle()).toBe('Verify email — Clinicq');
   });
 
   it('redirects the legal root to its first page', async () => {
