@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create disposable patient and staff scan accounts and print SQL with PBKDF2 hashes."""
+"""Create disposable patient and staff scan accounts and print SQL with password hashes."""
 
 import argparse
 import base64
@@ -7,7 +7,12 @@ import hashlib
 import secrets
 from pathlib import Path
 
+# ASP.NET Core Identity PasswordHasher V3 format: marker, PRF, iterations, salt length, salt, subkey.
+# PRF 2 is HMAC-SHA512; the 32-byte subkey is the remaining bytes.
 ITERATIONS = 100_000
+PRF_HMACSHA512 = 2
+SALT_BYTES = 16
+SUBKEY_BYTES = 32
 PATIENT_ID = "33333333-3333-3333-3333-333333333333"
 PATIENT_EMAIL = "scan-patient@example.test"
 STAFF_ID = "44444444-4444-4444-4444-444444444444"
@@ -15,13 +20,19 @@ STAFF_EMAIL = "scan-staff@example.test"
 
 
 def hash_password(password: str) -> str:
-    salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ITERATIONS, dklen=32)
-    return (
-        f"pbkdf2-sha256${ITERATIONS}$"
-        f"{base64.b64encode(salt).decode()}$"
-        f"{base64.b64encode(digest).decode()}"
+    salt = secrets.token_bytes(SALT_BYTES)
+    subkey = hashlib.pbkdf2_hmac(
+        "sha512", password.encode(), salt, ITERATIONS, dklen=SUBKEY_BYTES
     )
+    payload = (
+        b"\x01"
+        + PRF_HMACSHA512.to_bytes(4, "big")
+        + ITERATIONS.to_bytes(4, "big")
+        + SALT_BYTES.to_bytes(4, "big")
+        + salt
+        + subkey
+    )
+    return base64.b64encode(payload).decode()
 
 
 def main() -> None:
