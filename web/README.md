@@ -50,9 +50,10 @@ to `web-staging` first, smoke it, then deploy `web` for production. Both Workers
 Staging environment setup:
 
 - GitHub `staging` variables: `WEB_API_ORIGIN` (`https://clinic-booking-api-staging.onrender.com`),
-  `WEB_GOOGLE_CLIENT_ID`, `STAGING_WEB_URL` (`https://web-staging.clinicq.workers.dev`), and
-  optionally `WEB_SENTRY_DSN` when a staging Sentry project exists.
-- GitHub `staging` secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+  `WEB_GOOGLE_CLIENT_ID`, `STAGING_WEB_URL` (`https://web-staging.clinicq.workers.dev`),
+  `WEB_SENTRY_DSN`, `SENTRY_ORG` (`neil-n5`), and `SENTRY_PROJECT` (`clinicq-web-staging`).
+- GitHub `staging` secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and
+  `SENTRY_AUTH_TOKEN` (org auth token with `org:ci` scope for source map uploads).
 - Render staging API: `Auth__PublicBaseUrl` and `Web__AllowedOrigins` must both be
   `https://web-staging.clinicq.workers.dev`.
 - Add `https://web-staging.clinicq.workers.dev` to the Google OAuth web client's authorized
