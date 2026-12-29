@@ -21,7 +21,9 @@ npm run lighthouse             # Lighthouse CI budgets against the built app
 ## Local auth dev loop
 
 `ng serve` proxies `/bff` and `/v1` to the local Worker BFF on port `8787`
-(see `proxy.conf.json`). Run two terminals after creating `.env.local` from `.env.example`:
+(see `proxy.conf.json`). Create the repo root `.env.local` from the root `.env.example`
+for Compose, and `web/.env.local` from `web/.env.example` for the Angular and Worker
+builds. Run two terminals:
 
 ```bash
 # repo root: API on http://localhost:18080 (database + Redis included)
@@ -32,13 +34,14 @@ cd web
 npm run dev:bff
 
 # web/: Angular app on http://localhost:4200
+# (npm start runs config:dev first and writes ignored public/config.js from web/.env.local)
 npm start
 ```
 
 Open `http://localhost:4200`. Verification/reset links use
-`AUTH_PUBLIC_BASE_URL=http://localhost:4200`. Without `WEB_GOOGLE_CLIENT_ID` (and the
-matching API `Auth__Google__WebClientId`) the Google button is disabled; password,
-signup, verification, reset and refresh flows use the local API.
+`AUTH_PUBLIC_BASE_URL=http://localhost:4200`. Without `WEB_GOOGLE_CLIENT_ID` in
+`web/.env.local` (and the matching API `Auth__Google__WebClientId`) the Google button is
+disabled; password, signup, verification, reset and refresh flows use the local API.
 
 ## Staging Worker
 
@@ -61,11 +64,17 @@ Staging environment setup:
 
 ## Runtime config
 
-`public/config.js` is loaded before the app. For a Worker build, `build:web` rewrites
-`dist/web/browser/config.js` from public build variables (see `web/.env.example`):
+`config.js` is loaded before the app and is generated, not tracked. Public build variables
+live in the environment or `web/.env.local` (see `web/.env.example`):
 `WEB_API_BASE_URL` (empty for the same-origin BFF), `WEB_GOOGLE_CLIENT_ID`,
 `WEB_SENTRY_DSN`, `WEB_ENVIRONMENT`, and `WEB_API_ORIGIN` (upstream API origin and CSP
 `connect-src` allowlist; the Sentry DSN origin is added to `connect-src` too). None are secrets.
+
+- `npm start` runs `config:dev`, which writes the ignored `web/public/config.js` from
+  `web/.env.local`, so local Google sign-in uses your client ID.
+- `npm run build:web` passes the env through to `scripts/write-runtime-config.mjs` and
+  writes `dist/web/browser/config.js`; `web/.env.local` is loaded when present, and CI
+  injects the same variables from GitHub environment variables.
 
 ## Auth BFF
 
