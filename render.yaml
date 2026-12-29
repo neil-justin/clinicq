@@ -52,6 +52,10 @@ services:
         sync: false
       - key: Auth__PublicBaseUrl
         sync: false
+      - key: Auth__Google__WebClientId
+        sync: false
+      - key: Auth__Google__AndroidClientId
+        sync: false
       - key: Web__AllowedOrigins
         sync: false
       - key: Notifications__Email__Provider

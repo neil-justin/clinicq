@@ -22,6 +22,7 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
     public DbSet<ClinicUser> Users => Set<ClinicUser>();
     public DbSet<AccountToken> AccountTokens => Set<AccountToken>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<BookingEvent> BookingEvents => Set<BookingEvent>();
     public DbSet<AssistantDailyUsage> AssistantDailyUsage => Set<AssistantDailyUsage>();
@@ -120,6 +121,19 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
         modelBuilder.Entity<RefreshToken>()
             .HasIndex(token => new { token.UserId, token.RevokedAtUtc })
             .HasDatabaseName("IX_RefreshTokens_User");
+
+        modelBuilder.Entity<ExternalLogin>()
+            .HasKey(login => login.Id);
+        modelBuilder.Entity<ExternalLogin>()
+            .HasOne<ClinicUser>().WithMany().HasForeignKey(login => login.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ExternalLogin>()
+            .HasIndex(login => new { login.Provider, login.ProviderSubject })
+            .HasDatabaseName("UX_ExternalLogins_Provider_Subject")
+            .IsUnique();
+        modelBuilder.Entity<ExternalLogin>()
+            .HasIndex(login => login.UserId)
+            .HasDatabaseName("IX_ExternalLogins_UserId");
 
         modelBuilder.Entity<AuditLog>().HasIndex(entry => entry.OccurredAtUtc);
         modelBuilder.Entity<AuditLog>().HasIndex(entry => entry.PatientId);

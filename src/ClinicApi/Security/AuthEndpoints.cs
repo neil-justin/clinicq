@@ -31,6 +31,14 @@ internal static class AuthEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .RequireAuthorization();
+        v1.MapPost("/auth/google", GoogleAuthEndpoints.SignInAsync)
+            .Accepts<GoogleSignInRequest>("application/json")
+            .Produces<TokenResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         return v1;
     }
 
@@ -193,7 +201,7 @@ internal static class AuthEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<TokenResponse> IssueSessionAsync(
+    internal static async Task<TokenResponse> IssueSessionAsync(
         ClinicDbContext db,
         AuthTokenIssuer issuer,
         ClinicTime clinicTime,

@@ -10,3 +10,5 @@ public sealed record TokenResponse(
     DateTime RefreshTokenExpiresAtUtc);
 
 public sealed record RefreshTokenRequest(string? RefreshToken);
+
+public sealed record GoogleSignInRequest(string? IdToken);
