@@ -88,9 +88,13 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
   when proxying allowlisted API requests. The browser gets only an `HttpOnly`, `Secure`,
   `SameSite=Strict` session cookie (`SameSite=Lax` only if a redirect flow requires it) and
   sends a CSRF header on state-changing calls. Never store tokens in `localStorage` or
-  `sessionStorage`. Refresh rotation is single-flight per session; logout calls
-  `POST /v1/auth/revoke` and destroys the BFF session. Implementation and verification live
-  in `m16l5` (login/session/logout) and `m16l8` (renewal/rotation). Android stores its
+  `sessionStorage`. The Worker exposes `/bff/auth/login`, `/bff/auth/logout` and
+  `/bff/session`; `/v1/*` requests proxy to `API_ORIGIN` with the session bearer token,
+  except the BFF-owned token, refresh, revoke and Google routes. Sessions live in a
+  per-session Durable Object (`SESSIONS`). Refresh rotation is single-flight per session;
+  logout calls `POST /v1/auth/revoke` and destroys the BFF session. Implementation and
+  verification live in `m16l5` (login/session/logout) and `m16l8` (renewal/rotation).
+  Android stores its
   refresh token in `flutter_secure_storage` and uses a serialized refresh interceptor so two
   requests do not race the same refresh token.
 - `POST /v1/auth/revoke` with the access token is logout and revoke-all: it bumps the user's

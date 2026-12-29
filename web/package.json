@@ -11,8 +11,9 @@
     "preview:dist": "serve -s dist/web/browser -l 4173 --no-clipboard",
     "e2e": "playwright test",
     "lighthouse": "lhci autorun --config=lighthouserc.json",
-    "test": "npm run test:architecture && npm run check:api && ng test",
+    "test": "npm run test:architecture && npm run test:worker && npm run check:api && ng test",
     "test:architecture": "depcruise src/app --config .dependency-cruiser.cjs",
+    "test:worker": "node --test worker/*.test.mjs",
     "build:web": "ng build && node scripts/write-runtime-config.mjs && node scripts/write-static-files.mjs",
     "deploy": "wrangler deploy"
   },

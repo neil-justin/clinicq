@@ -10,7 +10,8 @@ npm run build
 npm run generate:api           # regenerate models/operations from docs/openapi/v1.json
 npm run check:api              # fail if generated API files are stale
 npm run test:architecture
-npm test -- --watch=false      # architecture, API drift check, then unit tests
+npm run test:worker            # Worker BFF session/proxy unit tests (node:test)
+npm test -- --watch=false      # architecture, Worker tests, API drift check, then unit tests
 npm run build:web              # production build + runtime config.js + static _headers/_redirects
 npm run preview:dist           # serve dist/web/browser at http://127.0.0.1:4173 with SPA fallback
 npm run e2e                    # Playwright route/deep-link smoke + axe accessibility
@@ -21,20 +22,34 @@ npm run lighthouse             # Lighthouse CI budgets against the built app
 
 `public/config.js` is loaded before the app. For a Worker build, `build:web` rewrites
 `dist/web/browser/config.js` from public build variables (see `web/.env.example`):
-`WEB_API_BASE_URL`, `WEB_GOOGLE_CLIENT_ID`, `WEB_SENTRY_DSN`, `WEB_ENVIRONMENT`, and
-`WEB_API_ORIGIN` (used to tighten `connect-src` in `_headers`). None are secrets.
+`WEB_API_BASE_URL` (empty for the same-origin BFF), `WEB_GOOGLE_CLIENT_ID`,
+`WEB_SENTRY_DSN`, `WEB_ENVIRONMENT`, and `WEB_API_ORIGIN` (upstream API origin and CSP
+`connect-src` allowlist). None are secrets.
+
+## Auth BFF
+
+The Worker entry point `worker/index.mjs` serves the static Angular assets and handles
+`/bff/*` and `/v1/*` first. Login posts credentials to `/bff/auth/login`; the Worker calls
+the API's `/v1/auth/token` server-side, stores the access and refresh tokens in a
+per-session Durable Object (`SESSIONS`), and returns only an `HttpOnly`, `Secure`,
+`SameSite=Strict` cookie plus a CSRF token in the JSON session view. State-changing BFF and
+API requests require `X-CSRF-Token`; the Angular interceptor adds it from memory. No token
+is written to `localStorage` or `sessionStorage`. `/v1/*` requests other than the
+BFF-owned token/refresh/revoke/Google routes are proxied with the session bearer token.
+`API_ORIGIN` is the upstream API origin (a Worker var; the deploy workflow sets it from
+`WEB_API_ORIGIN`).
 
 ## Cloudflare Workers Static Assets and Sentry
 
 `.github/workflows/web.yml` verifies PRs and pushes, then deploys `main` to the `web`
-Worker (Workers Static Assets, configured in `wrangler.jsonc`) and uploads source maps to
-Sentry before deleting the `.map` files from the deploy. `_headers` and `_redirects` are
-served natively by Workers Static Assets.
+Worker (Workers Static Assets plus the BFF entry point, configured in `wrangler.jsonc`)
+and uploads source maps to Sentry before deleting the `.map` files from the deploy.
+`_headers` and `_redirects` are served natively by Workers Static Assets.
 
 Repository/environment setup:
 
-- Variables: `WEB_API_BASE_URL`, `WEB_GOOGLE_CLIENT_ID`, `WEB_SENTRY_DSN`, `WEB_API_ORIGIN`,
-  `SENTRY_ORG`, `SENTRY_PROJECT`.
+- Variables: `WEB_API_BASE_URL` (optional; leave empty for same-origin BFF),
+  `WEB_GOOGLE_CLIENT_ID`, `WEB_SENTRY_DSN`, `WEB_API_ORIGIN`, `SENTRY_ORG`, `SENTRY_PROJECT`.
 - Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SENTRY_AUTH_TOKEN`.
 - The API token needs Account → Workers Scripts → Edit; the Worker is created on first deploy.
   Site URL is `https://web.<account-workers-subdomain>.workers.dev`; set the API's

@@ -1,28 +1,47 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { authInterceptor } from './core/auth/auth.interceptor';
 
 describe('App shell', () => {
   let fixture: ComponentFixture<App>;
   let router: Router;
   let title: Title;
+  let http: HttpTestingController;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes, withComponentInputBinding())],
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter(routes, withComponentInputBinding()),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(App);
     router = TestBed.inject(Router);
     title = TestBed.inject(Title);
+    http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    http
+      .expectOne('/bff/session')
+      .flush(
+        { type: 'about:blank', title: 'unauthenticated', status: 401, code: 'unauthenticated' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
     await fixture.whenStable();
   });
 
-  it('renders the bare landmarks and skip link', () => {
+  afterEach(() => {
+    http.verify();
+  });
+
+  it('renders the landmarks, skip link and signed-out account links', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('a[href="#main-content"]')?.textContent?.trim()).toBe(
@@ -30,32 +49,21 @@ describe('App shell', () => {
     );
     expect(element.querySelector('header a')?.textContent?.trim()).toBe('Clinicq');
     expect(element.querySelector('main#main-content')).not.toBeNull();
-    expect(element.querySelector('header nav')).toBeNull();
+    expect(element.querySelector('header nav')?.textContent).toContain('Sign in');
+    expect(element.querySelector('header nav')?.textContent).toContain('Create account');
   });
 
-  it('renders every route in the route map with its placeholder path', async () => {
+  it('renders public and auth routes in the route map', async () => {
     const cases: ReadonlyArray<readonly [string, string, string]> = [
       ['/', '/', 'catalog'],
-      ['/login', '/login', 'auth'],
       ['/signup', '/signup', 'auth'],
       ['/verify-email', '/verify-email', 'auth'],
       ['/forgot-password', '/forgot-password', 'auth'],
       ['/reset-password', '/reset-password', 'auth'],
-      ['/legal/privacy', '/legal/privacy', 'legal'],
-      ['/legal/terms', '/legal/terms', 'legal'],
       ['/book', '/book', 'bookings'],
       ['/book/confirmation', '/book/confirmation', 'bookings'],
-      ['/appointments', '/appointments', 'bookings'],
-      ['/waitlist', '/waitlist', 'waitlist'],
-      ['/account', '/account', 'patients'],
-      ['/chat', '/chat', 'assistant'],
-      ['/checkout/return', '/checkout/return', 'payments'],
-      ['/staff/schedule', '/staff/schedule', 'staff'],
-      ['/staff/slots', '/staff/slots', 'staff'],
-      ['/staff/bookings', '/staff/bookings', 'staff'],
-      ['/staff/waitlist', '/staff/waitlist', 'staff'],
-      ['/staff/payments', '/staff/payments', 'staff'],
-      ['/staff/operations', '/staff/operations', 'staff'],
+      ['/legal/privacy', '/legal/privacy', 'legal'],
+      ['/legal/terms', '/legal/terms', 'legal'],
       ['/error', '/error', 'errors'],
       ['/forbidden', '/forbidden', 'errors'],
       ['/not-found', '/not-found', 'errors'],
@@ -74,12 +82,27 @@ describe('App shell', () => {
     }
   });
 
-  it('redirects the staff and legal roots to their first page', async () => {
-    await router.navigateByUrl('/staff');
+  it('renders the sign-in page and redirects unauthenticated protected routes with returnUrl', async () => {
+    await router.navigateByUrl('/login');
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(router.url).toBe('/staff/schedule');
+    expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(
+      'Sign in',
+    );
+    expect(title.getTitle()).toBe('Sign in — Clinicq');
 
+    await router.navigateByUrl('/appointments');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(router.url).toBe('/login?returnUrl=%2Fappointments');
+
+    await router.navigateByUrl('/staff/bookings');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(router.url).toBe('/login?returnUrl=%2Fstaff%2Fbookings');
+  });
+
+  it('redirects the legal root to its first page', async () => {
     await router.navigateByUrl('/legal');
     fixture.detectChanges();
     await fixture.whenStable();

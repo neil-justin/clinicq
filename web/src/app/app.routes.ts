@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { staffGuard } from './core/auth/auth.guards';
 
 export const routes: Routes = [
   {
@@ -40,6 +41,7 @@ export const routes: Routes = [
   },
   {
     path: 'staff',
+    canActivate: [staffGuard],
     loadChildren: () => import('./features/staff/staff.routes').then((m) => m.STAFF_ROUTES),
   },
   {
