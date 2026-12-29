@@ -4,8 +4,8 @@ Appointment booking and waitlist for a single clinic. Patients find open slots, 
 reschedule and pay a deposit from a web or Android app; clinic staff manage the same
 schedule. One API serves both clients and is deployed from every push to `main`.
 
-Status: the API and its deployment path are in place. The web client, the Android client,
-and the remaining operational tooling are still being added.
+Status: the API and its deployment path are in place. The web client is being built; the
+Android client and the remaining operational tooling are still being added.
 
 ## What it does
 
@@ -36,22 +36,22 @@ Endpoint behavior notes: [docs/endpoints/README.md](docs/endpoints/README.md).
 
 ## Tech stack
 
-| Part | Stack | Role |
-| --- | --- | --- |
-| API | C# on .NET 10, ASP.NET Core | Serves booking, waitlist, payment and assistant endpoints |
-| Data | PostgreSQL with pgvector, Redis | Stores bookings, slots and clinic knowledge; caches slot searches and shares limits |
-| Clients | Angular, Flutter (Dart) | Web app and Android app for patients and staff |
-| AI | Groq model with tool calling | Answers booking questions in plain language |
-| Payments | Hosted checkout (PayMongo test mode) | Collects the deposit and handles refunds without storing card data |
-| Delivery | Docker, GitHub Actions, Render, Cloudflare Pages | Builds, tests and ships each push; hosts the API and web app |
-| Monitoring | OpenTelemetry, Grafana Cloud | Traces, metrics and alerts for the running service |
-| Testing | xUnit, Testcontainers, k6 | Unit, integration, load and failure checks |
-| Optional deployments | AWS (ECS Fargate, RDS, CloudFormation), Terraform, kind/Helm/ArgoCD | Cloud and Kubernetes deployments outside the main site |
+| Part                 | Stack                                                               | Role                                                                                |
+| -------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| API                  | C# on .NET 10, ASP.NET Core                                         | Serves booking, waitlist, payment and assistant endpoints                           |
+| Data                 | PostgreSQL with pgvector, Redis                                     | Stores bookings, slots and clinic knowledge; caches slot searches and shares limits |
+| Clients              | Angular, Flutter (Dart)                                             | Web app and Android app for patients and staff                                      |
+| AI                   | Groq model with tool calling                                        | Answers booking questions in plain language                                         |
+| Payments             | Hosted checkout (PayMongo test mode)                                | Collects the deposit and handles refunds without storing card data                  |
+| Delivery             | Docker, GitHub Actions, Render, Cloudflare Workers                  | Builds, tests and ships each push; hosts the API and web app                        |
+| Monitoring           | OpenTelemetry, Grafana Cloud                                        | Traces, metrics and alerts for the running service                                  |
+| Testing              | xUnit, Testcontainers, k6                                           | Unit, integration, load and failure checks                                          |
+| Optional deployments | AWS (ECS Fargate, RDS, CloudFormation), Terraform, kind/Helm/ArgoCD | Cloud and Kubernetes deployments outside the main site                              |
 
 ## Local setup
 
-Needs the .NET 10 SDK and Docker with Compose. The Angular web client and Flutter Android
-app are not in the repository yet.
+Needs the .NET 10 SDK, Docker with Compose, and Node.js 24.15 or newer for the web client.
+The Flutter Android app is not in the repository yet.
 
 1. Create a local env file and set `AUTH_SIGNING_KEY` to at least 32 characters. The other
    values have working local defaults.
@@ -83,7 +83,16 @@ app are not in the repository yet.
    dotnet test
    ```
 
-Stop the local stack with `docker compose --env-file .env.local down`.
+5. Serve the web client from another terminal and open `http://localhost:4200`.
+
+   ```bash
+   cd web
+   npm ci
+   npm start
+   ```
+
+Stop the web server with Ctrl+C, then
+`docker compose --env-file .env.local down` in the API terminal.
 
 ## Contributing
 

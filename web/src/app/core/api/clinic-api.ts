@@ -1,0 +1,391 @@
+import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, catchError, map, of, throwError } from 'rxjs';
+import { ClinicApiV1Service } from './generated/clinic-api';
+import type {
+  BookingListItemResponse,
+  DoctorResponse,
+  GetBookingsArchiveJobsParams,
+  GetBookingsParams,
+  GetOutboxDeadLettersParams,
+  GetPaymentsCancellationIntentsParams,
+  GetPaymentsParams,
+  GetPaymentsWebhooksDeadLettersParams,
+  GetSlotsParams,
+  GetStaffSlotsParams,
+  GetWaitlistParams,
+  PagedResponseOfBookingArchiveJobResponse,
+  PagedResponseOfBookingListItemResponse,
+  PagedResponseOfDeadLetterResponse,
+  PagedResponseOfPaymentCancellationIntentResponse,
+  PagedResponseOfPaymentResponse,
+  PagedResponseOfPaymentWebhookDeadLetterResponse,
+  PagedResponseOfSlotListItemResponse,
+  PagedResponseOfSlotResponse,
+  PagedResponseOfWaitlistResponse,
+  PatientResponse,
+  ProblemDetails,
+  ServiceResponse,
+  SlotResponse,
+} from './generated/models';
+
+export { API_BASE_URL } from './api-base-url';
+
+export interface PageQuery {
+  page?: number;
+  pageSize?: number;
+}
+
+export interface SlotSearchQuery extends PageQuery {
+  date: string;
+  doctorId?: string;
+  minVersion?: number;
+  ifNoneMatch?: string;
+}
+
+export interface SlotSearchResult {
+  notModified: boolean;
+  items: SlotResponse[];
+  page: number | string;
+  pageSize: number | string;
+  total: number | string;
+  etag: string | null;
+  version: number | null;
+  cacheStatus: string | null;
+}
+
+export interface ApiProblem extends ProblemDetails {
+  errors?: Record<string, string[]>;
+}
+
+export type ApiErrorKind = 'http' | 'network' | 'version-retracted';
+
+export interface ApiVersionNotice {
+  deprecation: string | null;
+  sunset: Date | null;
+  sunsetHeader: string | null;
+  retired: boolean;
+}
+
+export class ApiError extends Error {
+  readonly kind: ApiErrorKind;
+  readonly status: number;
+  readonly code: string;
+  readonly title: string;
+  readonly detail: string | null;
+  readonly problem: ApiProblem | null;
+  readonly retryAfterSeconds: number | null;
+
+  constructor(
+    kind: ApiErrorKind,
+    status: number,
+    code: string,
+    title: string,
+    detail: string | null,
+    problem: ApiProblem | null,
+    retryAfterSeconds: number | null,
+  ) {
+    super(detail ?? title);
+    this.name = 'ApiError';
+    this.kind = kind;
+    this.status = status;
+    this.code = code;
+    this.title = title;
+    this.detail = detail;
+    this.problem = problem;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+
+  get retryable(): boolean {
+    return this.kind === 'network' || this.status === 429 || this.status >= 500;
+  }
+}
+
+export function parseRetryAfter(value: string | null, nowMs = Date.now()): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  const dateMs = Date.parse(trimmed);
+  if (Number.isNaN(dateMs)) return null;
+  return Math.max(0, Math.ceil((dateMs - nowMs) / 1000));
+}
+
+function asProblem(value: unknown): ApiProblem | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const candidate = value as Partial<ApiProblem>;
+  if (
+    typeof candidate.title !== 'string' &&
+    typeof candidate.detail !== 'string' &&
+    typeof candidate.code !== 'string' &&
+    typeof candidate.status !== 'number'
+  ) {
+    return null;
+  }
+  return candidate as ApiProblem;
+}
+
+function problemCode(problem: ApiProblem | null): string | null {
+  if (typeof problem?.code === 'string' && problem.code.trim()) return problem.code;
+  if (typeof problem?.title === 'string' && problem.title.trim()) {
+    return problem.title
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_');
+  }
+  return null;
+}
+
+const RETRACTED_CODES = new Set([
+  'version_retracted',
+  'version_retired',
+  'api_version_retracted',
+  'api_version_retired',
+]);
+
+export function toApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error;
+  if (!(error instanceof HttpErrorResponse)) {
+    return new ApiError(
+      'network',
+      0,
+      'network_error',
+      'Network error',
+      error instanceof Error ? error.message : null,
+      null,
+      null,
+    );
+  }
+
+  const problem = asProblem(error.error);
+  const code =
+    problemCode(problem) ?? (error.status === 0 ? 'network_error' : `http_${error.status}`);
+  const kind: ApiErrorKind =
+    error.status === 0
+      ? 'network'
+      : error.status === 410 || RETRACTED_CODES.has(code)
+        ? 'version-retracted'
+        : 'http';
+  const title =
+    problem?.title ?? (error.status === 0 ? 'Network error' : error.statusText || 'Request failed');
+  const detail =
+    typeof problem?.detail === 'string'
+      ? problem.detail
+      : typeof error.error === 'string' && error.error.trim()
+        ? error.error
+        : null;
+
+  return new ApiError(
+    kind,
+    error.status,
+    code,
+    title,
+    detail,
+    problem,
+    parseRetryAfter(error.headers.get('Retry-After')),
+  );
+}
+
+function parseOptionalCount(value: string | null): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null;
+}
+
+/**
+ * Thin application facade over the orval-generated ClinicApiV1Service.
+ * Adds only response-header handling, slot 304/stale-version logic and ProblemDetails normalization.
+ */
+@Injectable({ providedIn: 'root' })
+export class ClinicApi {
+  private readonly generated = inject(ClinicApiV1Service);
+  private readonly acceptJson = new HttpHeaders({ Accept: 'application/json' });
+
+  readonly versionNotice = signal<ApiVersionNotice | null>(null);
+
+  getDoctors(): Observable<DoctorResponse[]> {
+    return this.responseBody(
+      this.generated.getDoctors({ headers: this.acceptJson, observe: 'response' }),
+    );
+  }
+
+  getServices(): Observable<ServiceResponse[]> {
+    return this.responseBody(
+      this.generated.getServices({ headers: this.acceptJson, observe: 'response' }),
+    );
+  }
+
+  getMyProfile(): Observable<PatientResponse> {
+    return this.responseBody(
+      this.generated.getPatientsMe({ headers: this.acceptJson, observe: 'response' }),
+    );
+  }
+
+  searchSlots(query: SlotSearchQuery): Observable<SlotSearchResult> {
+    const params: GetSlotsParams = {
+      date: query.date,
+      ...(query.doctorId !== undefined ? { doctorId: query.doctorId } : {}),
+      ...(query.page !== undefined ? { page: query.page } : {}),
+      ...(query.pageSize !== undefined ? { pageSize: query.pageSize } : {}),
+      ...(query.minVersion !== undefined ? { minVersion: query.minVersion } : {}),
+    };
+    let headers = this.acceptJson;
+    if (query.ifNoneMatch) headers = headers.set('If-None-Match', query.ifNoneMatch);
+
+    return this.generated.getSlots(params, { headers, observe: 'response' }).pipe(
+      map((response) => this.toSlotResult(response, query)),
+      catchError((error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 304) {
+          this.observeVersion(error.headers);
+          return of(this.notModifiedResult(query, error.headers));
+        }
+        return this.fail(error);
+      }),
+    );
+  }
+
+  listBookings(query: PageQuery = {}): Observable<PagedResponseOfBookingListItemResponse> {
+    return this.responseBody(
+      this.generated.getBookings(query as GetBookingsParams, this.responseOptions()),
+    );
+  }
+
+  listWaitlist(query: PageQuery = {}): Observable<PagedResponseOfWaitlistResponse> {
+    return this.responseBody(
+      this.generated.getWaitlist(query as GetWaitlistParams, this.responseOptions()),
+    );
+  }
+
+  listPayments(query: PageQuery = {}): Observable<PagedResponseOfPaymentResponse> {
+    return this.responseBody(
+      this.generated.getPayments(query as GetPaymentsParams, this.responseOptions()),
+    );
+  }
+
+  listStaffSlots(query: PageQuery = {}): Observable<PagedResponseOfSlotListItemResponse> {
+    return this.responseBody(
+      this.generated.getStaffSlots(query as GetStaffSlotsParams, this.responseOptions()),
+    );
+  }
+
+  listBookingArchiveJobs(
+    query: PageQuery = {},
+  ): Observable<PagedResponseOfBookingArchiveJobResponse> {
+    return this.responseBody(
+      this.generated.getBookingsArchiveJobs(
+        query as GetBookingsArchiveJobsParams,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  listOutboxDeadLetters(query: PageQuery = {}): Observable<PagedResponseOfDeadLetterResponse> {
+    return this.responseBody(
+      this.generated.getOutboxDeadLetters(
+        query as GetOutboxDeadLettersParams,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  listPaymentWebhookDeadLetters(
+    query: PageQuery = {},
+  ): Observable<PagedResponseOfPaymentWebhookDeadLetterResponse> {
+    return this.responseBody(
+      this.generated.getPaymentsWebhooksDeadLetters(
+        query as GetPaymentsWebhooksDeadLettersParams,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  listPaymentCancellationIntents(
+    query: PageQuery = {},
+  ): Observable<PagedResponseOfPaymentCancellationIntentResponse> {
+    return this.responseBody(
+      this.generated.getPaymentsCancellationIntents(
+        query as GetPaymentsCancellationIntentsParams,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  private responseOptions() {
+    return { headers: this.acceptJson, observe: 'response' } as const;
+  }
+
+  private responseBody<T>(request: Observable<HttpResponse<T>>): Observable<T> {
+    return request.pipe(
+      map((response) => {
+        this.observeVersion(response.headers);
+        return response.body as T;
+      }),
+      catchError((error: unknown) => this.fail(error)),
+    );
+  }
+
+  private toSlotResult(
+    response: HttpResponse<PagedResponseOfSlotResponse>,
+    query: SlotSearchQuery,
+  ): SlotSearchResult {
+    this.observeVersion(response.headers);
+    const version = parseOptionalCount(response.headers.get('X-Slot-Version'));
+    if (query.minVersion !== undefined && version !== null && version < query.minVersion) {
+      throw new ApiError(
+        'version-retracted',
+        200,
+        'slot_version_retracted',
+        'Slot results are stale',
+        `Server returned slot version ${version}, older than required version ${query.minVersion}.`,
+        null,
+        null,
+      );
+    }
+    const body = response.body;
+    return {
+      notModified: false,
+      items: body?.items ?? [],
+      page: body?.page ?? query.page ?? 1,
+      pageSize: body?.pageSize ?? query.pageSize ?? 20,
+      total: body?.total ?? 0,
+      etag: response.headers.get('ETag'),
+      version,
+      cacheStatus: response.headers.get('X-Cache'),
+    };
+  }
+
+  private notModifiedResult(query: SlotSearchQuery, headers: HttpHeaders): SlotSearchResult {
+    return {
+      notModified: true,
+      items: [],
+      page: query.page ?? 1,
+      pageSize: query.pageSize ?? 20,
+      total: 0,
+      etag: headers.get('ETag'),
+      version: parseOptionalCount(headers.get('X-Slot-Version')),
+      cacheStatus: headers.get('X-Cache'),
+    };
+  }
+
+  private fail(error: unknown): Observable<never> {
+    const apiError = toApiError(error);
+    if (error instanceof HttpErrorResponse) {
+      this.observeVersion(error.headers, apiError.kind === 'version-retracted');
+    }
+    return throwError(() => apiError);
+  }
+
+  private observeVersion(headers: HttpHeaders, retired = false): void {
+    const deprecation = headers.get('Deprecation');
+    const sunsetHeader = headers.get('Sunset');
+    if (!deprecation && !sunsetHeader && !retired) return;
+    const parsed = sunsetHeader ? new Date(sunsetHeader) : null;
+    this.versionNotice.set({
+      deprecation,
+      sunset: parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
+      sunsetHeader,
+      retired,
+    });
+  }
+}
+
+export type { BookingListItemResponse };

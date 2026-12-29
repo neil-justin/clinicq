@@ -53,6 +53,7 @@ services:
       Payments__WebhookLivemode: "false"
       Auth__SigningKey: ${AUTH_SIGNING_KEY:?set AUTH_SIGNING_KEY to at least 32 characters}
       Auth__PublicBaseUrl: ${AUTH_PUBLIC_BASE_URL:-http://localhost:4200}
+      Web__AllowedOrigins: ${WEB_ALLOWED_ORIGINS:-http://localhost:4200}
       Notifications__Email__Provider: ${NOTIFICATIONS_EMAIL_PROVIDER:-}
       Notifications__Email__ResendApiKey: ${NOTIFICATIONS_EMAIL_RESEND_API_KEY:-}
       Notifications__Email__ResendApiUrl: ${NOTIFICATIONS_EMAIL_RESEND_API_URL:-https://api.resend.com/}

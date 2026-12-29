@@ -1,0 +1,49 @@
+{
+  "name": "web",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "generate:api": "orval --config ./orval.config.ts",
+    "check:api": "orval --config ./orval.config.ts && git diff --exit-code -- src/app/core/api/generated",
+    "preview:dist": "serve -s dist/web/browser -l 4173 --no-clipboard",
+    "e2e": "playwright test",
+    "lighthouse": "lhci autorun --config=lighthouserc.json",
+    "test": "npm run test:architecture && npm run check:api && ng test",
+    "test:architecture": "depcruise src/app --config .dependency-cruiser.cjs",
+    "build:web": "ng build && node scripts/write-runtime-config.mjs && node scripts/write-static-files.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "private": true,
+  "packageManager": "npm@11.21.3",
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "@sentry/angular": "^11.29.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.0",
+    "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.18.0",
+    "@playwright/test": "^1.66.1",
+    "@sentry/cli": "^4.9.0",
+    "dependency-cruiser": "^18.9.1",
+    "jsdom": "^31.0.0",
+    "orval": "^8.57.0",
+    "prettier": "^3.8.1",
+    "serve": "^14.2.8",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0",
+    "wrangler": "^4.177.0"
+  }
+}

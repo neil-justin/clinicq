@@ -82,7 +82,7 @@ Run the checks relevant to your change and report the commands and actual result
 
 ## Design
 
-From *A Philosophy of Software Design* (Ousterhout). These constrain where code
+From _A Philosophy of Software Design_ (Ousterhout). These constrain where code
 goes, not how much of it to write.
 
 - Prefer one module with a small interface over several thin ones. A wrapper or a
@@ -102,6 +102,10 @@ goes, not how much of it to write.
   `Assistant`, `Patients`, ...), not in `Api/`, `Data/` or `Platform/`.
   `ArchitectureTests` enforces the slice allowlist, slice namespaces, and that route
   mapping lives only in slice `*Endpoints.cs` files.
+- Client source folders are feature slices too (ADR 0029). Angular pages, routes, state
+  and feature services live in `web/src/app/features/<slice>/`; cross-cutting code lives
+  in `shared/` or `core/`. `web/.dependency-cruiser.cjs` enforces feature-slice boundaries, import direction and
+  circular-dependency checks through `npm test`. Android folder layout is deferred to `and01`.
 
 Important decisions go in `docs/adr/` using the template in `docs/adr/README.md`,
 including its `Use of AI` section. Update the relevant runbook or ADR when

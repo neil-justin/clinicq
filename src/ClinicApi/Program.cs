@@ -32,6 +32,7 @@ builder.Services.AddClinicAuth(builder.Configuration);
 builder.Services.AddClinicResilience(builder.Configuration);
 builder.Services.AddClinicPayments(builder.Configuration, builder.Environment);
 builder.Services.AddClinicResponseCompression();
+builder.Services.AddClinicCors(builder.Configuration);
 builder.Services.AddGroqAssistant(builder.Configuration);
 builder.AddClinicObservability();
 builder.Services.AddHttpClient<ResendNotificationSender>((services, client) =>
@@ -128,6 +129,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 });
 app.UseStatusCodePages();
 app.UseRouting();
+app.UseCors(CorsSetup.PolicyName);
 app.UseAuthentication();
 app.UseMiddleware<TrafficLimitMiddleware>();
 app.UseAuthorization();

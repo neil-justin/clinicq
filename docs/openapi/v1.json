@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:36483/"
+      "url": "http://127.0.0.1:59175/"
     }
   ],
   "paths": {
@@ -15,6 +15,7 @@
         "tags": [
           "ClinicApi"
         ],
+        "operationId": "get",
         "responses": {
           "200": {
             "description": "OK"
@@ -27,6 +28,7 @@
         "tags": [
           "ClinicApi"
         ],
+        "operationId": "getLive",
         "responses": {
           "200": {
             "description": "OK"
@@ -39,6 +41,7 @@
         "tags": [
           "ClinicApi"
         ],
+        "operationId": "getReady",
         "responses": {
           "200": {
             "description": "OK"
@@ -51,6 +54,7 @@
         "tags": [
           "AuthEndpoints"
         ],
+        "operationId": "postAuthToken",
         "requestBody": {
           "content": {
             "application/json": {
@@ -110,6 +114,7 @@
         "tags": [
           "AuthEndpoints"
         ],
+        "operationId": "postAuthRefresh",
         "requestBody": {
           "content": {
             "application/json": {
@@ -159,6 +164,7 @@
         "tags": [
           "AuthEndpoints"
         ],
+        "operationId": "postAuthRevoke",
         "responses": {
           "204": {
             "description": "No Content"
@@ -186,6 +192,7 @@
         "tags": [
           "AccountEndpoints"
         ],
+        "operationId": "postAuthSignup",
         "requestBody": {
           "content": {
             "application/json": {
@@ -235,6 +242,7 @@
         "tags": [
           "AccountEndpoints"
         ],
+        "operationId": "postAuthVerifyEmail",
         "requestBody": {
           "content": {
             "application/json": {
@@ -267,6 +275,7 @@
         "tags": [
           "AccountEndpoints"
         ],
+        "operationId": "postAuthResendVerification",
         "requestBody": {
           "content": {
             "application/json": {
@@ -316,6 +325,7 @@
         "tags": [
           "AccountEndpoints"
         ],
+        "operationId": "postAuthForgotPassword",
         "requestBody": {
           "content": {
             "application/json": {
@@ -365,6 +375,7 @@
         "tags": [
           "AccountEndpoints"
         ],
+        "operationId": "postAuthResetPassword",
         "requestBody": {
           "content": {
             "application/json": {
@@ -397,6 +408,7 @@
         "tags": [
           "CatalogEndpoints"
         ],
+        "operationId": "getDoctors",
         "responses": {
           "200": {
             "description": "OK",
@@ -419,6 +431,7 @@
         "tags": [
           "CatalogEndpoints"
         ],
+        "operationId": "getServices",
         "responses": {
           "200": {
             "description": "OK",
@@ -441,6 +454,63 @@
         "tags": [
           "SlotEndpoints"
         ],
+        "operationId": "getSlots",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "doctorId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "minVersion",
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -461,6 +531,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           }
         }
       },
@@ -468,6 +541,7 @@
         "tags": [
           "SlotEndpoints"
         ],
+        "operationId": "postSlots",
         "requestBody": {
           "content": {
             "application/json": {
@@ -522,6 +596,30 @@
         "tags": [
           "SlotEndpoints"
         ],
+        "operationId": "getStaffSlots",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -556,6 +654,7 @@
         "tags": [
           "SlotEndpoints"
         ],
+        "operationId": "deleteSlotsById",
         "parameters": [
           {
             "name": "id",
@@ -604,6 +703,7 @@
         "tags": [
           "BookingEndpoints"
         ],
+        "operationId": "postBookings",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -686,6 +786,30 @@
         "tags": [
           "BookingEndpoints"
         ],
+        "operationId": "getBookings",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -730,6 +854,7 @@
         "tags": [
           "BookingEndpoints"
         ],
+        "operationId": "getBookingsById",
         "parameters": [
           {
             "name": "id",
@@ -773,6 +898,7 @@
         "tags": [
           "BookingEndpoints"
         ],
+        "operationId": "patchBookingsById",
         "parameters": [
           {
             "name": "id",
@@ -884,6 +1010,7 @@
         "tags": [
           "BookingEndpoints"
         ],
+        "operationId": "deleteBookingsById",
         "parameters": [
           {
             "name": "id",
@@ -932,6 +1059,7 @@
         "tags": [
           "BookingEndpoints"
         ],
+        "operationId": "postBookingsArchive",
         "responses": {
           "202": {
             "description": "Accepted",
@@ -955,6 +1083,30 @@
       "get": {
         "tags": [
           "BookingEndpoints"
+        ],
+        "operationId": "getBookingsArchiveJobs",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -990,6 +1142,7 @@
         "tags": [
           "BookingEndpoints"
         ],
+        "operationId": "getBookingsArchiveJobsById",
         "parameters": [
           {
             "name": "id",
@@ -1035,6 +1188,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
+        "operationId": "postPaymentsCheckout",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1129,6 +1283,30 @@
         "tags": [
           "PaymentEndpoints"
         ],
+        "operationId": "getPayments",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1173,6 +1351,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
+        "operationId": "getPaymentsById",
         "parameters": [
           {
             "name": "id",
@@ -1218,6 +1397,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
+        "operationId": "postPaymentsByIdConfirm",
         "parameters": [
           {
             "name": "id",
@@ -1283,6 +1463,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
+        "operationId": "postPaymentsByIdRefunds",
         "parameters": [
           {
             "name": "id",
@@ -1376,6 +1557,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
+        "operationId": "postPaymentsWebhooksByProvider",
         "parameters": [
           {
             "name": "provider",
@@ -1448,6 +1630,30 @@
         "tags": [
           "PaymentEndpoints"
         ],
+        "operationId": "getPaymentsWebhooksDeadLetters",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1482,6 +1688,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
+        "operationId": "postPaymentsWebhooksDeadLettersByIdReplay",
         "parameters": [
           {
             "name": "id",
@@ -1520,6 +1727,30 @@
         "tags": [
           "PaymentEndpoints"
         ],
+        "operationId": "getPaymentsCancellationIntents",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1554,6 +1785,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
+        "operationId": "postPaymentsCancellationIntentsByIdReplay",
         "parameters": [
           {
             "name": "id",
@@ -1591,6 +1823,30 @@
       "get": {
         "tags": [
           "WaitlistEndpoints"
+        ],
+        "operationId": "getWaitlist",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -1634,6 +1890,7 @@
         "tags": [
           "WaitlistEndpoints"
         ],
+        "operationId": "postWaitlist",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1688,6 +1945,30 @@
         "tags": [
           "WaitlistEndpoints"
         ],
+        "operationId": "getOutboxDeadLetters",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1722,6 +2003,7 @@
         "tags": [
           "WaitlistEndpoints"
         ],
+        "operationId": "postOutboxDeadLettersByIdReplay",
         "parameters": [
           {
             "name": "id",
@@ -1760,6 +2042,7 @@
         "tags": [
           "PatientEndpoints"
         ],
+        "operationId": "getPatientsMe",
         "responses": {
           "200": {
             "description": "OK",
@@ -1802,6 +2085,7 @@
         "tags": [
           "PatientEndpoints"
         ],
+        "operationId": "deletePatientsMe",
         "responses": {
           "204": {
             "description": "No Content"
@@ -1829,6 +2113,7 @@
         "tags": [
           "PatientEndpoints"
         ],
+        "operationId": "getPatientsMeExport",
         "responses": {
           "200": {
             "description": "OK"
@@ -1856,6 +2141,7 @@
         "tags": [
           "AssistantEndpoints"
         ],
+        "operationId": "postAssistantMessages",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2849,6 +3135,12 @@
             ]
           },
           "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
             "type": [
               "null",
               "string"
