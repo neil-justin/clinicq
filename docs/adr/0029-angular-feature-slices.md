@@ -68,8 +68,8 @@ folders.
 - Negative: there are more top-level feature folders than the original audience split;
   adding a new slice requires updating the allowlist and route file; `shared/` and `core/`
   need discipline to stay cross-cutting.
-- Unresolved: no Android layout yet. Product design and the generated API client from
-  m16l2 may add folders inside `core/` or a slice, which this record permits.
+- Unresolved: no Android layout yet. The generated API client from m16l2 may add folders
+  inside `core/` or a slice, which this record permits.
 
 ## Use of AI
 
