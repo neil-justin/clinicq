@@ -4,6 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "dev:bff": "npm run build:web && wrangler dev --port 8787 --var API_ORIGIN:http://localhost:18080",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "generate:api": "orval --config ./orval.config.ts",

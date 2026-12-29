@@ -18,6 +18,28 @@ npm run e2e                    # Playwright route/deep-link smoke + axe accessib
 npm run lighthouse             # Lighthouse CI budgets against the built app
 ```
 
+## Local auth dev loop
+
+`ng serve` proxies `/bff` and `/v1` to the local Worker BFF on port `8787`
+(see `proxy.conf.json`). Run two terminals after creating `.env.local` from `.env.example`:
+
+```bash
+# repo root: API on http://localhost:18080 (database + Redis included)
+docker compose --env-file .env.local up --build
+
+# web/: Worker BFF on 8787 pointing at the local API
+cd web
+npm run dev:bff
+
+# web/: Angular app on http://localhost:4200
+npm start
+```
+
+Open `http://localhost:4200`. Verification/reset links use
+`AUTH_PUBLIC_BASE_URL=http://localhost:4200`. Without `WEB_GOOGLE_CLIENT_ID` (and the
+matching API `Auth__Google__WebClientId`) the Google button is disabled; password,
+signup, verification, reset and refresh flows use the local API.
+
 ## Runtime config
 
 `public/config.js` is loaded before the app. For a Worker build, `build:web` rewrites
