@@ -4,26 +4,26 @@ Use this when setting up account email, or when a token needs to be invalidated 
 
 ## Quick setup (local)
 
-Follow these steps in order. Use Resend's HTTP API in local, staging and production so every environment follows the same path. Render free web services block outbound SMTP ports 25, 465 and 587, while HTTPS port 443 is allowed.
+Follow these steps in order. All environments send mail through the Mailjet Send API over HTTPS port 443, which works on local Docker and Render free. There is no SMTP, log-only, or alternate provider mode.
 
 1. **Generate the signing key.** Run `openssl rand -base64 48` and copy the output.
 2. **Create `.env.local`.** Run `cp .env.example .env.local` in the repo root and fill it in.
 3. **Fill the auth values.**
    - `AUTH_SIGNING_KEY`: the value from step 1.
    - `AUTH_PUBLIC_BASE_URL`: the web address that will handle the verify and reset pages. Locally use `http://localhost:4200`.
-4. **Create a Resend API key.**
-   - Sign up at `https://resend.com` with the address that will receive test mail.
-   - Create an API key with sending permission.
-   - Before verifying a custom domain, Resend's test sender `onboarding@resend.dev` can deliver only to your own Resend account address. That is enough for staging and production acceptance. A verified domain lets you send from your own address and supplies the SPF, DKIM and DMARC records.
-5. **Set the email values in `.env.local`:**
+4. **Create a Mailjet account, verify a sender address, and create an API key.**
+   - Sign up at `https://www.mailjet.com`.
+   - Add the sender address under Sender addresses and verify it by opening the email Mailjet sends to that address. A verified single sender such as a Gmail address can send without owning a domain or publishing DNS records.
+   - Generate a REST API key and secret under API Key Management. The API key is the Basic auth username and the secret is the Basic auth password.
+   - Deliverability caveat: sending from a free mailbox address through Mailjet has limited sender reputation and is more likely to land in spam or be throttled. Before relying on it for production or higher volume, verify a domain you own and publish Mailjet's SPF and DKIM records plus a DMARC policy.
+5. **Set the email values in `.env.local`** (never commit the real address or keys):
    ```text
-   NOTIFICATIONS_EMAIL_PROVIDER=resend
-   NOTIFICATIONS_EMAIL_RESEND_API_KEY=re_xxxxxxxxx
-   NOTIFICATIONS_EMAIL_RESEND_API_URL=https://api.resend.com/
-   NOTIFICATIONS_EMAIL_FROM_ADDRESS=onboarding@resend.dev
-   NOTIFICATIONS_EMAIL_FROM_NAME=Clinic
+   NOTIFICATIONS_EMAIL_MAILJET_API_KEY=mj_api_key_xxxxxxxxx
+   NOTIFICATIONS_EMAIL_MAILJET_SECRET_KEY=mj_secret_xxxxxxxxx
+   NOTIFICATIONS_EMAIL_FROM_ADDRESS=<verified sender address>
+   NOTIFICATIONS_EMAIL_FROM_NAME=Clinicq
    ```
-   If the provider is empty and the SMTP host is empty, the app uses `LogNotificationSender`: it logs only that a notification was queued, sends no email, and never logs the token or link.
+   `NOTIFICATIONS_EMAIL_FROM_ADDRESS` must match the verified sender address. If any Mailjet setting is missing, sends fail with a configuration error instead of silently falling back.
 6. **Start the local stack.** Run `docker compose --env-file .env.local up --build` from the repo root. The API applies pending migrations at startup when `Database:MigrateOnStartup` is true (the default).
 7. **Walk the live flow with curl.**
    - Signup: `curl -i -X POST "$BASE/v1/auth/signup" -H "Content-Type: application/json" -d '{"name":"Test Patient","email":"you@example.com","password":"correct horse battery staple"}'` returns `202` and sends the verification email.
@@ -31,27 +31,24 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
    - Verify: `curl -i -X POST "$BASE/v1/auth/verify-email" -H "Content-Type: application/json" -d '{"token":"<token>"}'` returns `204`.
    - Login: `curl -i -X POST "$BASE/v1/auth/token" -H "Content-Type: application/json" -d '{"email":"you@example.com","password":"correct horse battery staple"}'` returns `200` with a token. Logging in before verification returns `403 email_not_verified`.
    - Reset: `curl -i -X POST "$BASE/v1/auth/forgot-password" -H "Content-Type: application/json" -d '{"email":"you@example.com"}'` returns `202` and sends the reset email. Copy its `/reset-password?token=...` value, then `POST /v1/auth/reset-password` with `{"token":"<token>","newPassword":"a brand new correct horse phrase"}` returns `204`. The old password and old tokens stop working.
-8. **For Render staging and production.** Add these environment variables in each Render dashboard (the blueprint marks the secret ones `sync: false`):
+8. **For Render staging and production.** Add these environment variables in each Render dashboard (the blueprint marks the keys and sender address `sync: false`):
    ```text
    Auth__PublicBaseUrl=https://<api-or-web-origin>
-   Notifications__Email__Provider=resend
-   Notifications__Email__ResendApiKey=<Resend API key>
-   Notifications__Email__ResendApiUrl=https://api.resend.com/
-   Notifications__Email__FromAddress=onboarding@resend.dev
-   Notifications__Email__FromName=Clinic
+   Notifications__Email__MailjetApiKey=<Mailjet API key>
+   Notifications__Email__MailjetSecretKey=<Mailjet secret key>
+   Notifications__Email__FromAddress=<verified sender address>
+   Notifications__Email__FromName=Clinicq
    ```
-   Do not use Gmail SMTP on Render free: outbound SMTP ports are blocked. Then send a real signup and confirm the email arrives.
+   Then send a real signup and confirm the email arrives.
 
-| Variable                             | Where it comes from                                                                            |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `AUTH_SIGNING_KEY`                   | Generate yourself with `openssl rand -base64 48`; keep it secret.                              |
-| `AUTH_PUBLIC_BASE_URL`               | Your web origin; local default `http://localhost:4200`.                                        |
-| `NOTIFICATIONS_EMAIL_PROVIDER`       | `resend` for the HTTP API; leave empty with no SMTP host for log-only mode.                    |
-| `NOTIFICATIONS_EMAIL_RESEND_API_KEY` | Resend dashboard → API Keys; secret.                                                           |
-| `NOTIFICATIONS_EMAIL_RESEND_API_URL` | `https://api.resend.com/` by default.                                                          |
-| `NOTIFICATIONS_EMAIL_FROM_ADDRESS`   | `onboarding@resend.dev` before domain verification, then a verified domain sender.             |
-| `NOTIFICATIONS_EMAIL_FROM_NAME`      | Display name on the From line, default `Clinic`.                                               |
-| `NOTIFICATIONS_EMAIL_HOST` etc.      | Optional SMTP fallback for local or paid hosts; Render free blocks SMTP ports 25, 465 and 587. |
+| Variable                                | Where it comes from                                                                    |
+| --------------------------------------- | -------------------------------------------------------------------------------------- |
+| `AUTH_SIGNING_KEY`                      | Generate yourself with `openssl rand -base64 48`; keep it secret.                      |
+| `AUTH_PUBLIC_BASE_URL`                  | Your web origin; local default `http://localhost:4200`.                                |
+| `NOTIFICATIONS_EMAIL_MAILJET_API_KEY`   | Mailjet API Key Management; secret, use as Basic auth username.                        |
+| `NOTIFICATIONS_EMAIL_MAILJET_SECRET_KEY`| Mailjet API Key Management; secret, use as Basic auth password.                        |
+| `NOTIFICATIONS_EMAIL_FROM_ADDRESS`      | Sender address verified in Mailjet; must match the verified sender.                    |
+| `NOTIFICATIONS_EMAIL_FROM_NAME`         | Display name on the From line, default `Clinicq`.                                      |
 
 ## Tokens and session renewal
 
@@ -139,29 +136,24 @@ per email by `Auth:VerificationRateLimit` (`5` per `900` seconds by default).
 
 ### Email delivery, SPF, DKIM and DMARC
 
-`INotificationSender` selects the transport at startup:
+`INotificationSender` is the small seam for waitlist and account email. Production registers only `MailjetNotificationSender`, which sends an HTTPS `POST` to `https://api.mailjet.com/v3.1/send` on port 443 using Basic auth (`API key:secret`). It checks both the HTTP status and `Messages[0].Status` from the Mailjet response. Failures throw a generic error and log only the HTTP status or that the provider did not accept the message; they never log the recipient address, name, token, or link. Tests replace `INotificationSender` with a fake sender.
 
-- `Notifications:Email:Provider=resend` uses `ResendNotificationSender`, an HTTPS `POST` to `https://api.resend.com/emails` on port 443. This works on local Docker and Render free.
-- An empty provider with a non-empty `Notifications:Email:Host` uses `SmtpNotificationSender` for local or paid hosts that allow SMTP ports.
-- Otherwise `LogNotificationSender` logs only a generic message; it never logs the address, name, token, or link.
-
-Resend settings:
+Mailjet settings:
 
 ```text
-Notifications:Email:Provider=resend
-Notifications:Email:ResendApiUrl=https://api.resend.com/
-Notifications:Email:ResendApiKey=<secret>
-Notifications:Email:FromAddress=onboarding@resend.dev
-Notifications:Email:FromName=Clinic
+Notifications:Email:MailjetApiKey=<secret>
+Notifications:Email:MailjetSecretKey=<secret>
+Notifications:Email:FromAddress=<verified sender address>
+Notifications:Email:FromName=Clinicq
 ```
 
-Until you verify a domain in Resend, `onboarding@resend.dev` delivers only to your own Resend account address. To send from your own domain and authenticate it:
+The cheap setup is Mailjet single-sender verification with a Gmail address: no domain or DNS records are required, and `FromAddress` must be the verified Gmail address. Deliverability is the tradeoff: mail sent from a free mailbox address has weak sender reputation and may be marked as spam or rate-limited. For production or higher volume, add a domain you own in Mailjet and publish its records:
 
-- **SPF:** publish the provider's TXT record for the domain (for example `v=spf1 include:<provider-spf> -all`), with exactly one SPF TXT record per domain.
-- **DKIM:** add the provider's CNAME or TXT selector records and verify the signature shows `dkim=pass` on a delivered message.
+- **SPF:** publish the TXT record Mailjet provides for the domain, with exactly one SPF TXT record per domain.
+- **DKIM:** add the CNAME or TXT selector records Mailjet provides and verify a delivered message shows `dkim=pass`.
 - **DMARC:** publish `_dmarc.<your-domain>` TXT starting at `v=DMARC1; p=quarantine; rua=mailto:<postmaster>` and move to `p=reject` after alignment passes.
 
-A live signup, verification, reset and login is the acceptance check after the provider and DNS are ready. The local and CI path can use the log sender or a capturing fake sender, so a green suite does not prove DNS authentication.
+A live signup, verification, reset and login is the acceptance check after the Mailjet keys and verified sender are in place. Local and CI tests use a fake `INotificationSender`, so a green suite does not prove live Mailjet delivery or sender verification.
 
 ## Password reset
 

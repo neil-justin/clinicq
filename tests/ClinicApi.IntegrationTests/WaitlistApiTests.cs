@@ -128,7 +128,7 @@ public class WaitlistApiTests : IClassFixture<ClinicApiFactory>
             var deadLetter = await db.OutboxDeadLetters.SingleAsync();
             deadLetterId = deadLetter.Id;
             Assert.Equal(2, deadLetter.Attempts);
-            Assert.Contains("smtp down", deadLetter.LastError);
+            Assert.Contains("mailjet down", deadLetter.LastError);
             Assert.Equal(traceParent, deadLetter.TraceParent);
         }
 
@@ -343,10 +343,10 @@ public class WaitlistApiTests : IClassFixture<ClinicApiFactory>
     private sealed class FailingSender : INotificationSender
     {
         public Task SendAsync(WaitlistNotification notification, CancellationToken ct) =>
-            throw new InvalidOperationException("smtp down");
+            throw new InvalidOperationException("mailjet down");
 
         public Task SendAccountAsync(AccountNotification notification, CancellationToken ct) =>
-            throw new InvalidOperationException("smtp down");
+            throw new InvalidOperationException("mailjet down");
     }
 
     private sealed class BarrierSender(int expected) : INotificationSender

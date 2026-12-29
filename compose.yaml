@@ -57,15 +57,10 @@ services:
       Auth__Google__WebClientId: ${AUTH_GOOGLE_WEB_CLIENT_ID:-}
       Auth__Google__AndroidClientId: ${AUTH_GOOGLE_ANDROID_CLIENT_ID:-}
       Web__AllowedOrigins: ${WEB_ALLOWED_ORIGINS:-http://localhost:4200}
-      Notifications__Email__Provider: ${NOTIFICATIONS_EMAIL_PROVIDER:-}
-      Notifications__Email__ResendApiKey: ${NOTIFICATIONS_EMAIL_RESEND_API_KEY:-}
-      Notifications__Email__ResendApiUrl: ${NOTIFICATIONS_EMAIL_RESEND_API_URL:-https://api.resend.com/}
-      Notifications__Email__FromAddress: ${NOTIFICATIONS_EMAIL_FROM_ADDRESS:-no-reply@example.test}
-      Notifications__Email__FromName: ${NOTIFICATIONS_EMAIL_FROM_NAME:-Clinic}
-      Notifications__Email__Host: ${NOTIFICATIONS_EMAIL_HOST:-}
-      Notifications__Email__Port: ${NOTIFICATIONS_EMAIL_PORT:-587}
-      Notifications__Email__Username: ${NOTIFICATIONS_EMAIL_USERNAME:-}
-      Notifications__Email__Password: ${NOTIFICATIONS_EMAIL_PASSWORD:-}
+      Notifications__Email__MailjetApiKey: ${NOTIFICATIONS_EMAIL_MAILJET_API_KEY:-}
+      Notifications__Email__MailjetSecretKey: ${NOTIFICATIONS_EMAIL_MAILJET_SECRET_KEY:-}
+      Notifications__Email__FromAddress: ${NOTIFICATIONS_EMAIL_FROM_ADDRESS:-}
+      Notifications__Email__FromName: ${NOTIFICATIONS_EMAIL_FROM_NAME:-Clinicq}
       Clinic__TimeZone: ${CLINIC_TIMEZONE:-Asia/Manila}
     depends_on:
       db:

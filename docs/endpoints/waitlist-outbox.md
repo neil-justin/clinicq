@@ -11,6 +11,6 @@ Part of [Endpoint behavior notes](README.md).
 
 ## Background worker
 
-`WaitlistOutboxWorker` calls `WaitlistOutbox.DispatchOnce`. The outbox claims a batch with a lease and fencing token, sends each notification through `INotificationSender` (Resend, SMTP, or log depending on configuration), and marks it processed only when the fencing token still matches. Failures increment attempts; after the configured maximum (5 by default) the message moves to `OutboxDeadLetters`. The worker also reports outbox lag for alerting.
+`WaitlistOutboxWorker` calls `WaitlistOutbox.DispatchOnce`. The outbox claims a batch with a lease and fencing token, sends each notification through the Mailjet `INotificationSender`, and marks it processed only when the fencing token still matches. Failures increment attempts; after the configured maximum (5 by default) the message moves to `OutboxDeadLetters`. The worker also reports outbox lag for alerting.
 
 Booking cancellation inserts `waitlist.slot_opened` rows for the freed doctor's waitlist in the cancel transaction. The worker owns delivery after commit.
