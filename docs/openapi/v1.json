@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:50197/"
+      "url": "http://127.0.0.1:59175/"
     }
   ],
   "paths": {
@@ -654,7 +654,7 @@
         "tags": [
           "SlotEndpoints"
         ],
-        "operationId": "deleteSlotsById:guid",
+        "operationId": "deleteSlotsById",
         "parameters": [
           {
             "name": "id",
@@ -854,7 +854,7 @@
         "tags": [
           "BookingEndpoints"
         ],
-        "operationId": "getBookingsById:guid",
+        "operationId": "getBookingsById",
         "parameters": [
           {
             "name": "id",
@@ -898,7 +898,7 @@
         "tags": [
           "BookingEndpoints"
         ],
-        "operationId": "patchBookingsById:guid",
+        "operationId": "patchBookingsById",
         "parameters": [
           {
             "name": "id",
@@ -907,6 +907,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1002,7 +1010,7 @@
         "tags": [
           "BookingEndpoints"
         ],
-        "operationId": "deleteBookingsById:guid",
+        "operationId": "deleteBookingsById",
         "parameters": [
           {
             "name": "id",
@@ -1134,7 +1142,7 @@
         "tags": [
           "BookingEndpoints"
         ],
-        "operationId": "getBookingsArchiveJobsById:guid",
+        "operationId": "getBookingsArchiveJobsById",
         "parameters": [
           {
             "name": "id",
@@ -1343,7 +1351,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
-        "operationId": "getPaymentsById:guid",
+        "operationId": "getPaymentsById",
         "parameters": [
           {
             "name": "id",
@@ -1389,7 +1397,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
-        "operationId": "postPaymentsById:guidConfirm",
+        "operationId": "postPaymentsByIdConfirm",
         "parameters": [
           {
             "name": "id",
@@ -1455,7 +1463,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
-        "operationId": "postPaymentsById:guidRefunds",
+        "operationId": "postPaymentsByIdRefunds",
         "parameters": [
           {
             "name": "id",
@@ -1680,7 +1688,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
-        "operationId": "postPaymentsWebhooksDeadLettersById:guidReplay",
+        "operationId": "postPaymentsWebhooksDeadLettersByIdReplay",
         "parameters": [
           {
             "name": "id",
@@ -1777,7 +1785,7 @@
         "tags": [
           "PaymentEndpoints"
         ],
-        "operationId": "postPaymentsCancellationIntentsById:guidReplay",
+        "operationId": "postPaymentsCancellationIntentsByIdReplay",
         "parameters": [
           {
             "name": "id",
@@ -1995,7 +2003,7 @@
         "tags": [
           "WaitlistEndpoints"
         ],
-        "operationId": "postOutboxDeadLettersById:guidReplay",
+        "operationId": "postOutboxDeadLettersByIdReplay",
         "parameters": [
           {
             "name": "id",

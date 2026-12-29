@@ -730,10 +730,10 @@ export class ClinicApiV1Service {
     );
   }
 
- deleteSlotsByIdGuid<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- deleteSlotsByIdGuid<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- deleteSlotsByIdGuid<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  deleteSlotsByIdGuid<TData = void>(
+ deleteSlotsById<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ deleteSlotsById<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ deleteSlotsById<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  deleteSlotsById<TData = void>(
     id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.delete<TData>(
@@ -828,10 +828,10 @@ export class ClinicApiV1Service {
     );
   }
 
- getBookingsByIdGuid<TData = BookingResponse>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- getBookingsByIdGuid<TData = BookingResponse>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getBookingsByIdGuid<TData = BookingResponse>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  getBookingsByIdGuid<TData = BookingResponse>(
+ getBookingsById<TData = BookingResponse>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ getBookingsById<TData = BookingResponse>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getBookingsById<TData = BookingResponse>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getBookingsById<TData = BookingResponse>(
     id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.get<TData>(
@@ -859,13 +859,13 @@ export class ClinicApiV1Service {
     );
   }
 
- patchBookingsByIdGuid<TData = BookingResponse>(id: string,
+ patchBookingsById<TData = BookingResponse>(id: string,
     bookingRescheduleRequest: BookingRescheduleRequest, options?: HttpClientBodyOptions): Observable<TData>;
- patchBookingsByIdGuid<TData = BookingResponse>(id: string,
+ patchBookingsById<TData = BookingResponse>(id: string,
     bookingRescheduleRequest: BookingRescheduleRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- patchBookingsByIdGuid<TData = BookingResponse>(id: string,
+ patchBookingsById<TData = BookingResponse>(id: string,
     bookingRescheduleRequest: BookingRescheduleRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  patchBookingsByIdGuid<TData = BookingResponse>(
+  patchBookingsById<TData = BookingResponse>(
     id: string,
     bookingRescheduleRequest: BookingRescheduleRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
@@ -897,10 +897,10 @@ export class ClinicApiV1Service {
     );
   }
 
- deleteBookingsByIdGuid<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- deleteBookingsByIdGuid<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- deleteBookingsByIdGuid<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  deleteBookingsByIdGuid<TData = void>(
+ deleteBookingsById<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ deleteBookingsById<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ deleteBookingsById<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  deleteBookingsById<TData = void>(
     id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.delete<TData>(
@@ -995,10 +995,10 @@ export class ClinicApiV1Service {
     );
   }
 
- getBookingsArchiveJobsByIdGuid<TData = BookingArchiveJobResponse>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- getBookingsArchiveJobsByIdGuid<TData = BookingArchiveJobResponse>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getBookingsArchiveJobsByIdGuid<TData = BookingArchiveJobResponse>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  getBookingsArchiveJobsByIdGuid<TData = BookingArchiveJobResponse>(
+ getBookingsArchiveJobsById<TData = BookingArchiveJobResponse>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ getBookingsArchiveJobsById<TData = BookingArchiveJobResponse>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getBookingsArchiveJobsById<TData = BookingArchiveJobResponse>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getBookingsArchiveJobsById<TData = BookingArchiveJobResponse>(
     id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.get<TData>(
@@ -1093,10 +1093,10 @@ export class ClinicApiV1Service {
     );
   }
 
- getPaymentsByIdGuid<TData = PaymentResponse>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- getPaymentsByIdGuid<TData = PaymentResponse>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getPaymentsByIdGuid<TData = PaymentResponse>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  getPaymentsByIdGuid<TData = PaymentResponse>(
+ getPaymentsById<TData = PaymentResponse>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ getPaymentsById<TData = PaymentResponse>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getPaymentsById<TData = PaymentResponse>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getPaymentsById<TData = PaymentResponse>(
     id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.get<TData>(
@@ -1124,10 +1124,10 @@ export class ClinicApiV1Service {
     );
   }
 
- postPaymentsByIdGuidConfirm<TData = PaymentResponse>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- postPaymentsByIdGuidConfirm<TData = PaymentResponse>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postPaymentsByIdGuidConfirm<TData = PaymentResponse>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  postPaymentsByIdGuidConfirm<TData = PaymentResponse>(
+ postPaymentsByIdConfirm<TData = PaymentResponse>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ postPaymentsByIdConfirm<TData = PaymentResponse>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ postPaymentsByIdConfirm<TData = PaymentResponse>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  postPaymentsByIdConfirm<TData = PaymentResponse>(
     id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
@@ -1158,13 +1158,13 @@ export class ClinicApiV1Service {
     );
   }
 
- postPaymentsByIdGuidRefunds<TData = PaymentResponse>(id: string,
+ postPaymentsByIdRefunds<TData = PaymentResponse>(id: string,
     paymentRefundRequest: PaymentRefundRequest, options?: HttpClientBodyOptions): Observable<TData>;
- postPaymentsByIdGuidRefunds<TData = PaymentResponse>(id: string,
+ postPaymentsByIdRefunds<TData = PaymentResponse>(id: string,
     paymentRefundRequest: PaymentRefundRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postPaymentsByIdGuidRefunds<TData = PaymentResponse>(id: string,
+ postPaymentsByIdRefunds<TData = PaymentResponse>(id: string,
     paymentRefundRequest: PaymentRefundRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  postPaymentsByIdGuidRefunds<TData = PaymentResponse>(
+  postPaymentsByIdRefunds<TData = PaymentResponse>(
     id: string,
     paymentRefundRequest: PaymentRefundRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
@@ -1263,10 +1263,10 @@ export class ClinicApiV1Service {
     );
   }
 
- postPaymentsWebhooksDeadLettersByIdGuidReplay<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- postPaymentsWebhooksDeadLettersByIdGuidReplay<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postPaymentsWebhooksDeadLettersByIdGuidReplay<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  postPaymentsWebhooksDeadLettersByIdGuidReplay<TData = void>(
+ postPaymentsWebhooksDeadLettersByIdReplay<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ postPaymentsWebhooksDeadLettersByIdReplay<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ postPaymentsWebhooksDeadLettersByIdReplay<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  postPaymentsWebhooksDeadLettersByIdReplay<TData = void>(
     id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
@@ -1330,10 +1330,10 @@ export class ClinicApiV1Service {
     );
   }
 
- postPaymentsCancellationIntentsByIdGuidReplay<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- postPaymentsCancellationIntentsByIdGuidReplay<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postPaymentsCancellationIntentsByIdGuidReplay<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  postPaymentsCancellationIntentsByIdGuidReplay<TData = void>(
+ postPaymentsCancellationIntentsByIdReplay<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ postPaymentsCancellationIntentsByIdReplay<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ postPaymentsCancellationIntentsByIdReplay<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  postPaymentsCancellationIntentsByIdReplay<TData = void>(
     id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
@@ -1464,10 +1464,10 @@ export class ClinicApiV1Service {
     );
   }
 
- postOutboxDeadLettersByIdGuidReplay<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- postOutboxDeadLettersByIdGuidReplay<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- postOutboxDeadLettersByIdGuidReplay<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  postOutboxDeadLettersByIdGuidReplay<TData = void>(
+ postOutboxDeadLettersByIdReplay<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ postOutboxDeadLettersByIdReplay<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ postOutboxDeadLettersByIdReplay<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  postOutboxDeadLettersByIdReplay<TData = void>(
     id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
@@ -1643,29 +1643,29 @@ export type GetServicesClientResult = NonNullable<ServiceResponse[]>
 export type GetSlotsClientResult = NonNullable<PagedResponseOfSlotResponse>
 export type PostSlotsClientResult = NonNullable<SlotResponse>
 export type GetStaffSlotsClientResult = NonNullable<PagedResponseOfSlotListItemResponse>
-export type DeleteSlotsByIdGuidClientResult = NonNullable<void>
+export type DeleteSlotsByIdClientResult = NonNullable<void>
 export type PostBookingsClientResult = NonNullable<BookingResponse>
 export type GetBookingsClientResult = NonNullable<PagedResponseOfBookingListItemResponse>
-export type GetBookingsByIdGuidClientResult = NonNullable<BookingResponse>
-export type PatchBookingsByIdGuidClientResult = NonNullable<BookingResponse>
-export type DeleteBookingsByIdGuidClientResult = NonNullable<void>
+export type GetBookingsByIdClientResult = NonNullable<BookingResponse>
+export type PatchBookingsByIdClientResult = NonNullable<BookingResponse>
+export type DeleteBookingsByIdClientResult = NonNullable<void>
 export type PostBookingsArchiveClientResult = NonNullable<BookingArchiveStartResponse>
 export type GetBookingsArchiveJobsClientResult = NonNullable<PagedResponseOfBookingArchiveJobResponse>
-export type GetBookingsArchiveJobsByIdGuidClientResult = NonNullable<BookingArchiveJobResponse>
+export type GetBookingsArchiveJobsByIdClientResult = NonNullable<BookingArchiveJobResponse>
 export type PostPaymentsCheckoutClientResult = NonNullable<PaymentResponse>
 export type GetPaymentsClientResult = NonNullable<PagedResponseOfPaymentResponse>
-export type GetPaymentsByIdGuidClientResult = NonNullable<PaymentResponse>
-export type PostPaymentsByIdGuidConfirmClientResult = NonNullable<PaymentResponse>
-export type PostPaymentsByIdGuidRefundsClientResult = NonNullable<PaymentResponse>
+export type GetPaymentsByIdClientResult = NonNullable<PaymentResponse>
+export type PostPaymentsByIdConfirmClientResult = NonNullable<PaymentResponse>
+export type PostPaymentsByIdRefundsClientResult = NonNullable<PaymentResponse>
 export type PostPaymentsWebhooksByProviderClientResult = NonNullable<void>
 export type GetPaymentsWebhooksDeadLettersClientResult = NonNullable<PagedResponseOfPaymentWebhookDeadLetterResponse>
-export type PostPaymentsWebhooksDeadLettersByIdGuidReplayClientResult = NonNullable<void>
+export type PostPaymentsWebhooksDeadLettersByIdReplayClientResult = NonNullable<void>
 export type GetPaymentsCancellationIntentsClientResult = NonNullable<PagedResponseOfPaymentCancellationIntentResponse>
-export type PostPaymentsCancellationIntentsByIdGuidReplayClientResult = NonNullable<void>
+export type PostPaymentsCancellationIntentsByIdReplayClientResult = NonNullable<void>
 export type GetWaitlistClientResult = NonNullable<PagedResponseOfWaitlistResponse>
 export type PostWaitlistClientResult = NonNullable<WaitlistResponse>
 export type GetOutboxDeadLettersClientResult = NonNullable<PagedResponseOfDeadLetterResponse>
-export type PostOutboxDeadLettersByIdGuidReplayClientResult = NonNullable<void>
+export type PostOutboxDeadLettersByIdReplayClientResult = NonNullable<void>
 export type GetPatientsMeClientResult = NonNullable<PatientResponse>
 export type DeletePatientsMeClientResult = NonNullable<void>
 export type GetPatientsMeExportClientResult = NonNullable<void>

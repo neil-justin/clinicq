@@ -59,7 +59,7 @@ public static class OpenApiContract
                 }
 
                 var relativePath = context.Description.RelativePath ?? "";
-                var path = "/" + relativePath.Trim('/');
+                var path = NormalizePath(relativePath);
                 var method = context.Description.HttpMethod ?? "";
                 operation.OperationId ??= BuildOperationId(method, path);
                 AddQueryParameters(operation, method, path);
@@ -85,6 +85,20 @@ public static class OpenApiContract
         });
 
         return services;
+    }
+
+    private static string NormalizePath(string relativePath)
+    {
+        var segments = relativePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return "/" + string.Join('/', segments.Select(NormalizeSegment));
+    }
+
+    private static string NormalizeSegment(string segment)
+    {
+        if (!segment.StartsWith('{') || !segment.EndsWith('}'))
+            return segment;
+        var name = segment[1..^1].Split(':', '?')[0];
+        return "{" + name + "}";
     }
 
     private static void AddQueryParameters(OpenApiOperation operation, string method, string path)
