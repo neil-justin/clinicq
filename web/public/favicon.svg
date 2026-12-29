@@ -2,4 +2,5 @@
   <rect x="14" y="14" width="92" height="92" rx="27" fill="#1B93F3" />
   <rect x="52" y="28" width="16" height="64" rx="6" fill="#FFFFFF" />
   <rect x="28" y="52" width="64" height="16" rx="6" fill="#FFFFFF" />
+  <circle cx="86" cy="84" r="7" fill="#F05A3C" />
 </svg>
