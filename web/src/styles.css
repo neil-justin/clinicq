@@ -100,7 +100,7 @@ input {
   padding: 4px 0;
   color: var(--ink);
   text-decoration-color: var(--blue);
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
@@ -231,11 +231,43 @@ main {
   border: 0;
   border-radius: 10px;
   cursor: pointer;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    transform 120ms ease;
+}
+
+.input-action:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.input-action:active {
+  transform: translateY(-50%) scale(0.9);
 }
 
 .input-action svg {
+  position: absolute;
   width: 20px;
   height: 20px;
+  transition:
+    opacity 160ms ease,
+    transform 200ms ease;
+}
+
+.input-action .icon-hide {
+  opacity: 0;
+  transform: scale(0.65) rotate(-35deg);
+}
+
+.input-action.is-on .icon-show {
+  opacity: 0;
+  transform: scale(0.65) rotate(35deg);
+}
+
+.input-action.is-on .icon-hide {
+  opacity: 1;
+  transform: scale(1) rotate(0);
 }
 
 .field-hint {
@@ -255,8 +287,16 @@ main {
   color: var(--ink);
   font-size: 0.82rem;
   text-decoration-color: var(--blue);
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+  transition:
+    color 160ms ease,
+    text-decoration-color 160ms ease;
+}
+
+.text-link:hover {
+  color: var(--blue-ink);
+  text-decoration-color: var(--blue-ink);
 }
 
 .button-primary {
