@@ -81,9 +81,24 @@ input {
 }
 
 .brand-name {
+  display: inline-flex;
+  align-items: baseline;
   font-weight: 800;
-  font-size: 1.05rem;
-  letter-spacing: -0.03em;
+  font-size: 1.08rem;
+  letter-spacing: -0.045em;
+}
+
+.brand-name__q {
+  color: var(--blue-ink);
+}
+
+.brand-name__dot {
+  width: 5px;
+  height: 5px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--coral);
+  transform: translateY(-1px);
 }
 
 .site-nav {
