@@ -26,7 +26,7 @@ npm run lighthouse             # Lighthouse CI budgets against the built app
 
 ## Cloudflare Workers Static Assets and Sentry
 
-`.github/workflows/web.yml` verifies PRs and pushes, then deploys `main` to the `clinicq-web`
+`.github/workflows/web.yml` verifies PRs and pushes, then deploys `main` to the `web`
 Worker (Workers Static Assets, configured in `wrangler.jsonc`) and uploads source maps to
 Sentry before deleting the `.map` files from the deploy. `_headers` and `_redirects` are
 served natively by Workers Static Assets.
@@ -37,5 +37,5 @@ Repository/environment setup:
   `SENTRY_ORG`, `SENTRY_PROJECT`.
 - Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SENTRY_AUTH_TOKEN`.
 - The API token needs Account → Workers Scripts → Edit; the Worker is created on first deploy.
-  Site URL is `https://clinicq-web.<account-workers-subdomain>.workers.dev`; set the API's
+  Site URL is `https://web.<account-workers-subdomain>.workers.dev`; set the API's
   `Web__AllowedOrigins` (or local `WEB_ALLOWED_ORIGINS`) to that origin.

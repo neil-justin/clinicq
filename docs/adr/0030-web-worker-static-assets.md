@@ -13,7 +13,7 @@ serve both the static app and a same-origin BFF without Pages Functions.
 
 ## Decision
 
-Deploy the built Angular app as a static-assets-only Cloudflare Worker named `clinicq-web`
+Deploy the built Angular app as a static-assets-only Cloudflare Worker named `web`
 configured in `web/wrangler.jsonc`; CI runs `wrangler deploy`. The auth BFF planned for
 `m16l5`/`m16l8` will be added to the same Worker.
 

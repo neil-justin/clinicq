@@ -80,7 +80,7 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
   `401 unauthenticated`, call refresh once; if refresh fails, clear the session and return
   to login. Do not retry the same refresh token after a failure.
 - Web uses a same-origin Backend-for-Frontend (BFF), implemented in the Angular host Worker
-  (`clinicq-web`), as the OAuth confidential client (Authorization Code + PKCE). The BFF holds the
+  (`web`), as the OAuth confidential client (Authorization Code + PKCE). The BFF holds the
   access, refresh and ID tokens server-side in a session store and attaches the Bearer token
   when proxying allowlisted API requests. The browser gets only an `HttpOnly`, `Secure`,
   `SameSite=Strict` session cookie (`SameSite=Lax` only if a redirect flow requires it) and
