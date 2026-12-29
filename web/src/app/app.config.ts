@@ -3,6 +3,7 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { API_BASE_URL } from './core/api/api-base-url';
 import { apiBaseUrlInterceptor } from './core/api/api-base-url.interceptor';
+import { authInterceptor } from './core/auth/auth.interceptor';
 import { RUNTIME_CONFIG, readRuntimeConfig } from './core/config/runtime-config';
 import { routes } from './app.routes';
 
@@ -11,7 +12,7 @@ const runtimeConfig = readRuntimeConfig();
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(withInterceptors([apiBaseUrlInterceptor])),
+    provideHttpClient(withInterceptors([authInterceptor, apiBaseUrlInterceptor])),
     { provide: RUNTIME_CONFIG, useValue: runtimeConfig },
     { provide: API_BASE_URL, useValue: runtimeConfig.apiBaseUrl },
     provideRouter(

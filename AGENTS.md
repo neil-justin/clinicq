@@ -15,6 +15,7 @@ information in tracked files, prompts, logs, issues, or commits.
 - `docs/ai-use.md` and `docs/checklists/`: AI usage record and project checklists.
 - `docs/change-plan-template.md`: plan and approval record for non-trivial changes.
 - `docs/runbooks/`: operational procedures.
+- `PRODUCT.md`: product direction, visual tokens, brand mark, auth layout and UI copy rules.
 - `.github/workflows/ci.yml`: required checks and deployment gates.
 - This file: working rules for contributors and AI agents.
 

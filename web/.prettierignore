@@ -1,0 +1,5 @@
+src/app/core/api/generated/
+dist/
+coverage/
+playwright-report/
+test-results/

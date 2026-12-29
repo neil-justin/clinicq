@@ -7,7 +7,10 @@ export interface ClinicqRuntimeConfig {
   environment: string;
 }
 
-export const RUNTIME_CONFIG = new InjectionToken<ClinicqRuntimeConfig>('RUNTIME_CONFIG');
+export const RUNTIME_CONFIG = new InjectionToken<ClinicqRuntimeConfig>('RUNTIME_CONFIG', {
+  providedIn: 'root',
+  factory: () => readRuntimeConfig(),
+});
 
 const defaults: ClinicqRuntimeConfig = {
   apiBaseUrl: '',

@@ -54,6 +54,49 @@ describe('ClinicApi', () => {
     });
   });
 
+  it('calls account lifecycle endpoints from the generated client', async () => {
+    const signup = firstValueFrom(
+      api.signup({
+        name: 'Ana Cruz',
+        email: 'ana@example.test',
+        password: 'correct horse battery staple',
+      }),
+    );
+    const signupRequest = http.expectOne('/v1/auth/signup');
+    expect(signupRequest.request.method).toBe('POST');
+    signupRequest.flush({ status: 'verification_sent' }, { status: 202, statusText: 'Accepted' });
+    await expect(signup).resolves.toEqual({ status: 'verification_sent' });
+
+    const verify = firstValueFrom(api.verifyEmail('verify-token'));
+    const verifyRequest = http.expectOne('/v1/auth/verify-email');
+    expect(verifyRequest.request.body).toEqual({ token: 'verify-token' });
+    verifyRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await expect(verify).resolves.toBeUndefined();
+
+    const resend = firstValueFrom(api.resendVerification('ana@example.test'));
+    const resendRequest = http.expectOne('/v1/auth/resend-verification');
+    expect(resendRequest.request.body).toEqual({ email: 'ana@example.test' });
+    resendRequest.flush({ status: 'verification_sent' }, { status: 202, statusText: 'Accepted' });
+    await expect(resend).resolves.toEqual({ status: 'verification_sent' });
+
+    const forgot = firstValueFrom(api.forgotPassword('ana@example.test'));
+    const forgotRequest = http.expectOne('/v1/auth/forgot-password');
+    expect(forgotRequest.request.body).toEqual({ email: 'ana@example.test' });
+    forgotRequest.flush({ status: 'reset_requested' }, { status: 202, statusText: 'Accepted' });
+    await expect(forgot).resolves.toEqual({ status: 'reset_requested' });
+
+    const reset = firstValueFrom(
+      api.resetPassword('reset-token', 'a brand new correct horse phrase'),
+    );
+    const resetRequest = http.expectOne('/v1/auth/reset-password');
+    expect(resetRequest.request.body).toEqual({
+      token: 'reset-token',
+      newPassword: 'a brand new correct horse phrase',
+    });
+    resetRequest.flush(null, { status: 204, statusText: 'No Content' });
+    await expect(reset).resolves.toBeUndefined();
+  });
+
   it('requests paginated patient and staff lists with typed page parameters', async () => {
     const cases: ReadonlyArray<readonly [string, (query: PageQuery) => Observable<unknown>]> = [
       ['/v1/bookings', (query) => api.listBookings(query)],

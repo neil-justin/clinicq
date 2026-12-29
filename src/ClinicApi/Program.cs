@@ -29,6 +29,7 @@ builder.Services.AddSingleton(services => ClinicTime.FromConfiguration(
     services.GetRequiredService<TimeProvider>(),
     services.GetRequiredService<IConfiguration>()));
 builder.Services.AddClinicAuth(builder.Configuration);
+builder.Services.AddClinicGoogleAuth(builder.Configuration, builder.Environment);
 builder.Services.AddClinicResilience(builder.Configuration);
 builder.Services.AddClinicPayments(builder.Configuration, builder.Environment);
 builder.Services.AddClinicResponseCompression();

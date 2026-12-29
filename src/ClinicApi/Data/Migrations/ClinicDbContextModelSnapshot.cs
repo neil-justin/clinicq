@@ -339,6 +339,38 @@ namespace ClinicApi.Data.Migrations
                     b.ToTable("Doctors");
                 });
 
+            modelBuilder.Entity("ClinicApi.Domain.ExternalLogin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProviderSubject")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_ExternalLogins_UserId");
+
+                    b.HasIndex("Provider", "ProviderSubject")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ExternalLogins_Provider_Subject");
+
+                    b.ToTable("ExternalLogins");
+                });
+
             modelBuilder.Entity("ClinicApi.Domain.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -887,6 +919,15 @@ namespace ClinicApi.Data.Migrations
                         .WithMany()
                         .HasForeignKey("PatientId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ClinicApi.Domain.ExternalLogin", b =>
+                {
+                    b.HasOne("ClinicApi.Domain.ClinicUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ClinicApi.Domain.PaymentCancellationIntent", b =>

@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { ClinicApiV1Service } from './generated/clinic-api';
 import type {
+  AccountActionResponse,
   BookingListItemResponse,
   DoctorResponse,
   GetBookingsArchiveJobsParams,
@@ -23,10 +24,15 @@ import type {
   PagedResponseOfSlotListItemResponse,
   PagedResponseOfSlotResponse,
   PagedResponseOfWaitlistResponse,
+  ForgotPasswordRequest,
   PatientResponse,
   ProblemDetails,
+  ResetPasswordRequest,
+  ResendVerificationRequest,
   ServiceResponse,
+  SignupRequest,
   SlotResponse,
+  VerifyEmailRequest,
 } from './generated/models';
 
 export { API_BASE_URL } from './api-base-url';
@@ -202,6 +208,46 @@ export class ClinicApi {
 
   readonly versionNotice = signal<ApiVersionNotice | null>(null);
 
+  signup(request: SignupRequest): Observable<AccountActionResponse> {
+    return this.responseBody(this.generated.postAuthSignup(request, this.responseOptions()));
+  }
+
+  verifyEmail(token: string): Observable<void> {
+    return this.responseVoid(
+      this.generated.postAuthVerifyEmail(
+        { token } satisfies VerifyEmailRequest,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  resendVerification(email: string): Observable<AccountActionResponse> {
+    return this.responseBody(
+      this.generated.postAuthResendVerification(
+        { email } satisfies ResendVerificationRequest,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  forgotPassword(email: string): Observable<AccountActionResponse> {
+    return this.responseBody(
+      this.generated.postAuthForgotPassword(
+        { email } satisfies ForgotPasswordRequest,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  resetPassword(token: string, newPassword: string): Observable<void> {
+    return this.responseVoid(
+      this.generated.postAuthResetPassword(
+        { token, newPassword } satisfies ResetPasswordRequest,
+        this.responseOptions(),
+      ),
+    );
+  }
+
   getDoctors(): Observable<DoctorResponse[]> {
     return this.responseBody(
       this.generated.getDoctors({ headers: this.acceptJson, observe: 'response' }),
@@ -318,6 +364,16 @@ export class ClinicApi {
       map((response) => {
         this.observeVersion(response.headers);
         return response.body as T;
+      }),
+      catchError((error: unknown) => this.fail(error)),
+    );
+  }
+
+  private responseVoid(request: Observable<HttpResponse<unknown>>): Observable<void> {
+    return request.pipe(
+      map((response) => {
+        this.observeVersion(response.headers);
+        return undefined;
       }),
       catchError((error: unknown) => this.fail(error)),
     );

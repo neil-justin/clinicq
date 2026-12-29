@@ -55,6 +55,9 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
 
 ## Tokens and session renewal
 
+- Passwords are stored with the ASP.NET Core Identity `PasswordHasher` (PBKDF2 with a
+  random salt and format version). Signing-key rotation remains an explicit operator
+  action: replacing `Auth:SigningKey` immediately invalidates every existing access token.
 - Login: `POST /v1/auth/token` with `{ "email", "password" }`. The response carries a
   short-lived HMAC access token (`Auth:TokenLifetimeMinutes`, default 15 minutes), its
   `expiresAtUtc`, the `role`, a rotating refresh token `refreshToken`, and
@@ -85,9 +88,20 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
   when proxying allowlisted API requests. The browser gets only an `HttpOnly`, `Secure`,
   `SameSite=Strict` session cookie (`SameSite=Lax` only if a redirect flow requires it) and
   sends a CSRF header on state-changing calls. Never store tokens in `localStorage` or
-  `sessionStorage`. Refresh rotation is single-flight per session; logout calls
-  `POST /v1/auth/revoke` and destroys the BFF session. Implementation and verification live
-  in `m16l5` (login/session/logout) and `m16l8` (renewal/rotation). Android stores its
+  `sessionStorage`. The Worker exposes `/bff/auth/login`, `/bff/auth/logout` and
+  `/bff/session`; `/v1/*` requests proxy to `API_ORIGIN` with the session bearer token,
+  except the BFF-owned token, refresh, revoke and Google routes. Sessions live in a
+  per-session Durable Object (`SESSIONS`). Refresh rotation is single-flight inside that
+  Durable Object and in the local fallback: requests that see an access token within 30
+  seconds of expiry, or a `401` from the API, refresh once, retry once with the new bearer
+  token, and reuse the successor if another request already rotated the session. A rejected
+  refresh deletes the session and returns `401 session_expired` with a cleared cookie.
+  Logout refreshes an expired access token if needed, calls `POST /v1/auth/revoke` with the
+  current token so every refresh family is revoked, and destroys the BFF session. State-
+  changing requests require both a same-origin `Origin` (when sent) and matching
+  `X-CSRF-Token`; the cookie is `__Host-` prefixed, `HttpOnly`, `Secure`, `SameSite=Strict`,
+  `Path=/` with no `Domain`. Implementation and verification live in `m16l5`
+  (login/session/logout) and `m16l8` (renewal/rotation). Android stores its
   refresh token in `flutter_secure_storage` and uses a serialized refresh interceptor so two
   requests do not race the same refresh token.
 - `POST /v1/auth/revoke` with the access token is logout and revoke-all: it bumps the user's
@@ -167,6 +181,47 @@ returns `400 invalid_reset_token`. Incrementing the token version makes access t
 before the reset return `401`.
 The reset writes an `auth.password_reset` audit row without the password or token. Reset
 tokens are deleted when the patient erasure path deletes the user row.
+
+## Continue with Google
+
+`POST /v1/auth/google` accepts `{ "idToken" }`, verifies the Google ID token with cached
+Google JWKS (issuer, web/Android audience allowlist, expiry and `email_verified`), and
+returns the same `TokenResponse` as password login. It looks up a stable Google `sub` in
+`ExternalLogins`: an existing link signs in to its user, an existing verified email is
+linked without creating a second patient, and an existing **unverified** email is rejected
+with `409 email_not_verified` rather than auto-linked. A new Google user creates a verified
+patient. Sign-ins are rate-limited per Google subject (`Auth:Google:LoginRateLimit`, default
+20 per 60 seconds) and audited as `auth.google_signin`. No client secret is used in the web
+client or API.
+
+The web client uses the official Google Identity Services script and posts the ID token to
+the BFF `/bff/auth/google`, which forwards it to the API and stores the returned tokens in
+the server-side session. Setting `WEB_GOOGLE_CLIENT_ID` enables the button; when empty the
+page shows a disabled explanation.
+
+Owner setup (manual):
+
+1. In Google Cloud Console, create an OAuth 2.0 **Web application** client ID. Add authorized
+   JavaScript origins for the local origin (`http://localhost:4200`) and the deployed Worker
+   origin (`https://web.<account-workers-subdomain>.workers.dev`; add a custom domain if used).
+   No client secret is needed for GIS and none is stored in the repo.
+2. Set `WEB_GOOGLE_CLIENT_ID` to that web client ID for the web build.
+3. Set the API `Auth__Google__WebClientId` to the same web client ID. If Android sign-in is
+   added later, create a separate Android OAuth client bound to the package name and SHA-1
+   and set `Auth__Google__AndroidClientId`; the API accepts either allowlisted audience.
+4. Keep `Auth:Google:Mode` at `google` for real JWKS verification. `Auth:Google:Mode=fake`
+   accepts unsigned `fake.<base64url-json>` tokens for tests and is refused unless the
+   environment is `Testing` or `Development`.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `Auth:Google:Mode` | `google` | `google` uses JWKS; `fake` is test/dev only |
+| `Auth:Google:WebClientId` | empty | Allowed web ID token audience |
+| `Auth:Google:AndroidClientId` | empty | Allowed Android ID token audience |
+| `Auth:Google:JwksUrl` | `https://www.googleapis.com/oauth2/v3/certs` | Cached Google signing keys |
+| `Auth:Google:CacheSeconds` | `3600` | JWKS cache lifetime; unknown keys force one refresh |
+| `Auth:Google:TimeoutMs` | `5000` | Per-attempt JWKS fetch timeout |
+| `Auth:Google:LoginRateLimit:PermitLimit` | `20` | Google sign-in attempts per subject per window |
 
 ## Revoke
 

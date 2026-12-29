@@ -84,18 +84,16 @@ jobs:
         working-directory: web
         run: npm ci
 
-      - name: Build Pages output
+      - name: Build worker output
         working-directory: web
         env:
-          WEB_API_BASE_URL: ${{ vars.WEB_API_BASE_URL }}
           WEB_GOOGLE_CLIENT_ID: ${{ vars.WEB_GOOGLE_CLIENT_ID }}
           WEB_SENTRY_DSN: ${{ vars.WEB_SENTRY_DSN }}
           WEB_API_ORIGIN: ${{ vars.WEB_API_ORIGIN }}
           WEB_ENVIRONMENT: production
         run: |
-          test -n "$WEB_API_BASE_URL" || { echo "set WEB_API_BASE_URL"; exit 1; }
           test -n "$WEB_API_ORIGIN" || { echo "set WEB_API_ORIGIN"; exit 1; }
-          npm run build:pages
+          npm run build:web
 
       - name: Upload Sentry source maps
         working-directory: web
@@ -113,7 +111,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WEB_API_ORIGIN: ${{ vars.WEB_API_ORIGIN }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          npm run deploy
+          test -n "$WEB_API_ORIGIN" || { echo "set WEB_API_ORIGIN"; exit 1; }
+          npx wrangler deploy --var API_ORIGIN:"$WEB_API_ORIGIN"

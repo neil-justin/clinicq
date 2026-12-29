@@ -150,6 +150,25 @@ public class OpenApiTests : IClassFixture<ClinicApiFactory>
     }
 
     [Fact]
+    public async Task Document_DescribesGoogleSignInRouteAndRequest()
+    {
+        var client = _factory.CreateClient("Development");
+
+        var response = await client.GetAsync("/openapi/v1.json");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var document = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var paths = document.GetProperty("paths");
+        Assert.True(paths.TryGetProperty("/v1/auth/google", out var googleRoute));
+        var post = googleRoute.GetProperty("post");
+        foreach (var status in new[] { "200", "400", "401", "409", "429", "503" })
+            Assert.True(post.GetProperty("responses").TryGetProperty(status, out _), $"missing {status}");
+        Assert.False(post.TryGetProperty("security", out _));
+        var schema = document.GetProperty("components").GetProperty("schemas").GetProperty("GoogleSignInRequest");
+        Assert.True(schema.GetProperty("properties").TryGetProperty("idToken", out _));
+    }
+
+    [Fact]
     public async Task Document_DescribesRefreshRouteAndTokenResponse()
     {
         var client = _factory.CreateClient("Development");

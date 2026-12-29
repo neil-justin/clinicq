@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { AuthSession } from './core/auth/auth-session';
 
 @Component({
   selector: 'app-root',
@@ -7,4 +8,17 @@ import { RouterLink, RouterOutlet } from '@angular/router';
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class App {}
+export class App {
+  readonly session = inject(AuthSession);
+  private readonly router = inject(Router);
+
+  constructor() {
+    void this.session.ensureLoaded();
+  }
+
+  logout(): void {
+    this.session.logout().subscribe({
+      next: () => void this.router.navigateByUrl('/login'),
+    });
+  }
+}
