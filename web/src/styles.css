@@ -1,1 +1,18 @@
-/* Global styles */
+/* Base document styles only; visual design is not part of the foundation cluster. */
+body {
+  margin: 0;
+  padding: 16px;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+a {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+  padding: 4px 0;
+}
+
+header {
+  margin-bottom: 12px;
+}
