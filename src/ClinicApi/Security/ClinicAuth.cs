@@ -6,6 +6,7 @@ using ClinicApi.Data;
 using ClinicApi.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -180,40 +181,26 @@ public sealed class AuthTokenIssuer
     }
 }
 
+/// <summary>Wraps the ASP.NET Core Identity PBKDF2 password hasher used for stored credentials.</summary>
 public static class PasswordHasher
 {
-    private const int Iterations = 100_000;
-    private const int SaltBytes = 16;
-    private const int HashBytes = 32;
+    private static readonly Microsoft.AspNetCore.Identity.PasswordHasher<ClinicUser> Hasher = new();
+    private static readonly ClinicUser FormatUser = new(Guid.Empty, "", ClinicAuth.PatientRole, null, "");
 
-    public static string Hash(string password)
-    {
-        var salt = RandomNumberGenerator.GetBytes(SaltBytes);
-        var hash = Rfc2898DeriveBytes.Pbkdf2(
-            password, salt, Iterations, HashAlgorithmName.SHA256, HashBytes);
-        return $"pbkdf2-sha256${Iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
-    }
+    public static string Hash(string password) => Hasher.HashPassword(FormatUser, password);
 
     public static bool Verify(string password, string stored)
     {
-        var parts = stored.Split('$');
-        if (parts.Length != 4 || parts[0] != "pbkdf2-sha256" || !int.TryParse(parts[1], out var iterations))
+        if (string.IsNullOrWhiteSpace(stored))
             return false;
-
-        byte[] salt;
-        byte[] expected;
         try
         {
-            salt = Convert.FromBase64String(parts[2]);
-            expected = Convert.FromBase64String(parts[3]);
+            var result = Hasher.VerifyHashedPassword(FormatUser, stored, password);
+            return result is PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded;
         }
-        catch (FormatException)
+        catch (Exception ex) when (ex is FormatException or ArgumentException or CryptographicException)
         {
             return false;
         }
-
-        var actual = Rfc2898DeriveBytes.Pbkdf2(
-            password, salt, iterations, HashAlgorithmName.SHA256, expected.Length);
-        return CryptographicOperations.FixedTimeEquals(actual, expected);
     }
 }

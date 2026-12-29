@@ -55,6 +55,9 @@ Follow these steps in order. Use Resend's HTTP API in local, staging and product
 
 ## Tokens and session renewal
 
+- Passwords are stored with the ASP.NET Core Identity `PasswordHasher` (PBKDF2 with a
+  random salt and format version). Signing-key rotation remains an explicit operator
+  action: replacing `Auth:SigningKey` immediately invalidates every existing access token.
 - Login: `POST /v1/auth/token` with `{ "email", "password" }`. The response carries a
   short-lived HMAC access token (`Auth:TokenLifetimeMinutes`, default 15 minutes), its
   `expiresAtUtc`, the `role`, a rotating refresh token `refreshToken`, and
