@@ -58,7 +58,9 @@ The public edge is a Cloudflare Worker config in `cloudflare/wrangler.jsonc`, de
 free `workers.dev` subdomain at `https://clinicq-api-edge.clinicq.workers.dev`. It forwards to
 `https://clinic-booking-api-q5yu.onrender.com`, caches only successful GET/HEAD `/v1/slots`
 responses, and forces `Cache-Control: no-store` on every other response so Workers Cache cannot
-store health, docs, auth, or booking traffic.
+store health, docs, auth, or booking traffic. Staging uses the same worker code with
+`cloudflare/wrangler.staging.jsonc` at `https://clinicq-api-edge-staging.clinicq.workers.dev`,
+forwarding to `https://clinic-booking-api-staging.onrender.com`.
 
 Workers Cache is enabled in Wrangler and honours `CDN-Cache-Control`. The edge fresh window is
 `max-age=5` with no `stale-while-revalidate`, so a Redis version bump is not hidden longer than
@@ -73,6 +75,7 @@ Deploy and test the edge:
 ```bash
 node --test cloudflare/worker.test.mjs
 npx wrangler@latest deploy --config cloudflare/wrangler.jsonc
+npx wrangler@latest deploy --config cloudflare/wrangler.staging.jsonc
 ```
 
 ## Limits
