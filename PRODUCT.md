@@ -83,12 +83,12 @@ when the mark changes; do not hand-draw a second variant.
 Selected direction: **Variant A — centered single-column form card** (login, signup,
 verify email, forgot password, reset password) in the Style A palette and type.
 
-- Centered card, `max-width: 600px`, white surface, 1px `--border`, 16px radius,
-  padding `40px 44px 36px`.
-- Serif `h1` in Newsreader 600, `clamp(2.2rem, 4.4vw, 2.8rem)`. Single column. **No eyebrow
+- Centered card, `max-width: 520px`, white surface, 1px `--border`, 16px radius,
+  padding `30px 34px 26px`.
+- Serif `h1` in Newsreader 600, `clamp(1.85rem, 3.6vw, 2.2rem)`. Single column. **No eyebrow
   label and no lead or subtext paragraph under the heading** — keep only labels, short
   hints, errors and links.
-- Icon-led inputs: an icon at the left inside each field, 52px tall, 12px radius, paper
+- Icon-led inputs: an icon at the left inside each field, 46px tall, 12px radius, paper
   fill with 1px border; invalid fields use a 2px coral border. Password has a show/hide
   eye toggle with accessible label.
 - Primary action is the full-width blue button with white Inter 600 label; Google sign-in
@@ -98,8 +98,8 @@ verify email, forgot password, reset password) in the Style A palette and type.
 - Divider text is a small sentence-case `or` between rules in Public Sans.
 - Card footer sits outside the card: `© 2026 Clinicq` on the left, Privacy and Terms
   links on the right. No extra marketing copy.
-- Mobile (below 760px): card padding reduces to `26px 20px 24px`, radius 16px, heading
-  2.1rem; layout stays single column.
+- Mobile (below 760px): card padding reduces to `22px 18px 20px`, radius 16px, heading
+  1.7rem; layout stays single column.
 
 ## Component and context rules
 

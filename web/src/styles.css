@@ -191,22 +191,22 @@ main {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 24px 16px 20px;
+  padding: 16px 16px 12px;
 }
 
 .auth-card {
   width: 100%;
-  max-width: 600px;
-  padding: 40px 44px 36px;
+  max-width: 520px;
+  padding: 30px 34px 26px;
   background: var(--white);
   border: 1px solid var(--border);
   border-radius: 16px;
 }
 
 .auth-card h1 {
-  margin: 0 0 28px;
+  margin: 0 0 22px;
   font-family: var(--font-display);
-  font-size: clamp(2.2rem, 4.4vw, 2.8rem);
+  font-size: clamp(1.85rem, 3.6vw, 2.2rem);
   font-weight: 600;
   line-height: 1.08;
   letter-spacing: -0.01em;
@@ -214,7 +214,7 @@ main {
 
 .auth-form {
   display: grid;
-  gap: 16px;
+  gap: 14px;
 }
 
 .field {
@@ -240,12 +240,13 @@ main {
 
 .input-wrap input {
   width: 100%;
-  min-height: 52px;
-  padding: 0 52px 0 44px;
+  min-height: 46px;
+  padding: 0 48px 0 42px;
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--border);
   border-radius: 12px;
+  font-size: 0.92rem;
 }
 
 .input-wrap input::placeholder {
@@ -259,10 +260,10 @@ main {
 
 .input-icon {
   position: absolute;
-  left: 16px;
+  left: 14px;
   top: 50%;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   display: inline-flex;
   transform: translateY(-50%);
   color: var(--muted);
@@ -276,10 +277,10 @@ main {
 
 .input-action {
   position: absolute;
-  right: 4px;
+  right: 2px;
   top: 50%;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -307,8 +308,8 @@ main {
 
 .input-action svg {
   position: absolute;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   transition:
     opacity 160ms ease,
     transform 200ms ease;
@@ -345,7 +346,7 @@ main {
 
 .text-link {
   color: var(--blue-ink);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
   text-decoration-color: var(--blue-ink);
   text-decoration-thickness: 1px;
@@ -364,10 +365,10 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 52px;
-  padding: 10px 18px;
+  min-height: 46px;
+  padding: 8px 16px;
   font-family: var(--font-money);
-  font-size: 0.94rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--white);
   background: var(--blue);
@@ -390,7 +391,7 @@ main {
 .google-signin {
   position: relative;
   width: 100%;
-  min-height: 52px;
+  min-height: 46px;
 }
 
 .google-visual {
@@ -414,9 +415,9 @@ main {
   justify-content: center;
   gap: 10px;
   width: 100%;
-  min-height: 52px;
-  padding: 10px 18px;
-  font-size: 0.94rem;
+  min-height: 46px;
+  padding: 8px 16px;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--ink);
   background: var(--white);
@@ -487,8 +488,8 @@ main {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 20px 0 16px;
-  font-size: 0.8rem;
+  margin: 14px 0 10px;
+  font-size: 0.78rem;
   color: var(--muted);
 }
 
@@ -503,30 +504,31 @@ main {
 .google-button {
   display: flex;
   width: 100%;
-  min-height: 52px;
+  min-height: 46px;
   align-items: center;
   justify-content: center;
 }
 
 .auth-switch {
-  margin: 20px 0 0;
+  margin: 14px 0 0;
   text-align: center;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
 .auth-actions {
   display: grid;
-  gap: 12px;
-  margin-top: 8px;
+  gap: 10px;
+  margin-top: 6px;
 }
 
 .auth-status {
-  margin: 0 0 16px;
-  padding: 12px 14px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
   background: var(--pale);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
+  font-size: 0.92rem;
 }
 
 .auth-status p {
@@ -539,8 +541,8 @@ main {
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  max-width: 600px;
-  margin-top: 24px;
+  max-width: 520px;
+  margin-top: 14px;
   padding: 0 8px;
   font-size: 0.72rem;
   color: var(--muted);
@@ -572,13 +574,13 @@ main {
   }
 
   .auth-card {
-    padding: 26px 20px 24px;
+    padding: 22px 18px 20px;
     border-radius: 16px;
   }
 
   .auth-card h1 {
-    margin-bottom: 22px;
-    font-size: 2.1rem;
+    margin-bottom: 18px;
+    font-size: 1.7rem;
   }
 
   .auth-footer {
