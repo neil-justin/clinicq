@@ -154,13 +154,11 @@ public sealed class FakePaymentProvider(IOptions<PaymentsOptions> options) : IPa
     public string CreateWebhookSignatureHeader(
         byte[] rawBody,
         DateTimeOffset timestamp,
-        string? secret = null,
-        bool livemode = false) =>
+        string? secret = null) =>
         PaymentWebhookSignature.Header(
             secret ?? _options.WebhookSecret,
             timestamp.ToUnixTimeSeconds(),
-            rawBody,
-            livemode);
+            rawBody);
 
     private void ThrowIfFailureRequested()
     {

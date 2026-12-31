@@ -32,7 +32,7 @@ Scope: `POST /v1/payments/checkout`, `GET /v1/payments/{id}`,
 | Two requests race on the same booking or payment | Serializable transactions with advisory locks serialize checkout per booking and confirmation/refund per payment. Unique indexes enforce one active payment per booking and one idempotency key. |
 | Ledger is edited or deleted | A database trigger rejects `UPDATE` and `DELETE` on `PaymentLedgerEntries`. |
 | Sensitive data leaks through logs or errors | Errors use generic problem codes; audit details hold identifiers and amounts only, with no patient name or email. |
-| Forged, altered, or old webhook | Raw-body HMAC-SHA256 verification of `Paymongo-Signature` before parsing, test/live signature split, timestamp freshness window, constant-time compare, and a `livemode` guard; invalid signatures return `401`. |
+| Forged, altered, or old webhook | Raw-body HMAC-SHA256 verification of `Stripe-Signature` before parsing, timestamp freshness window, constant-time compare, and a `livemode` guard; invalid signatures return `401`. |
 | Duplicate, replayed, or unknown webhook event | Unique `(Provider, EventId)` dedupe returns `2xx` without reprocessing; duplicate ledger refunds are prevented by a unique provider refund reference; unknown event types return `2xx` and have no side effects. |
 | Out-of-order or conflicting webhook events | Events apply only through the payment state machine under the payment lock; events whose payment is not ready are deferred, and events that conflict with local state are parked in dead-letter state and surfaced by the drift metric instead of overwriting money records. |
 | Anyone replays a dead-lettered event | Dead-letter replay requires the staff policy. |

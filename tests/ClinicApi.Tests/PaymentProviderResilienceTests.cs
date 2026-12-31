@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using System.Text.Json;
 using ClinicApi.Domain;
 using ClinicApi.Payments;
 using Microsoft.Extensions.Configuration;
@@ -30,6 +29,7 @@ public class PaymentProviderResilienceTests
         var session = await CreateSessionAsync(services);
 
         Assert.Equal("cs_test_1", session.ProviderSessionId);
+        Assert.Equal("https://checkout.stripe.test/cs_test_1", session.CheckoutUrl);
         Assert.Equal(3, handler.Calls);
     }
 
@@ -78,7 +78,7 @@ public class PaymentProviderResilienceTests
     }
 
     [Fact]
-    public async Task CreateSession_PutsPerSessionPaymentIdInReturnUrls()
+    public async Task CreateSession_SendsStripeFormAndHeadersWithReturnPaymentIds()
     {
         var handler = new StubHandler((_, _) => Task.FromResult(CheckoutResponse()));
         using var services = BuildProvider(handler, maxRetryAttempts: 1);
@@ -86,20 +86,81 @@ public class PaymentProviderResilienceTests
 
         await CreateSessionAsync(services, payment);
 
-        using var document = JsonDocument.Parse(handler.Bodies.Single());
-        var attributes = document.RootElement
-            .GetProperty("data")
-            .GetProperty("attributes");
-        Assert.Equal(
-            $"http://localhost/return?paymentId={payment.Id}",
-            attributes.GetProperty("success_url").GetString());
-        Assert.Equal(
-            $"http://localhost/cancel?paymentId={payment.Id}",
-            attributes.GetProperty("cancel_url").GetString());
+        var request = handler.Requests.Single();
+        Assert.Equal("POST", request.Method);
+        Assert.Equal("/v1/checkout/sessions", request.Path);
+        Assert.Equal("Bearer sk_test_dummy", request.Authorization);
+        Assert.Equal("checkout-key", request.IdempotencyKey);
+        var form = ParseForm(request.Body!);
+        Assert.Equal("payment", form["mode"]);
+        Assert.Equal($"http://localhost/return?paymentId={payment.Id}", form["success_url"]);
+        Assert.Equal($"http://localhost/cancel?paymentId={payment.Id}", form["cancel_url"]);
+        Assert.Equal("50000", form["line_items[0][price_data][unit_amount]"]);
+        Assert.Equal("php", form["line_items[0][price_data][currency]"]);
+        Assert.Equal("Booking deposit", form["line_items[0][price_data][product_data][name]"]);
+        Assert.Equal(payment.Id.ToString(), form["metadata[paymentId]"]);
+        Assert.Equal(payment.BookingId.ToString(), form["metadata[bookingId]"]);
     }
 
     [Fact]
-    public void PaymentConfiguration_RejectsRelativeReturnUrlForPayMongo()
+    public async Task GetSession_ParsesPaidExpiredAndPendingStates()
+    {
+        var handler = new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/cs_test_paid", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(
+                    """{"id":"cs_test_paid","status":"complete","payment_status":"paid","payment_intent":"pi_test_1","amount_total":50000}"""));
+            if (path.EndsWith("/cs_test_expired", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(
+                    """{"id":"cs_test_expired","status":"expired","payment_status":"unpaid"}"""));
+            return Task.FromResult(JsonResponse(
+                """{"id":"cs_test_open","status":"open","payment_status":"unpaid"}"""));
+        });
+        using var services = BuildProvider(handler, maxRetryAttempts: 1);
+        using var scope = services.CreateScope();
+        var provider = scope.ServiceProvider.GetRequiredService<IPaymentProvider>();
+
+        var paid = await provider.GetSessionAsync("cs_test_paid", CancellationToken.None);
+        var expired = await provider.GetSessionAsync("cs_test_expired", CancellationToken.None);
+        var pending = await provider.GetSessionAsync("cs_test_open", CancellationToken.None);
+
+        Assert.Equal(PaymentStatus.Paid, paid.Status);
+        Assert.Equal("pi_test_1", paid.ProviderPaymentId);
+        Assert.Equal(50000, paid.PaidAmountCentavos);
+        Assert.Equal(PaymentStatus.Expired, expired.Status);
+        Assert.Equal(PaymentStatus.Pending, pending.Status);
+        Assert.All(handler.Requests, request =>
+        {
+            Assert.Equal("GET", request.Method);
+            Assert.Equal("Bearer sk_test_dummy", request.Authorization);
+        });
+    }
+
+    [Fact]
+    public async Task Refund_SendsPaymentIntentAmountAndIdempotencyKey()
+    {
+        var handler = new StubHandler((_, _) => Task.FromResult(JsonResponse(
+            """{"id":"re_test_1","status":"succeeded"}""")));
+        using var services = BuildProvider(handler, maxRetryAttempts: 1);
+        using var scope = services.CreateScope();
+        var provider = scope.ServiceProvider.GetRequiredService<IPaymentProvider>();
+
+        var refund = await provider.RefundAsync("pi_test_1", 10000, "refund-key", CancellationToken.None);
+
+        Assert.Equal("re_test_1", refund.ProviderRefundId);
+        var request = handler.Requests.Single();
+        Assert.Equal("POST", request.Method);
+        Assert.Equal("/v1/refunds", request.Path);
+        Assert.Equal("Bearer sk_test_dummy", request.Authorization);
+        Assert.Equal("refund-key", request.IdempotencyKey);
+        var form = ParseForm(request.Body!);
+        Assert.Equal("pi_test_1", form["payment_intent"]);
+        Assert.Equal("10000", form["amount"]);
+    }
+
+    [Fact]
+    public void PaymentConfiguration_RejectsRelativeReturnUrlForStripe()
     {
         var configuration = Configuration(new Dictionary<string, string?>
         {
@@ -126,6 +187,20 @@ public class PaymentProviderResilienceTests
         var configuration = Configuration();
 
         new ServiceCollection().AddClinicPayments(configuration, new StubEnvironment("Development"));
+    }
+
+    [Fact]
+    public void PaymentConfiguration_RejectsUnsupportedProvider()
+    {
+        var configuration = Configuration(new Dictionary<string, string?>
+        {
+            ["Payments:Provider"] = "unknown",
+        });
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new ServiceCollection().AddClinicPayments(configuration));
+
+        Assert.Contains("Use 'fake' or 'stripe'", exception.Message);
     }
 
     private static async Task<CheckoutSession> CreateSessionAsync(
@@ -166,7 +241,7 @@ public class PaymentProviderResilienceTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddClinicPayments(configuration);
-        services.AddHttpClient<PayMongoProvider>()
+        services.AddHttpClient<StripeProvider>()
             .ConfigurePrimaryHttpMessageHandler(() => handler);
         return services.BuildServiceProvider();
     }
@@ -175,8 +250,8 @@ public class PaymentProviderResilienceTests
     {
         var values = new Dictionary<string, string?>
         {
-            ["Payments:Provider"] = "paymongo",
-            ["Payments:BaseUrl"] = "http://paymongo.test/",
+            ["Payments:Provider"] = "stripe",
+            ["Payments:BaseUrl"] = "http://stripe.test/",
             ["Payments:SecretKey"] = "sk_test_dummy",
             ["Payments:SuccessUrl"] = "http://localhost/return",
             ["Payments:CancelUrl"] = "http://localhost/cancel",
@@ -198,16 +273,31 @@ public class PaymentProviderResilienceTests
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
     }
 
-    private static HttpResponseMessage CheckoutResponse() =>
+    private static HttpResponseMessage CheckoutResponse() => JsonResponse(
+        """{"id":"cs_test_1","url":"https://checkout.stripe.test/cs_test_1"}""");
+
+    private static HttpResponseMessage JsonResponse(string json) =>
         new(HttpStatusCode.OK)
         {
-            Content = new StringContent(
-                """
-                {"data":{"id":"cs_test_1","attributes":{"checkout_url":"https://checkout.test/cs_test_1"}}}
-                """,
-                Encoding.UTF8,
-                "application/json"),
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
         };
+
+    private static Dictionary<string, string> ParseForm(string body) =>
+        body.Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => part.Split('=', 2))
+            .ToDictionary(
+                pair => Decode(pair[0]),
+                pair => pair.Length > 1 ? Decode(pair[1]) : "");
+
+    private static string Decode(string value) =>
+        Uri.UnescapeDataString(value.Replace('+', ' '));
+
+    private sealed record CapturedRequest(
+        string Method,
+        string Path,
+        string? Authorization,
+        string? IdempotencyKey,
+        string? Body);
 
     private sealed class StubHandler(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler)
@@ -215,15 +305,24 @@ public class PaymentProviderResilienceTests
     {
         public int Calls { get; private set; }
 
-        public List<string> Bodies { get; } = [];
+        public List<CapturedRequest> Requests { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             Calls++;
-            if (request.Content is not null)
-                Bodies.Add(await request.Content.ReadAsStringAsync(cancellationToken));
+            var body = request.Content is null
+                ? null
+                : await request.Content.ReadAsStringAsync(cancellationToken);
+            Requests.Add(new CapturedRequest(
+                request.Method.Method,
+                request.RequestUri!.AbsolutePath,
+                request.Headers.Authorization?.ToString(),
+                request.Headers.TryGetValues("Idempotency-Key", out var keys)
+                    ? keys.SingleOrDefault()
+                    : null,
+                body));
             return await handler(request, cancellationToken);
         }
     }

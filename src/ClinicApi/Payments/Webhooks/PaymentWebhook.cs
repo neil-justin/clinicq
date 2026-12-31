@@ -16,12 +16,18 @@ public sealed record ProviderWebhookEvent(
     string? Currency,
     string? RefundStatus);
 
+public static class ProviderWebhookEventTypes
+{
+    public const string PaymentPaid = "payment.paid";
+    public const string RefundUpdated = "refund.updated";
+}
+
 public sealed class PaymentWebhookException(string code, string message) : Exception(message)
 {
     public string Code { get; } = code;
 }
 
-/// <summary>PayMongo raw-body HMAC-SHA256 signature and safe event parsing.</summary>
+/// <summary>Stripe raw-body HMAC-SHA256 signature verification and safe event parsing.</summary>
 public static class PaymentWebhookSignature
 {
     public static string Sign(string secret, long timestamp, ReadOnlySpan<byte> rawBody)
@@ -34,23 +40,17 @@ public static class PaymentWebhookSignature
         return Convert.ToHexStringLower(hmac.ComputeHash(signed));
     }
 
-    public static string Header(string secret, long timestamp, ReadOnlySpan<byte> rawBody, bool livemode = false)
-    {
-        var signature = Sign(secret, timestamp, rawBody);
-        return livemode
-            ? $"t={timestamp},te=,li={signature}"
-            : $"t={timestamp},te={signature},li=";
-    }
+    public static string Header(string secret, long timestamp, ReadOnlySpan<byte> rawBody) =>
+        $"t={timestamp},v1={Sign(secret, timestamp, rawBody)}";
 
     public static bool TryParseHeader(
         string header,
         out long timestamp,
-        out string testSignature,
-        out string liveSignature)
+        out IReadOnlyList<string> signatures)
     {
         timestamp = 0;
-        testSignature = "";
-        liveSignature = "";
+        var found = new List<string>();
+        signatures = found;
         if (string.IsNullOrWhiteSpace(header))
             return false;
 
@@ -69,18 +69,15 @@ public static class PaymentWebhookSignature
                         return false;
                     foundTimestamp = true;
                     break;
-                case "te":
-                    testSignature = value;
+                case "v1":
+                    if (string.IsNullOrWhiteSpace(value))
+                        return false;
+                    found.Add(value);
                     break;
-                case "li":
-                    liveSignature = value;
-                    break;
-                default:
-                    return false;
             }
         }
 
-        return foundTimestamp;
+        return foundTimestamp && found.Count > 0;
     }
 
     public static bool Verify(
@@ -89,13 +86,12 @@ public static class PaymentWebhookSignature
         string secret,
         string? previousSecret,
         DateTimeOffset? previousSecretExpiresAtUtc,
-        bool expectedLivemode,
         DateTimeOffset nowUtc,
         int toleranceSeconds)
     {
         if (string.IsNullOrWhiteSpace(secret))
             return false;
-        if (!TryParseHeader(header, out var timestamp, out var testSignature, out var liveSignature))
+        if (!TryParseHeader(header, out var timestamp, out var signatures))
             return false;
         if (toleranceSeconds < 0)
             return false;
@@ -104,25 +100,33 @@ public static class PaymentWebhookSignature
         if (Math.Abs((nowUtc - eventTime).TotalSeconds) > toleranceSeconds)
             return false;
 
-        var provided = expectedLivemode ? liveSignature : testSignature;
-        if (string.IsNullOrWhiteSpace(provided))
-            return false;
-
-        if (Matches(provided, secret, timestamp, rawBody))
+        if (MatchesAny(signatures, secret, timestamp, rawBody))
             return true;
         if (string.IsNullOrWhiteSpace(previousSecret))
             return false;
         if (previousSecretExpiresAtUtc is { } expires && expires < nowUtc)
             return false;
-        return Matches(provided, previousSecret, timestamp, rawBody);
+        return MatchesAny(signatures, previousSecret, timestamp, rawBody);
     }
 
-    private static bool Matches(string provided, string secret, long timestamp, ReadOnlySpan<byte> rawBody)
+    private static bool MatchesAny(
+        IReadOnlyList<string> provided,
+        string secret,
+        long timestamp,
+        ReadOnlySpan<byte> rawBody)
     {
         var computed = Encoding.UTF8.GetBytes(Sign(secret, timestamp, rawBody));
-        var candidate = Encoding.UTF8.GetBytes(provided.Trim().ToLowerInvariant());
-        return candidate.Length == computed.Length
-            && CryptographicOperations.FixedTimeEquals(candidate, computed);
+        foreach (var signature in provided)
+        {
+            var candidate = Encoding.UTF8.GetBytes(signature.Trim().ToLowerInvariant());
+            if (candidate.Length == computed.Length
+                && CryptographicOperations.FixedTimeEquals(candidate, computed))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 
@@ -140,7 +144,6 @@ public static class PaymentWebhookVerifier
                 options.WebhookSecret,
                 options.WebhookPreviousSecret,
                 ParsePreviousExpiry(options),
-                options.WebhookLivemode,
                 nowUtc,
                 options.WebhookTimestampToleranceSeconds))
         {
@@ -183,37 +186,45 @@ public static class PaymentWebhookVerifier
         {
             using var document = JsonDocument.Parse(rawBody);
             var root = document.RootElement;
-            if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)
+            if (root.ValueKind != JsonValueKind.Object)
                 throw InvalidPayload();
-            var eventId = data.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
+            var eventId = root.TryGetProperty("id", out var idElement) && idElement.ValueKind == JsonValueKind.String
+                ? idElement.GetString()
+                : null;
             if (string.IsNullOrWhiteSpace(eventId))
                 throw InvalidPayload();
-            if (!data.TryGetProperty("attributes", out var attributes) ||
-                attributes.ValueKind != JsonValueKind.Object ||
-                !attributes.TryGetProperty("type", out var typeElement) ||
-                typeElement.ValueKind != JsonValueKind.String)
-            {
+            var type = root.TryGetProperty("type", out var typeElement) && typeElement.ValueKind == JsonValueKind.String
+                ? typeElement.GetString() ?? ""
+                : "";
+            if (string.IsNullOrWhiteSpace(type))
                 throw InvalidPayload();
-            }
-
-            var type = typeElement.GetString() ?? "";
-            if (!attributes.TryGetProperty("livemode", out var livemodeElement) ||
+            if (!root.TryGetProperty("livemode", out var livemodeElement) ||
                 livemodeElement.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
             {
                 throw InvalidPayload();
             }
 
             var livemode = livemodeElement.GetBoolean();
-            if (!attributes.TryGetProperty("data", out var resource) ||
+            if (!root.TryGetProperty("data", out var data) ||
+                data.ValueKind != JsonValueKind.Object ||
+                !data.TryGetProperty("object", out var resource) ||
                 resource.ValueKind != JsonValueKind.Object)
             {
-                return new ProviderWebhookEvent(eventId, type, livemode, null, null, null, null, null, null);
+                throw InvalidPayload();
             }
 
-            if (type == "checkout_session.payment.paid")
-                return ParseCheckoutSessionPaid(eventId, type, livemode, resource);
-            if (type == "payment.refund.updated")
-                return ParseRefund(eventId, type, livemode, resource);
+            if (type is "checkout.session.completed" or "checkout.session.async_payment_succeeded")
+            {
+                var paymentStatus = resource.TryGetProperty("payment_status", out var statusElement)
+                    ? statusElement.GetString()
+                    : null;
+                if (!string.Equals(paymentStatus, "paid", StringComparison.OrdinalIgnoreCase))
+                    return new ProviderWebhookEvent(eventId, type, livemode, null, null, null, null, null, null);
+                return ParseCheckoutSessionPaid(eventId, livemode, resource);
+            }
+
+            if (type is "refund.created" or "refund.updated" or "refund.failed")
+                return ParseRefund(eventId, livemode, resource);
 
             return new ProviderWebhookEvent(eventId, type, livemode, null, null, null, null, null, null);
         }
@@ -224,89 +235,81 @@ public static class PaymentWebhookVerifier
     }
 
     private static ProviderWebhookEvent ParseCheckoutSessionPaid(
-        string eventId, string type, bool livemode, JsonElement resource)
+        string eventId, bool livemode, JsonElement session)
     {
-        var sessionId = resource.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
-        if (string.IsNullOrWhiteSpace(sessionId) ||
-            !resource.TryGetProperty("attributes", out var attributes) ||
-            attributes.ValueKind != JsonValueKind.Object ||
-            !attributes.TryGetProperty("payments", out var payments) ||
-            payments.ValueKind != JsonValueKind.Array)
-        {
-            throw InvalidPayload();
-        }
-
-        foreach (var payment in payments.EnumerateArray())
-        {
-            if (payment.ValueKind != JsonValueKind.Object ||
-                !payment.TryGetProperty("attributes", out var paymentAttributes) ||
-                paymentAttributes.ValueKind != JsonValueKind.Object ||
-                !paymentAttributes.TryGetProperty("status", out var statusElement) ||
-                !string.Equals(statusElement.GetString(), "paid", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var paymentId = payment.TryGetProperty("id", out var paymentIdElement)
-                ? paymentIdElement.GetString()
+        var sessionId = session.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
+        var paymentIntent = session.TryGetProperty("payment_intent", out var intentElement) &&
+            intentElement.ValueKind == JsonValueKind.String
+                ? intentElement.GetString()
                 : null;
-            var amount = paymentAttributes.TryGetProperty("amount", out var amountElement) &&
-                amountElement.TryGetInt64(out var parsedAmount)
-                    ? parsedAmount
-                    : (long?)null;
-            var currency = paymentAttributes.TryGetProperty("currency", out var currencyElement)
-                ? currencyElement.GetString()
-                : null;
-            return new ProviderWebhookEvent(
-                eventId,
-                type,
-                livemode,
-                sessionId,
-                paymentId,
-                null,
-                amount,
-                currency,
-                null);
-        }
-
-        throw InvalidPayload();
-    }
-
-    private static ProviderWebhookEvent ParseRefund(
-        string eventId, string type, bool livemode, JsonElement resource)
-    {
-        var refundId = resource.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
-        if (string.IsNullOrWhiteSpace(refundId) ||
-            !resource.TryGetProperty("attributes", out var attributes) ||
-            attributes.ValueKind != JsonValueKind.Object)
-        {
-            throw InvalidPayload();
-        }
-
-        var paymentId = attributes.TryGetProperty("payment_id", out var paymentElement)
-            ? paymentElement.GetString()
-            : null;
-        var amount = attributes.TryGetProperty("amount", out var amountElement) &&
+        var amount = session.TryGetProperty("amount_total", out var amountElement) &&
+            amountElement.ValueKind == JsonValueKind.Number &&
             amountElement.TryGetInt64(out var parsedAmount)
                 ? parsedAmount
                 : (long?)null;
-        var currency = attributes.TryGetProperty("currency", out var currencyElement)
-            ? currencyElement.GetString()
-            : null;
-        var status = attributes.TryGetProperty("status", out var statusElement)
-            ? statusElement.GetString()
-            : null;
-        if (string.IsNullOrWhiteSpace(paymentId))
+        var currency = session.TryGetProperty("currency", out var currencyElement) &&
+            currencyElement.ValueKind == JsonValueKind.String
+                ? currencyElement.GetString()
+                : null;
+        if (string.IsNullOrWhiteSpace(sessionId) ||
+            string.IsNullOrWhiteSpace(paymentIntent) ||
+            amount is null or <= 0 ||
+            string.IsNullOrWhiteSpace(currency))
+        {
             throw InvalidPayload();
+        }
+
         return new ProviderWebhookEvent(
             eventId,
-            type,
+            ProviderWebhookEventTypes.PaymentPaid,
+            livemode,
+            sessionId,
+            paymentIntent,
+            null,
+            amount,
+            currency.ToUpperInvariant(),
+            null);
+    }
+
+    private static ProviderWebhookEvent ParseRefund(
+        string eventId, bool livemode, JsonElement refund)
+    {
+        var refundId = refund.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
+        var paymentIntent = refund.TryGetProperty("payment_intent", out var intentElement) &&
+            intentElement.ValueKind == JsonValueKind.String
+                ? intentElement.GetString()
+                : null;
+        var amount = refund.TryGetProperty("amount", out var amountElement) &&
+            amountElement.ValueKind == JsonValueKind.Number &&
+            amountElement.TryGetInt64(out var parsedAmount)
+                ? parsedAmount
+                : (long?)null;
+        var currency = refund.TryGetProperty("currency", out var currencyElement) &&
+            currencyElement.ValueKind == JsonValueKind.String
+                ? currencyElement.GetString()
+                : null;
+        var status = refund.TryGetProperty("status", out var statusElement) &&
+            statusElement.ValueKind == JsonValueKind.String
+                ? statusElement.GetString()
+                : null;
+        if (string.IsNullOrWhiteSpace(refundId) ||
+            string.IsNullOrWhiteSpace(paymentIntent) ||
+            amount is null or <= 0 ||
+            string.IsNullOrWhiteSpace(currency) ||
+            string.IsNullOrWhiteSpace(status))
+        {
+            throw InvalidPayload();
+        }
+
+        return new ProviderWebhookEvent(
+            eventId,
+            ProviderWebhookEventTypes.RefundUpdated,
             livemode,
             null,
-            paymentId,
+            paymentIntent,
             refundId,
             amount,
-            currency,
+            currency.ToUpperInvariant(),
             status);
     }
 

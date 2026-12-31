@@ -32,7 +32,7 @@ services:
       - key: Groq__ApiKey
         sync: false
       - key: Payments__Provider
-        # keep fake until the web client has public return URLs
+        # keep fake until Stripe keys and the webhook endpoint are configured
         value: fake
       - key: Payments__SecretKey
         sync: false

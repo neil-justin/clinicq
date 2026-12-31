@@ -6,7 +6,7 @@ public sealed class PaymentsOptions
 {
     public string Provider { get; set; } = "fake";
     public bool FakeAutoConfirm { get; set; }
-    public string BaseUrl { get; set; } = "https://api.paymongo.com/";
+    public string BaseUrl { get; set; } = "https://api.stripe.com/";
     public string SecretKey { get; set; } = "";
     public long DepositCentavos { get; set; } = 50000;
     public string Currency { get; set; } = Money.Php;

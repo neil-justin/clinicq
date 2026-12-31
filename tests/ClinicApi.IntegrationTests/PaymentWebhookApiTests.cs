@@ -99,18 +99,10 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
         var payment = await CreatePendingPaymentAsync();
         var body = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            data = new
-            {
-                id = "evt_unknown_1",
-                type = "event",
-                attributes = new
-                {
-                    type = "some.unknown.event",
-                    livemode = false,
-                    created_at = 1700000000,
-                    data = new { },
-                },
-            },
+            id = "evt_unknown_1",
+            type = "some.unknown.event",
+            livemode = false,
+            data = new { @object = new { id = "obj_unknown" } },
         });
 
         var response = await PostWebhookAsync(_factory.CreateClient(), body);
@@ -348,7 +340,7 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
             Content = new ByteArrayContent(body),
         };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        request.Headers.Add("Paymongo-Signature", header);
+        request.Headers.Add("Stripe-Signature", header);
         return await client.SendAsync(request);
     }
 
@@ -393,35 +385,21 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
         string paymentId,
         long amount,
         bool livemode = false,
-        string currency = "PHP") =>
+        string currency = "php") =>
         JsonSerializer.SerializeToUtf8Bytes(new
         {
+            id = eventId,
+            type = "checkout.session.completed",
+            livemode,
             data = new
             {
-                id = eventId,
-                type = "event",
-                attributes = new
+                @object = new
                 {
-                    type = "checkout_session.payment.paid",
-                    livemode,
-                    created_at = 1700000000,
-                    data = new
-                    {
-                        id = sessionId,
-                        type = "checkout_session",
-                        attributes = new
-                        {
-                            payments = new object[]
-                            {
-                                new
-                                {
-                                    id = paymentId,
-                                    type = "payment",
-                                    attributes = new { amount, currency, status = "paid" },
-                                },
-                            },
-                        },
-                    },
+                    id = sessionId,
+                    payment_status = "paid",
+                    payment_intent = paymentId,
+                    amount_total = amount,
+                    currency,
                 },
             },
         });
@@ -435,27 +413,18 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
         bool livemode = false) =>
         JsonSerializer.SerializeToUtf8Bytes(new
         {
+            id = eventId,
+            type = "refund.updated",
+            livemode,
             data = new
             {
-                id = eventId,
-                type = "event",
-                attributes = new
+                @object = new
                 {
-                    type = "payment.refund.updated",
-                    livemode,
-                    created_at = 1700000000,
-                    data = new
-                    {
-                        id = refundId,
-                        type = "refund",
-                        attributes = new
-                        {
-                            payment_id = paymentId,
-                            amount,
-                            currency = "PHP",
-                            status,
-                        },
-                    },
+                    id = refundId,
+                    payment_intent = paymentId,
+                    amount,
+                    currency = "php",
+                    status,
                 },
             },
         });

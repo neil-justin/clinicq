@@ -579,7 +579,7 @@ internal static class PaymentEndpoints
             return Problem(400, "invalid_webhook_body", "The webhook body could not be read.");
         }
 
-        var signature = request.Headers["Paymongo-Signature"].ToString();
+        var signature = request.Headers["Stripe-Signature"].ToString();
         ProviderWebhookEvent webhookEvent;
         try
         {

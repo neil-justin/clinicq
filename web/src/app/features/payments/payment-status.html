@@ -1,7 +1,7 @@
 <section class="patient-page patient-page--narrow" aria-labelledby="status-heading">
   <header class="page-head">
     <h1 id="status-heading">Payment status</h1>
-    <p class="page-intro">Track your booking deposit after returning from PayMongo.</p>
+    <p class="page-intro">Track your booking deposit after returning from checkout.</p>
   </header>
 
   @if (loading()) {
@@ -61,7 +61,7 @@
       } @else if (status === 'pending') {
         <div class="alert" role="status">
           <h2>We're confirming your payment</h2>
-          <p>PayMongo hasn't confirmed yet. Your slot stays held; check again shortly.</p>
+          <p>Your payment hasn't been confirmed yet. Your slot stays held; check again shortly.</p>
         </div>
         @if (refreshError()) {
           <p class="field-error" role="alert" style="margin-top: 12px">{{ refreshError() }}</p>
@@ -75,7 +75,7 @@
       } @else if (status === 'failed' || status === 'expired') {
         <div class="alert alert--error" role="alert">
           <h2>Payment didn't go through</h2>
-          <p>No charge was made. Retry on PayMongo, or pay later from Appointments.</p>
+          <p>No charge was made. Try payment again, or pay later from Appointments.</p>
         </div>
         <div class="row" style="margin-top: 18px">
           <button class="btn btn-primary" type="button" (click)="retryPayment()">Try payment again</button>

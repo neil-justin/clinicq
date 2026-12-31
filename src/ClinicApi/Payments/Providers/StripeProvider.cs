@@ -1,7 +1,6 @@
+using System.Globalization;
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using ClinicApi.Domain;
 using ClinicApi.Platform;
 using Microsoft.Extensions.Hosting;
@@ -12,12 +11,12 @@ using Polly;
 namespace ClinicApi.Payments;
 
 /// <summary>
-/// PayMongo hosted checkout and refund adapter. The API only sees session and payment
-/// references; card and wallet details stay on PayMongo's hosted page.
+/// Stripe hosted Checkout and refund adapter. The API only sees session and payment
+/// references; card and wallet details stay on Stripe's hosted page.
 /// </summary>
-public sealed class PayMongoProvider(HttpClient http, IOptions<PaymentsOptions> options) : IPaymentProvider
+public sealed class StripeProvider(HttpClient http, IOptions<PaymentsOptions> options) : IPaymentProvider
 {
-    public const string ProviderName = "paymongo";
+    public const string ProviderName = "stripe";
 
     private readonly PaymentsOptions _options = options.Value;
 
@@ -30,51 +29,39 @@ public sealed class PayMongoProvider(HttpClient http, IOptions<PaymentsOptions> 
         string idempotencyKey,
         CancellationToken ct)
     {
-        var body = new JsonObject
+        var form = new List<KeyValuePair<string, string>>
         {
-            ["data"] = new JsonObject
-            {
-                ["attributes"] = new JsonObject
-                {
-                    ["description"] = "Booking deposit",
-                    ["line_items"] = new JsonArray(new JsonObject
-                    {
-                        ["name"] = "Booking deposit",
-                        ["amount"] = payment.AmountCentavos,
-                        ["currency"] = payment.Currency,
-                        ["quantity"] = 1,
-                    }),
-                    ["payment_method_types"] = new JsonArray("card", "gcash", "qrph"),
-                    ["success_url"] = ReturnUrl(_options.SuccessUrl, payment.Id),
-                    ["cancel_url"] = ReturnUrl(_options.CancelUrl, payment.Id),
-                    ["reference_number"] = payment.Id.ToString("N"),
-                    ["metadata"] = new JsonObject
-                    {
-                        ["paymentId"] = payment.Id.ToString(),
-                        ["bookingId"] = payment.BookingId.ToString(),
-                    },
-                    ["send_email_receipt"] = false,
-                    ["show_description"] = true,
-                    ["show_line_items"] = true,
-                },
-            },
+            new("mode", "payment"),
+            new("success_url", ReturnUrl(_options.SuccessUrl, payment.Id)),
+            new("cancel_url", ReturnUrl(_options.CancelUrl, payment.Id)),
+            new("client_reference_id", payment.Id.ToString()),
+            new("line_items[0][price_data][currency]", payment.Currency.ToLowerInvariant()),
+            new("line_items[0][price_data][product_data][name]", "Booking deposit"),
+            new(
+                "line_items[0][price_data][unit_amount]",
+                payment.AmountCentavos.ToString(CultureInfo.InvariantCulture)),
+            new("line_items[0][quantity]", "1"),
+            new("metadata[paymentId]", payment.Id.ToString()),
+            new("metadata[bookingId]", payment.BookingId.ToString()),
+            new("payment_intent_data[metadata][paymentId]", payment.Id.ToString()),
+            new("payment_intent_data[metadata][bookingId]", payment.BookingId.ToString()),
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "v2/checkout_sessions")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "v1/checkout/sessions")
         {
-            Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+            Content = new FormUrlEncodedContent(form),
         };
         request.Headers.Add("Idempotency-Key", idempotencyKey);
         using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"PayMongo returned HTTP {(int)response.StatusCode}.");
+            throw new HttpRequestException($"Stripe returned HTTP {(int)response.StatusCode}.");
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-        var data = document.RootElement.GetProperty("data");
-        var sessionId = data.GetProperty("id").GetString();
-        var checkoutUrl = data.GetProperty("attributes").GetProperty("checkout_url").GetString();
+        var root = document.RootElement;
+        var sessionId = root.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
+        var checkoutUrl = root.TryGetProperty("url", out var urlElement) ? urlElement.GetString() : null;
         if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(checkoutUrl))
-            throw new HttpRequestException("PayMongo returned an incomplete checkout session.");
+            throw new HttpRequestException("Stripe returned an incomplete checkout session.");
 
         return new CheckoutSession(sessionId, checkoutUrl);
     }
@@ -82,38 +69,32 @@ public sealed class PayMongoProvider(HttpClient http, IOptions<PaymentsOptions> 
     public async Task<ProviderSessionState> GetSessionAsync(string sessionId, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(
-            HttpMethod.Get, $"v1/checkout_sessions/{Uri.EscapeDataString(sessionId)}");
+            HttpMethod.Get, $"v1/checkout/sessions/{Uri.EscapeDataString(sessionId)}");
         using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"PayMongo returned HTTP {(int)response.StatusCode}.");
+            throw new HttpRequestException($"Stripe returned HTTP {(int)response.StatusCode}.");
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-        var attributes = document.RootElement.GetProperty("data").GetProperty("attributes");
-        if (attributes.TryGetProperty("status", out var status) &&
-            string.Equals(status.GetString(), "expired", StringComparison.OrdinalIgnoreCase))
-        {
+        var root = document.RootElement;
+        var status = root.TryGetProperty("status", out var statusElement) ? statusElement.GetString() : null;
+        if (string.Equals(status, "expired", StringComparison.OrdinalIgnoreCase))
             return new ProviderSessionState(PaymentStatus.Expired, null, null);
-        }
 
-        if (attributes.TryGetProperty("payments", out var payments) &&
-            payments.ValueKind == JsonValueKind.Array)
+        var paymentStatus = root.TryGetProperty("payment_status", out var paymentStatusElement)
+            ? paymentStatusElement.GetString()
+            : null;
+        if (string.Equals(paymentStatus, "paid", StringComparison.OrdinalIgnoreCase))
         {
-            foreach (var payment in payments.EnumerateArray())
-            {
-                if (!payment.TryGetProperty("attributes", out var paymentAttributes) ||
-                    !paymentAttributes.TryGetProperty("status", out var paymentStatus) ||
-                    !string.Equals(paymentStatus.GetString(), "paid", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                var paymentId = payment.TryGetProperty("id", out var id) ? id.GetString() : null;
-                long? amount = paymentAttributes.TryGetProperty("amount", out var amountElement) &&
-                    amountElement.TryGetInt64(out var parsed)
-                        ? parsed
-                        : null;
-                return new ProviderSessionState(PaymentStatus.Paid, paymentId, amount);
-            }
+            var paymentIntent = root.TryGetProperty("payment_intent", out var intentElement) &&
+                intentElement.ValueKind == JsonValueKind.String
+                    ? intentElement.GetString()
+                    : null;
+            long? amount = root.TryGetProperty("amount_total", out var amountElement) &&
+                amountElement.ValueKind == JsonValueKind.Number &&
+                amountElement.TryGetInt64(out var parsed)
+                    ? parsed
+                    : null;
+            return new ProviderSessionState(PaymentStatus.Paid, paymentIntent, amount);
         }
 
         return new ProviderSessionState(PaymentStatus.Pending, null, null);
@@ -125,33 +106,29 @@ public sealed class PayMongoProvider(HttpClient http, IOptions<PaymentsOptions> 
         string idempotencyKey,
         CancellationToken ct)
     {
-        var body = new JsonObject
+        var form = new List<KeyValuePair<string, string>>
         {
-            ["data"] = new JsonObject
-            {
-                ["attributes"] = new JsonObject
-                {
-                    ["amount"] = amountCentavos,
-                    ["payment_id"] = providerPaymentId,
-                    ["reason"] = "others",
-                    ["notes"] = "Clinic booking deposit refund",
-                },
-            },
+            new("payment_intent", providerPaymentId),
+            new("amount", amountCentavos.ToString(CultureInfo.InvariantCulture)),
+            new("reason", "requested_by_customer"),
+            new("metadata[refundNote]", "Clinic booking deposit refund"),
         };
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "v1/refunds")
         {
-            Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+            Content = new FormUrlEncodedContent(form),
         };
         request.Headers.Add("Idempotency-Key", idempotencyKey);
         using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"PayMongo returned HTTP {(int)response.StatusCode}.");
+            throw new HttpRequestException($"Stripe returned HTTP {(int)response.StatusCode}.");
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-        var refundId = document.RootElement.GetProperty("data").GetProperty("id").GetString();
+        var refundId = document.RootElement.TryGetProperty("id", out var idElement)
+            ? idElement.GetString()
+            : null;
         if (string.IsNullOrWhiteSpace(refundId))
-            throw new HttpRequestException("PayMongo returned an incomplete refund.");
+            throw new HttpRequestException("Stripe returned an incomplete refund.");
 
         return new ProviderRefund(refundId);
     }
@@ -192,10 +169,10 @@ public static class PaymentsRegistration
             return services;
         }
 
-        if (!string.Equals(payments.Provider, PayMongoProvider.ProviderName, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(payments.Provider, StripeProvider.ProviderName, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                $"Unsupported Payments:Provider '{payments.Provider}'. Use 'fake' or 'paymongo'.");
+                $"Unsupported Payments:Provider '{payments.Provider}'. Use 'fake' or 'stripe'.");
         }
 
         ValidateReturnUrl(payments.SuccessUrl, "Payments:SuccessUrl", environment);
@@ -204,17 +181,13 @@ public static class PaymentsRegistration
         var resilience = configuration.GetSection("Resilience").Get<ResilienceOptions>()
             ?? new ResilienceOptions();
 
-        services.AddHttpClient<PayMongoProvider>((provider, client) =>
+        services.AddHttpClient<StripeProvider>((provider, client) =>
             {
                 var options = provider.GetRequiredService<IOptions<PaymentsOptions>>().Value;
                 client.BaseAddress = new Uri(options.BaseUrl);
                 if (!string.IsNullOrWhiteSpace(options.SecretKey))
-                {
-                    var credentials = Convert.ToBase64String(
-                        Encoding.UTF8.GetBytes($"{options.SecretKey}:"));
                     client.DefaultRequestHeaders.Authorization =
-                        new AuthenticationHeaderValue("Basic", credentials);
-                }
+                        new AuthenticationHeaderValue("Bearer", options.SecretKey);
             })
             .AddStandardResilienceHandler(standard =>
             {
@@ -233,7 +206,7 @@ public static class PaymentsRegistration
             });
 
         services.AddScoped<IPaymentProvider>(provider =>
-            provider.GetRequiredService<PayMongoProvider>());
+            provider.GetRequiredService<StripeProvider>());
         return services;
     }
 
@@ -247,7 +220,7 @@ public static class PaymentsRegistration
             uri.Scheme is not ("http" or "https"))
         {
             throw new InvalidOperationException(
-                $"{key} must be an absolute http or https URL when Payments:Provider is paymongo.");
+                $"{key} must be an absolute http or https URL when Payments:Provider is stripe.");
         }
 
         var productionLike = environment is not null &&
@@ -255,7 +228,7 @@ public static class PaymentsRegistration
         if (productionLike && uri.IsLoopback)
         {
             throw new InvalidOperationException(
-                $"{key} must not point to localhost in {environment!.EnvironmentName} when Payments:Provider is paymongo.");
+                $"{key} must not point to localhost in {environment!.EnvironmentName} when Payments:Provider is stripe.");
         }
     }
 }

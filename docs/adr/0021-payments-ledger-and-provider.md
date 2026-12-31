@@ -5,17 +5,17 @@
 
 ## Context
 
-A booking needs a deposit that a patient can pay by card or e-wallet, and staff
-need partial or full refunds. The API must not receive or store card details, and
-the amount must not come from the client. The Philippines is not a Stripe-supported
-country, so PayMongo test mode is the provider. CI cannot call the provider, and
-payment records are financial records that later patient erasure must preserve.
+A booking needs a deposit that a patient can pay by card, and staff need partial or
+full refunds. The API must not receive or store card details, and the amount must not
+come from the client. Stripe test mode is the provider because it works without
+business KYC for sandbox development. CI cannot call the provider, and payment records
+are financial records that later patient erasure must preserve.
 
 ## Decision
 
 Store money as integer PHP centavos, keep a separate append-only `PaymentLedgerEntries`
 table next to `Payments`, and run payment changes through one `PaymentStateMachine`.
-The provider sits behind one `IPaymentProvider`; `PayMongoProvider` talks to hosted
+The provider sits behind one `IPaymentProvider`; `StripeProvider` talks to hosted
 checkout and refund endpoints, while `FakePaymentProvider` handles local and CI runs.
 The client sends an `Idempotency-Key`, the API stores it and forwards it to the provider.
 Confirmation asks the provider for session state; a redirect is never proof of payment.
@@ -23,7 +23,7 @@ Refunds are staff-only and bounded by the remaining paid amount.
 
 ## Alternatives considered
 
-- Stripe: cannot onboard Philippines-based businesses.
+- Other regional providers: business onboarding requires KYC that this project cannot complete.
 - Card form in the API or clients: pulls card data into PCI scope; hosted checkout avoids it.
 - Provider SDK: one REST adapter is smaller than a second dependency and keeps the fake trivial.
 - Mutable balance columns as the only record: easy to rewrite history and hard to audit;
