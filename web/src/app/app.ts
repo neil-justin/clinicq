@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthSession } from './core/auth/auth-session';
 
@@ -10,6 +10,7 @@ import { AuthSession } from './core/auth/auth-session';
 })
 export class App {
   readonly session = inject(AuthSession);
+  readonly menuOpen = signal(false);
   private readonly router = inject(Router);
 
   constructor() {

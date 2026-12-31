@@ -23,20 +23,24 @@ type PageVariant = 'find-care' | 'book' | 'confirmation' | 'appointments' | 'wai
       @switch (variant()) {
         @case ('find-care') {
           <form class="surface-card filters" aria-label="Find care filters" (ngSubmit)="submitted.set(true)">
-            <mat-form-field appearance="outline" class="filter-field">
-              <mat-label>Date</mat-label>
-              <input matInput [matDatepicker]="datePicker" [ngModel]="date()" (ngModelChange)="date.set($event); touched.set(true)" name="date" />
-              <button type="button" matSuffix (click)="datePicker.open()" aria-label="Open calendar">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-              </button>
-              <mat-datepicker #datePicker />
-            </mat-form-field>
-            <mat-form-field appearance="outline" class="filter-field">
-              <mat-label>Doctor</mat-label>
-              <mat-select [ngModel]="doctor()" (ngModelChange)="doctor.set($event); touched.set(true)" name="doctor">
-                <mat-option value="any">Any doctor</mat-option>
-              </mat-select>
-            </mat-form-field>
+            <div class="filter-field">
+              <label class="field-label" for="find-care-date">Date</label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <input id="find-care-date" matInput [matDatepicker]="datePicker" [ngModel]="date()" (ngModelChange)="date.set($event); touched.set(true)" name="date" aria-label="Date" />
+                <button type="button" matSuffix (click)="datePicker.open()" aria-label="Open calendar">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                </button>
+                <mat-datepicker #datePicker />
+              </mat-form-field>
+            </div>
+            <div class="filter-field">
+              <label class="field-label" for="find-care-doctor">Doctor</label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-select id="find-care-doctor" [ngModel]="doctor()" (ngModelChange)="doctor.set($event); touched.set(true)" name="doctor" aria-label="Doctor">
+                  <mat-option value="any">Any doctor</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
             <button class="button-primary search-button" type="submit" [disabled]="!date()">Search</button>
           </form>
           <div class="surface-card empty-state">

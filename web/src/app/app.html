@@ -12,17 +12,20 @@
     </span>
   </a>
   @if (session.authenticated()) {
-    <nav class="site-nav" aria-label="Account">
+    <button class="nav-toggle" type="button" aria-label="Menu" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="site-nav" [class.is-open]="menuOpen()" aria-label="Account">
       @if (session.isStaff()) {
         <a routerLink="/staff/schedule">Staff console</a>
       } @else {
-        <a routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">Find care</a>
-        <a routerLink="/appointments" routerLinkActive="is-active">Appointments</a>
-        <a routerLink="/waitlist" routerLinkActive="is-active">Waitlist</a>
-        <a routerLink="/chat" routerLinkActive="is-active">Chat</a>
-        <a class="nav-account" routerLink="/account" routerLinkActive="is-active" aria-label="Account">AC</a>
+        <a routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" (click)="menuOpen.set(false)">Find care</a>
+        <a routerLink="/appointments" routerLinkActive="is-active" (click)="menuOpen.set(false)">Appointments</a>
+        <a routerLink="/waitlist" routerLinkActive="is-active" (click)="menuOpen.set(false)">Waitlist</a>
+        <a routerLink="/chat" routerLinkActive="is-active" (click)="menuOpen.set(false)">Chat</a>
+        <a class="nav-account" routerLink="/account" routerLinkActive="is-active" aria-label="Account" (click)="menuOpen.set(false)">AC</a>
       }
-      <button type="button" (click)="logout()">Sign out</button>
+      <button type="button" (click)="menuOpen.set(false); logout()">Sign out</button>
     </nav>
   }
 </header>

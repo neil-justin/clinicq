@@ -634,12 +634,45 @@ main {
 .patient-page .button-primary:focus-visible, .patient-page .button-secondary:focus-visible, .patient-page .button-danger:focus-visible, .site-nav a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .empty-state { justify-items: center; text-align: center; padding: 48px 32px; }
 .empty-state p { max-width: 36rem; color: var(--muted); }
-.filters .filter-field { width: 100%; }
-.filters .mat-mdc-text-field-wrapper { background: var(--paper); border-radius: 12px; }
-.filters .mat-mdc-form-field-subscript-wrapper { display: none; }
-.filters .mat-mdc-form-field-infix { min-height: 46px; padding: 10px 0 8px; }
-.filters .mat-mdc-floating-label { font-family: var(--font-ui); }
-.filters .mat-mdc-select-value, .filters input.mat-mdc-input-element { font-family: var(--font-ui); font-size: 0.92rem; }
+.filters { grid-template-columns: 1fr 1fr auto; align-items: end; }
+.filter-field { display: grid; gap: 6px; }
+.field-label { font-size: 0.82rem; font-weight: 600; color: var(--ink); }
+.filters .filter-field, .filters mat-form-field { width: 100%; }
+.filters .mat-mdc-text-field-wrapper { background: var(--paper); border-radius: 12px; padding: 0; }
+.filters .mat-mdc-form-field-flex { align-items: center; min-height: 46px; padding: 0 4px 0 0; }
+.filters .mat-mdc-form-field-infix { min-height: 46px; padding: 11px 0 11px 14px !important; width: auto; }
+.filters .mdc-notched-outline__leading { border-color: var(--border) !important; border-radius: 12px 0 0 12px !important; width: 12px !important; }
+.filters .mdc-notched-outline__notch { border-color: var(--border) !important; border-top-color: transparent !important; }
+.filters .mdc-notched-outline__trailing { border-color: var(--border) !important; border-radius: 0 12px 12px 0 !important; }
+.filters .mat-mdc-form-field.mat-focused .mdc-notched-outline__leading,
+.filters .mat-mdc-form-field.mat-focused .mdc-notched-outline__notch,
+.filters .mat-mdc-form-field.mat-focused .mdc-notched-outline__trailing { border-color: var(--blue) !important; border-width: 2px !important; }
+.filters .mat-mdc-select-value, .filters input.mat-mdc-input-element { font-family: var(--font-ui); font-size: 0.92rem; color: var(--ink); }
+.filters .mat-mdc-select-arrow-wrapper { margin-right: 6px; }
+.filters .mat-datepicker-toggle, .filters .mat-mdc-form-field-icon-suffix { padding: 0; }
+.mat-datepicker-content { background: var(--white) !important; color: var(--ink) !important; border-radius: 16px !important; border: 1px solid var(--border); box-shadow: 0 12px 28px rgba(30, 42, 42, 0.14) !important; }
+.mat-datepicker-content .mat-calendar { background: var(--white); font-family: var(--font-ui); }
+.mat-datepicker-content .mat-calendar-body-cell-content { color: var(--ink); font-size: 0.85rem; }
+.mat-datepicker-content .mat-calendar-body-selected { background: var(--blue) !important; color: var(--white) !important; }
+.mat-datepicker-content .mat-calendar-body-today:not(.mat-calendar-body-selected) .mat-calendar-body-cell-content { border-color: var(--blue); }
+.mat-datepicker-content .mat-calendar-period-button, .mat-datepicker-content .mat-calendar-previous-button, .mat-datepicker-content .mat-calendar-next-button { color: var(--ink); }
+.mat-datepicker-content .mat-calendar-table-header, .mat-datepicker-content .mat-calendar-body-label { color: var(--muted); }
+
+.nav-toggle { display: none; }
+@media (max-width: 760px) {
+  .site-header { position: relative; padding: 12px 20px; }
+  .nav-toggle { display: inline-flex; flex-direction: column; justify-content: center; gap: 5px; width: 44px; height: 44px; padding: 10px; background: transparent; border: 0; cursor: pointer; }
+  .nav-toggle span { display: block; width: 22px; height: 2px; border-radius: 1px; background: var(--ink); }
+  .site-nav { display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 20; flex-direction: column; align-items: stretch; gap: 2px; padding: 10px 20px 16px; background: var(--paper); border-bottom: 1px solid var(--line); box-shadow: 0 10px 24px rgba(30, 42, 42, 0.08); }
+  .site-nav.is-open { display: flex; }
+  .site-nav a, .site-nav button { justify-content: flex-start; min-height: 44px; border-bottom: 0; font-size: 0.95rem; }
+  .site-nav .nav-account { width: 36px; height: 36px; margin: 6px 0; }
+}
+@media (max-width: 760px) {
+  .filters { grid-template-columns: 1fr; }
+  .filters .search-button { width: 100%; }
+}
+.search-button { min-width: 96px; }
 .filters button[matSuffix] { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-right: 4px; color: var(--muted); background: transparent; border: 0; border-radius: 10px; cursor: pointer; }
 .filters button[matSuffix]:hover { color: var(--blue-ink); background: var(--soft); }
 .chat-thread textarea { width: 100%; min-height: 80px; padding: 10px 12px; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--border); border-radius: 12px; }
