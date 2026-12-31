@@ -85,7 +85,7 @@ verify email, forgot password, reset password) in the Style A palette and type.
 
 - Centered card, `max-width: 600px`, white surface, 1px `--border`, 16px radius,
   padding `40px 44px 36px`.
-- Serif `h1` in Newsreader 600, `clamp(2rem, 4vw, 2.5rem)`. Single column. **No eyebrow
+- Serif `h1` in Newsreader 600, `clamp(2.2rem, 4.4vw, 2.8rem)`. Single column. **No eyebrow
   label and no lead or subtext paragraph under the heading** — keep only labels, short
   hints, errors and links.
 - Icon-led inputs: an icon at the left inside each field, 52px tall, 12px radius, paper
@@ -99,7 +99,7 @@ verify email, forgot password, reset password) in the Style A palette and type.
 - Card footer sits outside the card: `© 2026 Clinicq` on the left, Privacy and Terms
   links on the right. No extra marketing copy.
 - Mobile (below 760px): card padding reduces to `26px 20px 24px`, radius 16px, heading
-  1.9rem; layout stays single column.
+  2.1rem; layout stays single column.
 
 ## Component and context rules
 
@@ -141,7 +141,9 @@ verify email, forgot password, reset password) in the Style A palette and type.
 File: `Clinicq Web Client` (`f58314f6-2d68-802a-8009-2af3f9f52c53`, team
 `e7772416-37f3-8062-8009-2af1b4f746cc`).
 
-- [H1 · Soft Sky Split — Hero](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=9e411085-f34a-807f-8009-2b0b36846605&layout=layers)
+- [Patient flows · Auth-aligned — current and Style A side by side](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=5c61b802-1e45-805c-8009-2db9186f9cbe&layout=layers)
+- [Discovery · Auth-aligned](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=5c61b802-1e45-805c-8009-2da21d4c3e15&layout=layers)
+- [Style Probe · Clinic letter](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=b1c3448f-477d-80ac-8009-2de21c1b56e4&layout=layers)
 - [Auth · Selected A — desktop + mobile](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=95001797-f878-80d9-8009-2bff8f86785a&layout=layers)
 - [Design Direction & Constraints](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=58fb7955-62d7-8010-8009-2c15f5da6f40&layout=layers)
 - [Brand Mark · CQ + plus — Medium selected](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=5de92e35-c865-80a5-8009-2c1f7f8e2302&layout=layers)
