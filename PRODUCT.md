@@ -16,58 +16,63 @@ uses a same-origin BFF in that Worker: tokens stay server-side in a Durable Obje
 session store, and the browser receives only an HttpOnly Secure SameSite session cookie
 plus a CSRF header. Never put tokens in `localStorage` or `sessionStorage`.
 
-## Chosen visual direction: H1 · Soft Sky Split
+## Chosen visual direction: Style A · Clinic letter
 
-White surfaces, flat solid fills, blue and coral accents, Inter for UI and headings,
-Roboto Mono for small labels. No gradients, no blur, no purple.
+Neutral cool paper surfaces, flat solid fills, serif headings, blue actions and coral
+accents. Newsreader for headings, Public Sans for UI and body, Inter for money strings
+and Roboto Mono only for booking references. No gradients, no blur, no purple, no
+mono uppercase eyebrows.
 
 ### Tokens (`web/src/styles.css`)
 
 | Token             | Value     | Use                                            |
 | ----------------- | --------- | ---------------------------------------------- |
-| `--ink`           | `#172033` | Body text, headings, primary button label      |
-| `--muted`         | `#516078` | Hints, footer text, secondary labels           |
-| `--blue`          | `#1B93F3` | Primary buttons, focus rings, brand tile       |
-| `--blue-hover`    | `#0F7FD8` | Primary button hover                           |
-| `--blue-ink`      | `#0F65B8` | Links, hover text, small blue labels           |
-| `--coral`         | `#F05A3C` | Plus sign, invalid borders, error accent       |
-| `--pale`          | `#EAF5FF` | Status/error surfaces, pale cards, icon app bg |
-| `--border`        | `#CFE4FB` | Card and input borders                         |
-| `--line`          | `#DDEBFA` | Dividers, header border, disabled button       |
-| `--soft`          | `#F5FAFF` | Subtle hover background                        |
-| `--placeholder`   | `#5F6F86` | Input placeholder text (AA on white and pale)  |
-| `--error-ink`     | `#C23D22` | Error text; coral stays the border/accent      |
-| `--blue-line`     | `#1284DF` | Primary button outline                         |
-| `--border-strong` | `#B7D8F3` | Hover outline on Google/secondary buttons      |
-| `--white`         | `#FFFFFF` | Page and card surfaces                         |
+| `--paper`         | `#F7F9FB` | Page background, input fields                  |
+| `--ink`           | `#1E2A2A` | Body text, headings, secondary button labels   |
+| `--muted`         | `#5C6B66` | Hints, footer text, secondary labels           |
+| `--blue`          | `#1273C9` | Primary buttons, focus rings, brand tile       |
+| `--blue-hover`    | `#0F63B0` | Primary button hover                           |
+| `--blue-ink`      | `#1273C9` | Links, active navigation, small blue labels    |
+| `--coral`         | `#E5533A` | Plus sign, invalid borders, error accent       |
+| `--pale`          | `#E7F1FB` | Status surfaces, pale cards, icon app bg       |
+| `--border`        | `#DCE6EE` | Card and input borders                         |
+| `--line`          | `#DCE6EE` | Dividers, header border, disabled button       |
+| `--soft`          | `#EAF2F8` | Hover and tinted panel background              |
+| `--placeholder`   | `#5F6F86` | Input placeholder and disabled label text      |
+| `--error-ink`     | `#B93A22` | Error text; coral stays the border/accent      |
+| `--blue-line`     | `#0F63B0` | Primary button outline                         |
+| `--border-strong` | `#B9D2E8` | Hover outline on Google/secondary buttons      |
+| `--white`         | `#FFFFFF` | Card surfaces                                  |
 
 ### Type and shape
 
-- UI and headings: Inter (`--font-ui`), with system sans fallback.
-- Small labels and eyebrows: Roboto Mono (`--font-label`), uppercase, letter-spaced.
-- Headings are heavy and tight: `font-weight: 800`, negative tracking, `line-height` near
-  `1.05`.
-- Inputs and buttons: `min-height: 52px`, `border-radius: 16px`.
-- Cards: `border-radius: 28px` desktop, `24px` below 760px; 1px `--border` outline.
-- Primary button: blue fill with ink label; disabled uses `--line`.
+- Headings: Newsreader SemiBold (`--font-display`), 600 weight, tight line-height.
+- UI and body: Public Sans (`--font-ui`) 400–800, loaded from `web/public/fonts`.
+- Money strings: Inter (`--font-money`) 600–700 so `₱` renders reliably.
+- Booking reference only: Roboto Mono (`--font-reference`) 500.
+- No mono uppercase eyebrows; active navigation is blue text with a 2px blue underline.
+- Inputs and buttons: `min-height: 52px`, `border-radius: 12px`.
+- Cards and panels: `border-radius: 16px` desktop and mobile; 1px `--border` outline.
+- Primary button: blue fill with white label; disabled uses `--line` with muted label.
 - Errors use pale surface with coral left accent, not a filled red box.
+- Body copy: 15px base with generous line-height; labels 12.5–13px.
 - Motion is short and functional: colour/border transitions around 160ms, icon/active
   transitions around 120–200ms. Do not add decorative animation.
 
 ## Brand mark: CQ + plus — Medium (selected)
 
-The selected mark is the **Medium** size variant of **CQ + plus**:
+The selected mark is the **Medium** size variant of **CQ + plus** in the Style A type:
 
-- Blue rounded tile, `#1B93F3`, radius 52 on a 190×190 canvas.
-- White `CQ` monogram, Inter weight 900, size 82 on that canvas, zero extra letter
+- Blue rounded tile, `#1273C9`, radius 52 on a 190×190 canvas.
+- White `CQ` monogram, Public Sans weight 800, size 82 on that canvas, zero extra letter
   spacing, centered.
-- Coral plus sign at the top-right: 38×38, bar thickness 10, rounded bar ends, offset 26
-  from the top and 24 from the right on the 190 canvas.
+- Coral plus sign at the top-right, `#E5533A`: 38×38, bar thickness 10, rounded bar ends,
+  offset 26 from the top and 24 from the right on the 190 canvas.
 - In the app header the mark is shown **alone at 40×40**, with no wordmark or brand text.
   The link keeps an accessible name (`Clinicq home`).
-- Favicon and app icons are generated from the same artwork; apple-touch icon places the
-  tile on a pale `#EAF5FF` square. Keep the `?v=` cache-buster in `web/src/index.html`
-  moving when icons change.
+- Favicon and app icons are generated from the same artwork and Public Sans 800 outlines;
+  apple-touch icon places the tile on a pale `#E7F1FB` square. Keep the `?v=` cache-buster
+  in `web/src/index.html` moving when icons change.
 
 Source of truth: `web/public/favicon.svg`, `web/src/app/app.html`,
 `web/src/styles.css`. Regenerate `favicon.ico` and `apple-touch-icon.png` from the SVG
@@ -76,23 +81,25 @@ when the mark changes; do not hand-draw a second variant.
 ## Auth pages
 
 Selected direction: **Variant A — centered single-column form card** (login, signup,
-verify email, forgot password, reset password).
+verify email, forgot password, reset password) in the Style A palette and type.
 
-- Centered card, `max-width: 600px`, white surface, 1px border, 28px radius, generous
-  padding (`40px 44px 36px`).
-- Single column, one clear `h1` per page. **No lead or subtext paragraph under the
-  heading** — keep only labels, short hints, errors and links.
-- Icon-led inputs: an icon at the left inside each field, 52px tall, 16px radius; invalid
-  fields use a 2px coral border. Password has a show/hide eye toggle with accessible
-  label.
-- Primary action is the full-width blue button; Google sign-in renders the official GIS
-  button as a transparent overlay on a styled visual button so the account chooser opens
-  reliably. Never show a fake Google button that cannot launch the chooser.
-- Divider text is a small uppercase mono label between rules.
+- Centered card, `max-width: 520px`, white surface, 1px `--border`, 16px radius,
+  padding `30px 34px 26px`.
+- Serif `h1` in Newsreader 600, `clamp(1.85rem, 3.6vw, 2.2rem)`. Single column. **No eyebrow
+  label and no lead or subtext paragraph under the heading** — keep only labels, short
+  hints, errors and links.
+- Icon-led inputs: an icon at the left inside each field, 46px tall, 12px radius, paper
+  fill with 1px border; invalid fields use a 2px coral border. Password has a show/hide
+  eye toggle with accessible label.
+- Primary action is the full-width blue button with white Inter 600 label; Google sign-in
+  renders the official GIS button as a transparent overlay on a styled visual button so
+  the account chooser opens reliably. Never show a fake Google button that cannot launch
+  the chooser.
+- Divider text is a small sentence-case `or` between rules in Public Sans.
 - Card footer sits outside the card: `© 2026 Clinicq` on the left, Privacy and Terms
   links on the right. No extra marketing copy.
-- Mobile (below 760px): card padding reduces to `26px 20px 24px`, radius 24px, heading
-  1.75rem; layout stays single column.
+- Mobile (below 760px): card padding reduces to `22px 18px 20px`, radius 16px, heading
+  1.7rem; layout stays single column.
 
 ## Component and context rules
 
@@ -134,7 +141,9 @@ verify email, forgot password, reset password).
 File: `Clinicq Web Client` (`f58314f6-2d68-802a-8009-2af3f9f52c53`, team
 `e7772416-37f3-8062-8009-2af1b4f746cc`).
 
-- [H1 · Soft Sky Split — Hero](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=9e411085-f34a-807f-8009-2b0b36846605&layout=layers)
+- [Patient flows · Auth-aligned — current and Style A side by side](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=5c61b802-1e45-805c-8009-2db9186f9cbe&layout=layers)
+- [Discovery · Auth-aligned](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=5c61b802-1e45-805c-8009-2da21d4c3e15&layout=layers)
+- [Style Probe · Clinic letter](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=b1c3448f-477d-80ac-8009-2de21c1b56e4&layout=layers)
 - [Auth · Selected A — desktop + mobile](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=95001797-f878-80d9-8009-2bff8f86785a&layout=layers)
 - [Design Direction & Constraints](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=58fb7955-62d7-8010-8009-2c15f5da6f40&layout=layers)
 - [Brand Mark · CQ + plus — Medium selected](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=5de92e35-c865-80a5-8009-2c1f7f8e2302&layout=layers)
