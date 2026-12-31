@@ -41,7 +41,9 @@ depend on them:
   instance and runs active scanning as anonymous, patient and staff against a
   disposable seeded Postgres database. `.github/scripts/seed-scan-users.py` creates
   the throwaway accounts; `.github/scripts/check-zap-reports.py` fails on any high-risk
-  finding. Reports and console output are retained as the `zap-api` artifact.
+  finding. PII Disclosure (10062) is reported for manual review instead of failing because
+  scanner-generated identifiers can match card-number patterns. Reports and console
+  output are retained as the `zap-api` artifact.
 - Image signing: cosign signs the pushed image digest with GitHub OIDC (keyless)
   and verifies the signature identity and issuer before the job succeeds. The
   `image` job has `id-token: write`.
