@@ -51,6 +51,31 @@ test('login Continue with Google posts the ID token to the BFF and lands the pat
 }) => {
   await mockGoogleIdentity(page);
   const googleRequests: unknown[] = [];
+  await page.route('**/v1/patients/me', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: 'p1', name: 'Ana Cruz', email: 'ana@example.com' }),
+    }),
+  );
+  await page.route('**/v1/doctors', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  );
+  await page.route('**/v1/bookings**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [], page: 1, pageSize: 100, total: 0 }),
+    }),
+  );
+  await page.route('**/v1/slots**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'X-Slot-Version': '1', ETag: '"1"' },
+      body: JSON.stringify({ items: [], page: 1, pageSize: 10, total: 0 }),
+    }),
+  );
   await page.route('**/bff/auth/google', async (route) => {
     googleRequests.push(route.request().postDataJSON());
     await route.fulfill({
@@ -65,7 +90,8 @@ test('login Continue with Google posts the ID token to the BFF and lands the pat
 
   await expect(page).toHaveURL(/\/$/);
   expect(googleRequests).toEqual([{ idToken: 'fake-google-id-token' }]);
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
 });
 
 test('Continue with Google shows a clear failure state when the token is rejected', async ({

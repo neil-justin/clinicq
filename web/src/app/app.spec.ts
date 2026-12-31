@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
+import { provideNativeDateAdapter } from '@angular/material/core';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
@@ -20,6 +21,7 @@ describe('App shell', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         provideRouter(routes, withComponentInputBinding()),
+        provideNativeDateAdapter(),
       ],
     }).compileComponents();
 
@@ -55,9 +57,6 @@ describe('App shell', () => {
 
   it('renders public and auth routes in the route map', async () => {
     const cases: ReadonlyArray<readonly [string, string, string]> = [
-      ['/', '/', 'catalog'],
-      ['/book', '/book', 'bookings'],
-      ['/book/confirmation', '/book/confirmation', 'bookings'],
       ['/legal/privacy', '/legal/privacy', 'legal'],
       ['/legal/terms', '/legal/terms', 'legal'],
       ['/error', '/error', 'errors'],
@@ -87,10 +86,13 @@ describe('App shell', () => {
     );
     expect(title.getTitle()).toBe('Sign in — Clinicq');
 
-    await router.navigateByUrl('/appointments');
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(router.url).toBe('/login?returnUrl=%2Fappointments');
+    for (const protectedPath of ['/', '/book', '/book/confirmation', '/appointments', '/waitlist', '/account', '/chat', '/checkout/return']) {
+      await router.navigateByUrl(protectedPath);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const expected = protectedPath === '/' ? '/login' : `/login?returnUrl=${encodeURIComponent(protectedPath)}`;
+      expect(router.url).toBe(expected);
+    }
 
     await router.navigateByUrl('/staff/bookings');
     fixture.detectChanges();

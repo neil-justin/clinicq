@@ -1,0 +1,99 @@
+<section class="patient-page" aria-labelledby="waitlist-heading">
+  <header class="page-head">
+    <h1 id="waitlist-heading">Waitlist requests</h1>
+    <p class="page-intro">Join a doctor's waitlist and we will email you when an appointment opens.</p>
+  </header>
+
+  @if (error()) {
+    <div class="alert alert--error" role="alert">
+      <h2>Couldn't load the waitlist</h2>
+      <p>{{ error() }}</p>
+      <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+    </div>
+  } @else {
+    <div class="two-col">
+      <section class="panel" aria-labelledby="requests-heading">
+        <h2 id="requests-heading">Your requests</h2>
+        <p class="muted small">Status shows open requests. Position follows the order you joined, oldest first.</p>
+        <div class="divider"></div>
+
+        @if (loading() && entries().length === 0) {
+          <p class="loading-text" role="status">Loading requests…</p>
+        } @else if (entries().length === 0) {
+          <div style="padding: 8px 0 4px">
+            <p class="section-title">No requests</p>
+            <h3>You're not on any waitlists</h3>
+            <p class="muted small" style="margin-bottom: 14px">Join a doctor's waitlist and we'll email you when an appointment opens.</p>
+            <a class="btn btn-secondary btn-small" routerLink="/">Find care</a>
+          </div>
+        } @else {
+          @for (entry of entries(); track entry.id) {
+            <article class="waitlist-entry">
+              <div>
+                <h3>{{ entry.doctorName }}</h3>
+                <p>Requested {{ formatClinicDate(entry.createdAtUtc) }}</p>
+              </div>
+              <div class="row" style="gap: 8px; justify-content: flex-end">
+                <span class="pill">On waitlist</span>
+                <span class="pill pill--muted">Position #{{ entry.position }}</span>
+              </div>
+            </article>
+          }
+        }
+      </section>
+
+      <section class="panel" aria-labelledby="join-heading">
+        <h2 id="join-heading">Join a waitlist</h2>
+        @if (availableDoctors().length > 0) {
+          <form class="stack" (ngSubmit)="join()" novalidate>
+            <div>
+              <label class="field-label" for="waitlist-doctor">Doctor</label>
+              <mat-form-field class="patient-field" appearance="outline" subscriptSizing="dynamic">
+                <mat-select
+                  id="waitlist-doctor"
+                  aria-label="Doctor"
+                  placeholder="Choose a doctor"
+                  [ngModel]="selectedDoctor()"
+                  (ngModelChange)="selectedDoctor.set($event)"
+                  name="doctor"
+                  [disabled]="joining()"
+                >
+                  @for (doctor of availableDoctors(); track doctor.id) {
+                    <mat-option [value]="doctor.id">{{ doctor.fullName }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              @if (availableDoctors().length === 0) {
+                <p class="field-hint">You're already on the waitlist for every doctor.</p>
+              }
+            </div>
+            <button class="btn btn-primary btn-full" type="submit" [disabled]="!selectedDoctor() || joining()">
+              {{ joining() ? 'Joining…' : 'Join waitlist' }} <span class="arrow" aria-hidden="true">→</span>
+            </button>
+            <p class="muted small">We'll email you when an appointment opens.</p>
+          </form>
+        } @else {
+          <div class="quiet-state" role="status">
+            <span class="quiet-state__icon" aria-hidden="true">✓</span>
+            <div>
+              <strong>You're on every waitlist</strong>
+              <p class="muted small">You're already on the waitlist for every doctor. We'll email you when an appointment opens.</p>
+            </div>
+          </div>
+        }
+
+        @if (joined()) {
+          <div class="alert" role="status" style="margin-top: 14px">
+            <h3>You're on the waitlist</h3>
+            <p>We'll email you when a matching slot opens.</p>
+          </div>
+        }
+        @if (joinError()) {
+          <div class="alert alert--error" role="alert" style="margin-top: 14px">
+            <p>{{ joinError() }}</p>
+          </div>
+        }
+      </section>
+    </div>
+  }
+</section>

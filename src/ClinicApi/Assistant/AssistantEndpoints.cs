@@ -30,6 +30,10 @@ internal static class AssistantEndpoints
         return v1;
     }
 
+    private static readonly Regex ClinicInfoFallbackPattern = new(
+        @"services?|consult|follow-up|hours?|opening|location|parking|bring|cancel|reschedul|appointment dates?|doctors?|waitlist",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private static async Task<IResult> AskAssistantAsync(
         HttpRequest request,
         ClinicReadDbContext db,
@@ -73,9 +77,13 @@ internal static class AssistantEndpoints
         {
             reply = await assistant.AskAsync(
                 parsed.Message,
-                (name, arguments) => name == "search_slots"
-                    ? SearchSlotsToolAsync(arguments, db, flags, clinicTime, ct)
-                    : SearchClinicInfoToolAsync(arguments, db, ct),
+                (name, arguments) => name switch
+                {
+                    "search_slots" => SearchSlotsToolAsync(arguments, db, flags, clinicTime, ct),
+                    "list_doctors" => ListDoctorsToolAsync(db, ct),
+                    "list_services" => ListServicesToolAsync(db, ct),
+                    _ => SearchClinicInfoToolAsync(arguments, db, ct),
+                },
                 ct,
                 (tokens, usageCt) => budget.RecordAsync(caller, tokens, usageCt));
         }
@@ -99,7 +107,24 @@ internal static class AssistantEndpoints
     {
         var match = Regex.Match(message, @"\b\d{4}-\d{2}-\d{2}\b");
         if (!match.Success || !TryParseDate(match.Value, out var date))
+        {
+            if (!ClinicInfoFallbackPattern.IsMatch(message))
+                return unavailable();
+            var info = await SearchClinicInfoToolAsync(
+                JsonSerializer.Serialize(new { query = message }), db, ct);
+            var contents = new List<string>();
+            using (var document = JsonDocument.Parse(info))
+            {
+                foreach (var item in document.RootElement.EnumerateArray())
+                {
+                    if (item.TryGetProperty("content", out var content) && content.GetString() is { Length: > 0 } text)
+                        contents.Add(text);
+                }
+            }
+            if (contents.Count > 0)
+                return Results.Json(new AssistantResponse(string.Join(" ", contents), Fallback: true), JsonOptions);
             return unavailable();
+        }
 
         var dateText = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var json = await SearchSlotsToolAsync($"{{\"date\":\"{dateText}\"}}", db, flags, clinicTime, ct);
@@ -160,6 +185,7 @@ internal static class AssistantEndpoints
     {
         string? dateText = null;
         string? doctorText = null;
+        var days = 1;
         try
         {
             using var document = JsonDocument.Parse(arguments);
@@ -167,34 +193,79 @@ internal static class AssistantEndpoints
                 dateText = dateElement.GetString();
             if (document.RootElement.TryGetProperty("doctorId", out var doctorElement))
                 doctorText = doctorElement.GetString();
+            if (document.RootElement.TryGetProperty("days", out var daysElement))
+            {
+                if (!daysElement.TryGetInt32(out days) || days < 1 || days > 14)
+                    return "{\"error\":\"days must be between 1 and 14\"}";
+            }
         }
         catch (JsonException)
         {
             return "{\"error\":\"invalid_arguments\"}";
         }
 
-        if (!TryParseDate(dateText ?? "", out var date))
+        DateOnly date;
+        if (string.IsNullOrWhiteSpace(dateText))
+        {
+            date = clinicTime.LocalDate(clinicTime.UtcNow);
+        }
+        else if (!TryParseDate(dateText, out date))
+        {
             return "{\"error\":\"date must be yyyy-MM-dd\"}";
+        }
         if (!TryParseOptionalGuid(doctorText ?? "", out var doctorId))
             return "{\"error\":\"doctorId must be a GUID\"}";
 
-        var query = db.Slots.AsNoTracking()
-            .Where(slot => !slot.IsBooked)
-            .OnDate(date, clinicTime);
-        if (doctorId is not null)
-            query = query.Where(slot => slot.DoctorId == doctorId);
+        var (startUtc, _) = clinicTime.DayRangeUtc(date);
+        var (_, endUtc) = clinicTime.DayRangeUtc(date.AddDays(days));
+        DateTime? cutoffUtc = null;
         if (flags.IsOn("SameDayCutoff", doctorId?.ToString() ?? "all"))
         {
             var hours = flags.GetInt("SameDayCutoff", "Hours", 2);
-            query = query.NotBefore(clinicTime.UtcNow.AddHours(hours));
+            cutoffUtc = clinicTime.UtcNow.AddHours(hours);
         }
 
+        var query = from slot in db.Slots.AsNoTracking()
+                    join doctor in db.Doctors.AsNoTracking() on slot.DoctorId equals doctor.Id
+                    where !slot.IsBooked && slot.StartsAtUtc >= startUtc && slot.StartsAtUtc < endUtc
+                    select new { slot, doctorName = doctor.FullName };
+        if (doctorId is not null)
+            query = query.Where(row => row.slot.DoctorId == doctorId);
+        if (cutoffUtc is not null)
+            query = query.Where(row => row.slot.StartsAtUtc >= cutoffUtc.Value);
+
         var items = await query
-            .OrderBy(slot => slot.StartsAtUtc)
-            .Take(20)
-            .Select(slot => new SlotResponse(slot.Id, slot.DoctorId, slot.StartsAtUtc))
+            .OrderBy(row => row.slot.StartsAtUtc)
+            .Take(40)
+            .Select(row => new
+            {
+                id = row.slot.Id,
+                doctorId = row.slot.DoctorId,
+                doctorName = row.doctorName,
+                startsAtUtc = row.slot.StartsAtUtc,
+            })
             .ToListAsync(ct)
             .WaitAsync(ct);
         return JsonSerializer.Serialize(items, JsonOptions);
+    }
+
+    private static async Task<string> ListDoctorsToolAsync(ClinicReadDbContext db, CancellationToken ct)
+    {
+        var doctors = await db.Doctors.AsNoTracking()
+            .OrderBy(doctor => doctor.FullName).ThenBy(doctor => doctor.Id)
+            .Select(doctor => new { id = doctor.Id, fullName = doctor.FullName })
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return JsonSerializer.Serialize(doctors, JsonOptions);
+    }
+
+    private static async Task<string> ListServicesToolAsync(ClinicReadDbContext db, CancellationToken ct)
+    {
+        var services = await db.Services.AsNoTracking()
+            .OrderBy(service => service.Name).ThenBy(service => service.Id)
+            .Select(service => new { id = service.Id, name = service.Name, durationMinutes = service.DurationMinutes })
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return JsonSerializer.Serialize(services, JsonOptions);
     }
 }

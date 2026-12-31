@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Claims;
 using System.Text.Json;
 using ClinicApi.Data;
@@ -25,6 +26,7 @@ internal static class WaitlistEndpoints
             .Produces<WaitlistResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAuthorization(ClinicAuth.PatientPolicy);
         v1.MapGet("/outbox/dead-letters", ListDeadLettersAsync)
             .Produces<PagedResponse<DeadLetterResponse>>()
@@ -90,17 +92,36 @@ internal static class WaitlistEndpoints
         if (!await db.Doctors.AnyAsync(doctor => doctor.Id == parsed.DoctorId, ct).WaitAsync(ct))
             return Problem(404, "doctor_not_found", "No doctor with that id.");
 
+        var body = parsed;
         var now = clinicTime.UtcNow;
-        var entry = new WaitlistEntry(ClinicId.New(), parsed.PatientId, parsed.DoctorId, now);
-        db.Waitlist.Add(entry);
-        AuditTrail.Add(
-            db, request, user, now, "waitlist.joined", "WaitlistEntry", entry.Id, entry.PatientId,
-            new { entry.DoctorId });
-        await db.SaveChangesAsync(ct).WaitAsync(ct);
-        return Results.Json(
-            new WaitlistResponse(entry.Id, entry.PatientId, entry.DoctorId, entry.CreatedAtUtc),
-            JsonOptions,
-            statusCode: 201);
+        var lockKey = $"waitlist:{body.PatientId:N}:{body.DoctorId:N}";
+        return await TransactionRetry.RunAsync(async () =>
+        {
+            await using var transaction = await db.Database
+                .BeginTransactionAsync(IsolationLevel.Serializable, ct).WaitAsync(ct);
+            await db.Database
+                .ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({lockKey}))", ct)
+                .WaitAsync(ct);
+            if (await db.Waitlist.AnyAsync(
+                    entry => entry.PatientId == body.PatientId && entry.DoctorId == body.DoctorId, ct)
+                    .WaitAsync(ct))
+            {
+                await transaction.RollbackAsync(ct).WaitAsync(ct);
+                return Problem(409, "already_on_waitlist", "This patient is already on that doctor's waitlist.");
+            }
+
+            var entry = new WaitlistEntry(ClinicId.New(), body.PatientId, body.DoctorId, now);
+            db.Waitlist.Add(entry);
+            AuditTrail.Add(
+                db, request, user, now, "waitlist.joined", "WaitlistEntry", entry.Id, entry.PatientId,
+                new { entry.DoctorId });
+            await db.SaveChangesAsync(ct).WaitAsync(ct);
+            await transaction.CommitAsync(ct).WaitAsync(ct);
+            return Results.Json(
+                new WaitlistResponse(entry.Id, entry.PatientId, entry.DoctorId, entry.CreatedAtUtc),
+                JsonOptions,
+                statusCode: 201);
+        }, () => db.ChangeTracker.Clear(), ct);
     }
 
     private static async Task<IResult> ListDeadLettersAsync(

@@ -4,6 +4,7 @@ export class SessionStore {
   constructor(state, env) {
     this.state = state;
     this.env = env;
+    this.refreshTail = Promise.resolve();
   }
 
   async fetch(request) {
@@ -28,7 +29,12 @@ export class SessionStore {
       return new Response(null, { status: 204 });
     }
 
-    if (request.method === 'POST' && action === 'refresh') return this.refresh(id, request);
+    if (request.method === 'POST' && action === 'refresh') {
+      // Serialise rotations per session: concurrent requests must not replay the same refresh token.
+      const run = this.refreshTail.then(() => this.refresh(id, request));
+      this.refreshTail = run.catch(() => {});
+      return run;
+    }
 
     return new Response(null, { status: 405 });
   }

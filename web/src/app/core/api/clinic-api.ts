@@ -1,10 +1,12 @@
-import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { ClinicApiV1Service } from './generated/clinic-api';
 import type {
   AccountActionResponse,
+  AssistantResponse,
   BookingListItemResponse,
+  BookingResponse,
   DoctorResponse,
   GetBookingsArchiveJobsParams,
   GetBookingsParams,
@@ -26,6 +28,7 @@ import type {
   PagedResponseOfWaitlistResponse,
   ForgotPasswordRequest,
   PatientResponse,
+  PaymentResponse,
   ProblemDetails,
   ResetPasswordRequest,
   ResendVerificationRequest,
@@ -204,6 +207,7 @@ function parseOptionalCount(value: string | null): number | null {
 @Injectable({ providedIn: 'root' })
 export class ClinicApi {
   private readonly generated = inject(ClinicApiV1Service);
+  private readonly http = inject(HttpClient);
   private readonly acceptJson = new HttpHeaders({ Accept: 'application/json' });
 
   readonly versionNotice = signal<ApiVersionNotice | null>(null);
@@ -304,6 +308,70 @@ export class ClinicApi {
   listPayments(query: PageQuery = {}): Observable<PagedResponseOfPaymentResponse> {
     return this.responseBody(
       this.generated.getPayments(query as GetPaymentsParams, this.responseOptions()),
+    );
+  }
+
+  createBooking(slotId: string, patientId: string, idempotencyKey: string): Observable<BookingResponse> {
+    return this.responseBody(
+      this.generated.postBookings(
+        { slotId, patientId },
+        {
+          headers: this.acceptJson.set('Idempotency-Key', idempotencyKey),
+          observe: 'response',
+        },
+      ),
+    );
+  }
+
+  getBooking(id: string): Observable<BookingResponse> {
+    return this.responseBody(this.generated.getBookingsById(id, this.responseOptions()));
+  }
+
+  cancelBooking(id: string): Observable<void> {
+    return this.responseVoid(this.generated.deleteBookingsById(id, this.responseOptions()));
+  }
+
+  joinWaitlist(patientId: string, doctorId: string): Observable<void> {
+    return this.responseVoid(
+      this.generated.postWaitlist({ patientId, doctorId }, this.responseOptions()),
+    );
+  }
+
+  createPaymentCheckout(bookingId: string, idempotencyKey: string): Observable<PaymentResponse> {
+    return this.responseBody(
+      this.generated.postPaymentsCheckout(
+        { bookingId },
+        {
+          headers: this.acceptJson.set('Idempotency-Key', idempotencyKey),
+          observe: 'response',
+        },
+      ),
+    );
+  }
+
+  getPayment(id: string): Observable<PaymentResponse> {
+    return this.responseBody(this.generated.getPaymentsById(id, this.responseOptions()));
+  }
+
+  confirmPayment(id: string): Observable<PaymentResponse> {
+    return this.responseBody(
+      this.generated.postPaymentsByIdConfirm(id, this.responseOptions()),
+    );
+  }
+
+  deleteMyAccount(): Observable<void> {
+    return this.responseVoid(this.generated.deletePatientsMe(this.responseOptions()));
+  }
+
+  exportMyData(): Observable<Blob> {
+    return this.http
+      .get('/v1/patients/me/export', { responseType: 'blob' })
+      .pipe(catchError((error: unknown) => this.fail(error)));
+  }
+
+  sendAssistantMessage(message: string): Observable<AssistantResponse> {
+    return this.responseBody(
+      this.generated.postAssistantMessages({ message }, this.responseOptions()),
     );
   }
 

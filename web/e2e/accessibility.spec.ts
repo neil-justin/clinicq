@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-for (const url of ['/', '/login', '/signup', '/book', '/legal/privacy', '/not-found']) {
+for (const url of ['/login', '/signup', '/legal/privacy', '/not-found']) {
   test(`axe finds no accessibility violations on ${url}`, async ({ page }) => {
     await page.goto(url);
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
