@@ -93,7 +93,10 @@ also require a same-origin `Origin` when the browser sends one. Continue with Go
 the official Google Identity Services script and posts the ID token to `/bff/auth/google`;
 it is enabled only when `WEB_GOOGLE_CLIENT_ID` is set (see `docs/runbooks/auth.md` for the
 owner Google Cloud setup). `API_ORIGIN` is the upstream API origin (a Worker var; the deploy
-workflow sets it from `WEB_API_ORIGIN`).
+workflow sets it from `WEB_API_ORIGIN`). Login and Google-login error responses pass through
+only structured JSON problems; non-JSON upstream pages such as a Render 502 HTML page become
+a sanitized `upstream_unavailable` JSON problem, and the Angular client refuses to display
+HTML error bodies as form detail.
 
 ## Cloudflare Workers Static Assets and Sentry
 
