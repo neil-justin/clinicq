@@ -29,6 +29,9 @@ public class CatalogApiTests : IClassFixture<ClinicApiFactory>
         var doctor = doctors.EnumerateArray()
             .Single(entry => entry.GetProperty("id").GetGuid() == catalog.DoctorId);
         Assert.Equal("Dr Catalog", doctor.GetProperty("fullName").GetString());
+        Assert.Equal("Family Medicine", doctor.GetProperty("specialty").GetString());
+        Assert.Equal("Catalog bio", doctor.GetProperty("bio").GetString());
+        Assert.Equal("/doctors/dr-catalog.jpg", doctor.GetProperty("photoUrl").GetString());
         var service = services.EnumerateArray()
             .Single(entry => entry.GetProperty("id").GetGuid() == catalog.ServiceId);
         Assert.Equal("Catalog Consultation", service.GetProperty("name").GetString());
@@ -41,7 +44,12 @@ public class CatalogApiTests : IClassFixture<ClinicApiFactory>
         var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
         var doctorId = ClinicId.New();
         var serviceId = ClinicId.New();
-        db.Doctors.Add(new Doctor(doctorId, "Dr Catalog"));
+        db.Doctors.Add(new Doctor(doctorId, "Dr Catalog")
+        {
+            Specialty = "Family Medicine",
+            Bio = "Catalog bio",
+            PhotoUrl = "/doctors/dr-catalog.jpg",
+        });
         db.Services.Add(new Service(serviceId, "Catalog Consultation", 30));
         await db.SaveChangesAsync();
         return new CatalogSeeded(doctorId, serviceId);

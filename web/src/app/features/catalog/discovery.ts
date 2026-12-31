@@ -26,6 +26,8 @@ interface SlotView {
   id: string;
   doctorId: string;
   doctorName: string;
+  doctorSpecialty: string | null;
+  doctorPhotoUrl: string | null;
   initials: string;
   startsAtUtc: string;
   time: string;
@@ -167,17 +169,20 @@ export class Discovery implements OnInit {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (result) => {
-          const names = new Map(this.doctors().map((doctor) => [doctor.id, doctor.fullName]));
+          const doctorById = new Map(this.doctors().map((doctor) => [doctor.id, doctor]));
           const now = Date.now();
           this.slots.set(
             result.items
               .filter((slot) => new Date(slot.startsAtUtc).getTime() > now)
               .map((slot) => {
-                const doctorName = names.get(slot.doctorId) ?? 'Clinic doctor';
+                const doctor = doctorById.get(slot.doctorId);
+                const doctorName = doctor?.fullName ?? 'Clinic doctor';
                 return {
                   id: slot.id,
                   doctorId: slot.doctorId,
                   doctorName,
+                  doctorSpecialty: doctor?.specialty ?? null,
+                  doctorPhotoUrl: doctor?.photoUrl ?? null,
                   initials: initialsOf(doctorName),
                   startsAtUtc: slot.startsAtUtc,
                   time: formatClinicTime(slot.startsAtUtc),

@@ -32,7 +32,7 @@
           <mat-select id="discovery-doctor" formControlName="doctorId" aria-label="Doctor">
             <mat-option value="">Any doctor</mat-option>
             @for (doctor of doctors(); track doctor.id) {
-              <mat-option [value]="doctor.id">{{ doctor.fullName }}</mat-option>
+              <mat-option [value]="doctor.id">{{ doctor.fullName }}@if (doctor.specialty) { · {{ doctor.specialty }} }</mat-option>
             }
           </mat-select>
         </mat-form-field>
@@ -86,9 +86,16 @@
         @for (slot of slots(); track slot.id; let first = $first) {
           <article class="slot-row" [class.slot-row--clickable]="!slot.conflict" (click)="openSlot(slot, $event)">
             <span class="time-chip">{{ slot.time }}</span>
-            <span class="slot-avatar" aria-hidden="true">{{ slot.initials }}</span>
+            @if (slot.doctorPhotoUrl) {
+              <img class="slot-avatar slot-avatar--photo" [src]="slot.doctorPhotoUrl" alt="" width="36" height="36" />
+            } @else {
+              <span class="slot-avatar" aria-hidden="true">{{ slot.initials }}</span>
+            }
             <div class="slot-main">
               <span class="slot-doctor">{{ slot.doctorName }}</span>
+              @if (slot.doctorSpecialty) {
+                <span class="slot-specialty">{{ slot.doctorSpecialty }}</span>
+              }
               @if (first) {
                 <span class="slot-next">Next available</span>
               }

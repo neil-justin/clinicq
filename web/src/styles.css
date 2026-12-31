@@ -1832,6 +1832,16 @@ main {
   font-weight: 700;
 }
 
+.slot-avatar--photo {
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+
+.slot-specialty {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
 .slot-main {
   display: flex;
   flex-wrap: wrap;
