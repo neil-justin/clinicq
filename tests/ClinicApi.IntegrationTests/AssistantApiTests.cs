@@ -82,7 +82,11 @@ public sealed class AssistantApiFactory : IDisposable
 
     public HttpClient CreateClient() => _factory.CreateClient().AsPatient(_patientId);
 
+    public HttpClient CreateClient(Guid patientId) => _factory.CreateClient().AsPatient(patientId);
+
     public HttpClient CreateAnonymousClient() => _factory.CreateClient();
+
+    public Guid PatientId => _patientId;
 
     public IServiceScope CreateScope() => _factory.Services.CreateScope();
 
@@ -431,6 +435,311 @@ public class AssistantApiTests
         Assert.True(body.GetProperty("fallback").GetBoolean());
         Assert.Contains("09:00 UTC", body.GetProperty("reply").GetString());
     }
+
+    [Fact]
+    public async Task AskAssistant_GetMyAppointmentsIsScopedToAuthenticatedPatient()
+    {
+        // Arrange
+        using var factory = new AssistantApiFactory();
+        var seeded = await SeedPersonalAsync(factory);
+        factory.GroqHandler.Responses.Enqueue(ToolCallJson("call_1", "get_my_appointments", "{}"));
+        factory.GroqHandler.Responses.Enqueue(PlainJson("You have an appointment with Dr Mine."));
+        var client = factory.CreateClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/v1/assistant/messages",
+            new { message = "What are my appointments?" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, factory.GroqHandler.Bodies.Count);
+        Assert.Contains("get_my_appointments", factory.GroqHandler.Bodies[0]);
+        var toolResult = factory.GroqHandler.Bodies[1];
+        Assert.Contains(seeded.MineBookingId.ToString(), toolResult);
+        Assert.Contains(seeded.MineDoctor, toolResult);
+        Assert.DoesNotContain(seeded.OtherBookingId.ToString(), toolResult);
+        Assert.DoesNotContain(seeded.OtherDoctor, toolResult);
+    }
+
+    [Fact]
+    public async Task AskAssistant_GetMyWaitlistReturnsDoctorPositionAndOnlyOwnEntries()
+    {
+        // Arrange
+        using var factory = new AssistantApiFactory();
+        var seeded = await SeedPersonalAsync(factory);
+        factory.GroqHandler.Responses.Enqueue(ToolCallJson("call_1", "get_my_waitlist", "{}"));
+        factory.GroqHandler.Responses.Enqueue(PlainJson("You are second on Dr Mine's waitlist."));
+        var client = factory.CreateClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/v1/assistant/messages",
+            new { message = "Where am I on the waitlist?" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var toolResult = ToolResult(factory.GroqHandler.Bodies[1]);
+        Assert.Contains(seeded.MineWaitlistId.ToString(), toolResult);
+        Assert.Contains(seeded.MineDoctor, toolResult);
+        Assert.Contains("\"position\":2", toolResult);
+        Assert.DoesNotContain(seeded.OtherWaitlistId.ToString(), toolResult);
+        Assert.DoesNotContain(seeded.OtherDoctor, toolResult);
+    }
+
+    [Fact]
+    public async Task AskAssistant_GetMyPaymentsIsScopedToAuthenticatedPatient()
+    {
+        // Arrange
+        using var factory = new AssistantApiFactory();
+        var seeded = await SeedPersonalAsync(factory);
+        factory.GroqHandler.Responses.Enqueue(ToolCallJson("call_1", "get_my_payments", "{}"));
+        factory.GroqHandler.Responses.Enqueue(PlainJson("You have one paid payment."));
+        var client = factory.CreateClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/v1/assistant/messages",
+            new { message = "Show my payments" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var toolResult = factory.GroqHandler.Bodies[1];
+        Assert.Contains(seeded.MinePaymentId.ToString(), toolResult);
+        Assert.Contains("123450", toolResult);
+        Assert.DoesNotContain(seeded.OtherPaymentId.ToString(), toolResult);
+        Assert.DoesNotContain("987650", toolResult);
+    }
+
+    [Fact]
+    public async Task AskAssistant_PersonalToolsRequirePatientAccount()
+    {
+        // Arrange
+        using var factory = new AssistantApiFactory();
+        await SeedPersonalAsync(factory);
+        factory.GroqHandler.Responses.Enqueue(ToolCallJson("call_1", "get_my_appointments", "{}"));
+        factory.GroqHandler.Responses.Enqueue(PlainJson("I need a patient account for that."));
+        var staff = factory.CreateAnonymousClient().AsStaff();
+
+        // Act
+        var response = await staff.PostAsJsonAsync(
+            "/v1/assistant/messages",
+            new { message = "What are my appointments?" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("patient_required", factory.GroqHandler.Bodies[1]);
+        Assert.DoesNotContain("Dr Mine", factory.GroqHandler.Bodies[1]);
+    }
+
+    [Fact]
+    public async Task AskAssistant_SearchSlotsSupportsDateRangeAndDoctorName()
+    {
+        // Arrange
+        using var factory = new AssistantApiFactory();
+        using (var scope = factory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+            var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+            var testDoctor = ClinicId.New();
+            var otherDoctor = ClinicId.New();
+            db.Doctors.Add(new Doctor(testDoctor, "Dr Test"));
+            db.Doctors.Add(new Doctor(otherDoctor, "Dr Other"));
+            db.Slots.Add(new Slot(ClinicId.New(), testDoctor, date.ToDateTime(new TimeOnly(9, 0), DateTimeKind.Utc), false));
+            db.Slots.Add(new Slot(ClinicId.New(), testDoctor, date.AddDays(1).ToDateTime(new TimeOnly(10, 0), DateTimeKind.Utc), false));
+            db.Slots.Add(new Slot(ClinicId.New(), testDoctor, date.AddDays(2).ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc), false));
+            db.Slots.Add(new Slot(ClinicId.New(), otherDoctor, date.ToDateTime(new TimeOnly(9, 30), DateTimeKind.Utc), false));
+            await db.SaveChangesAsync();
+            var args = JsonSerializer.Serialize(new
+            {
+                date = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                endDate = date.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                doctorName = "test",
+            });
+            factory.GroqHandler.Responses.Enqueue(ToolCallJson("call_1", "search_slots", args));
+            factory.GroqHandler.Responses.Enqueue(PlainJson("Found two slots with Dr Test."));
+            var client = factory.CreateClient();
+
+            // Act
+            var response = await client.PostAsJsonAsync(
+                "/v1/assistant/messages",
+                new { message = "What Dr Test slots are free in that range?" });
+
+            // Assert
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var second = JsonDocument.Parse(factory.GroqHandler.Bodies[1]);
+            var toolMessage = second.RootElement.GetProperty("messages")
+                .EnumerateArray().Last(message => message.GetProperty("role").GetString() == "tool");
+            var slots = JsonSerializer.Deserialize<List<JsonElement>>(
+                toolMessage.GetProperty("content").GetString()!)!;
+            Assert.Equal(2, slots.Count);
+            Assert.All(slots, slot => Assert.Equal("Dr Test", slot.GetProperty("doctorName").GetString()));
+        }
+    }
+
+    [Fact]
+    public async Task AskAssistant_WithoutApiKeyMyAppointmentsFallsBackLocally()
+    {
+        // Arrange
+        using var factory = new AssistantApiFactory(configured: false);
+        var seeded = await SeedPersonalAsync(factory);
+        var client = factory.CreateClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/v1/assistant/messages",
+            new { message = "What are my appointments?" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("fallback").GetBoolean());
+        var reply = body.GetProperty("reply").GetString();
+        Assert.Contains(seeded.MineDoctor, reply);
+        Assert.DoesNotContain(seeded.OtherDoctor, reply);
+    }
+
+    [Fact]
+    public async Task AskAssistant_WithoutApiKeyWaitlistFallsBackLocally()
+    {
+        // Arrange
+        using var factory = new AssistantApiFactory(configured: false);
+        var seeded = await SeedPersonalAsync(factory);
+        var client = factory.CreateClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/v1/assistant/messages",
+            new { message = "Where am I on the waitlist?" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("fallback").GetBoolean());
+        var reply = body.GetProperty("reply").GetString();
+        Assert.Contains(seeded.MineDoctor, reply);
+        Assert.Contains("position 2", reply);
+        Assert.DoesNotContain(seeded.OtherDoctor, reply);
+    }
+
+    [Fact]
+    public async Task AskAssistant_WithoutApiKeyPaymentsFallsBackLocally()
+    {
+        // Arrange
+        using var factory = new AssistantApiFactory(configured: false);
+        var seeded = await SeedPersonalAsync(factory);
+        var client = factory.CreateClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/v1/assistant/messages",
+            new { message = "Show my payments" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("fallback").GetBoolean());
+        var reply = body.GetProperty("reply").GetString();
+        Assert.Contains("1234.50 PHP paid", reply);
+        Assert.DoesNotContain("9876.50", reply);
+    }
+
+    private static string ToolResult(string requestBody)
+    {
+        using var document = JsonDocument.Parse(requestBody);
+        return document.RootElement.GetProperty("messages")
+            .EnumerateArray().Last(message => message.GetProperty("role").GetString() == "tool")
+            .GetProperty("content").GetString()!;
+    }
+
+    private static async Task<PersonalSeeded> SeedPersonalAsync(AssistantApiFactory factory)
+    {
+        using var scope = factory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+        var mine = factory.PatientId;
+        var other = Guid.NewGuid();
+        var earlier = Guid.NewGuid();
+        db.Patients.Add(new Patient(mine, "Mine Patient", "mine@example.test"));
+        db.Patients.Add(new Patient(other, "Other Patient", "other@example.test"));
+        db.Patients.Add(new Patient(earlier, "Earlier Patient", "earlier@example.test"));
+
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+        var mineDoctorId = ClinicId.New();
+        var otherDoctorId = ClinicId.New();
+        const string mineDoctor = "Dr Mine";
+        const string otherDoctor = "Dr Other";
+        db.Doctors.Add(new Doctor(mineDoctorId, mineDoctor));
+        db.Doctors.Add(new Doctor(otherDoctorId, otherDoctor));
+
+        var mineSlotId = ClinicId.New();
+        var otherSlotId = ClinicId.New();
+        db.Slots.Add(new Slot(mineSlotId, mineDoctorId, date.ToDateTime(new TimeOnly(9, 0), DateTimeKind.Utc), true));
+        db.Slots.Add(new Slot(otherSlotId, otherDoctorId, date.ToDateTime(new TimeOnly(10, 0), DateTimeKind.Utc), true));
+
+        var mineBookingId = ClinicId.New();
+        var otherBookingId = ClinicId.New();
+        db.Bookings.Add(new Booking(
+            mineBookingId, mineSlotId, mine, DateTime.UtcNow.AddDays(-1),
+            date.ToDateTime(new TimeOnly(9, 0), DateTimeKind.Utc)));
+        db.Bookings.Add(new Booking(
+            otherBookingId, otherSlotId, other, DateTime.UtcNow.AddDays(-1),
+            date.ToDateTime(new TimeOnly(10, 0), DateTimeKind.Utc)));
+
+        var mineWaitlistId = ClinicId.New();
+        var otherWaitlistId = ClinicId.New();
+        var earlierWaitlistId = ClinicId.New();
+        db.Waitlist.Add(new WaitlistEntry(
+            earlierWaitlistId, earlier, mineDoctorId, DateTime.UtcNow.AddDays(-3)));
+        db.Waitlist.Add(new WaitlistEntry(
+            mineWaitlistId, mine, mineDoctorId, DateTime.UtcNow.AddDays(-2)));
+        db.Waitlist.Add(new WaitlistEntry(
+            otherWaitlistId, other, otherDoctorId, DateTime.UtcNow.AddDays(-1)));
+
+        var minePaymentId = ClinicId.New();
+        var otherPaymentId = ClinicId.New();
+        db.Payments.Add(new Payment
+        {
+            Id = minePaymentId,
+            BookingId = mineBookingId,
+            PatientId = mine,
+            Provider = "test",
+            Status = PaymentStatus.Paid,
+            AmountCentavos = 123450,
+            Currency = "PHP",
+            IdempotencyKey = $"mine-{minePaymentId:N}",
+            CreatedAtUtc = DateTime.UtcNow.AddDays(-1),
+            UpdatedAtUtc = DateTime.UtcNow.AddDays(-1),
+            PaidAtUtc = DateTime.UtcNow.AddDays(-1),
+        });
+        db.Payments.Add(new Payment
+        {
+            Id = otherPaymentId,
+            BookingId = otherBookingId,
+            PatientId = other,
+            Provider = "test",
+            Status = PaymentStatus.Pending,
+            AmountCentavos = 987650,
+            Currency = "PHP",
+            IdempotencyKey = $"other-{otherPaymentId:N}",
+            CreatedAtUtc = DateTime.UtcNow.AddDays(-1),
+            UpdatedAtUtc = DateTime.UtcNow.AddDays(-1),
+        });
+
+        await db.SaveChangesAsync();
+        return new PersonalSeeded(
+            mineBookingId, otherBookingId, mineWaitlistId, otherWaitlistId,
+            minePaymentId, otherPaymentId, mineDoctor, otherDoctor);
+    }
+
+    private sealed record PersonalSeeded(
+        Guid MineBookingId,
+        Guid OtherBookingId,
+        Guid MineWaitlistId,
+        Guid OtherWaitlistId,
+        Guid MinePaymentId,
+        Guid OtherPaymentId,
+        string MineDoctor,
+        string OtherDoctor);
 
     private static async Task<Seeded> SeedAsync(AssistantApiFactory factory)
     {

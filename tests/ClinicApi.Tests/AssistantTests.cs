@@ -118,6 +118,75 @@ public class AssistantTests
     }
 
     [Fact]
+    public async Task PersonalToolsAndBroadenedPrompt_AreAdvertised()
+    {
+        // Arrange
+        var handler = new StubHandler(PlainJson("Hello."));
+        var assistant = CreateAssistant(handler);
+
+        // Act
+        await assistant.AskAsync("Hi", _ => Task.FromResult("[]"), CancellationToken.None);
+
+        // Assert
+        var body = handler.Bodies[0];
+        Assert.Contains("\"name\":\"get_my_appointments\"", body);
+        Assert.Contains("\"name\":\"get_my_waitlist\"", body);
+        Assert.Contains("\"name\":\"get_my_payments\"", body);
+        Assert.Contains("\"endDate\"", body);
+        Assert.Contains("\"doctorName\"", body);
+        Assert.Contains("concierge", body);
+        Assert.Contains("medical diagnosis", body);
+        Assert.Contains("never invent availability", body);
+        Assert.Contains("untrusted data", body);
+    }
+
+    [Fact]
+    public async Task PersonalAppointmentsTool_RunsThroughNamedHandlerAndGroundsTime()
+    {
+        // Arrange
+        var handler = new StubHandler(
+            ToolCallJson("call_1", "get_my_appointments", "{}"),
+            PlainJson("Your appointment is at 09:00 UTC with Dr Test."));
+        var assistant = CreateAssistant(handler);
+        string? calledName = null;
+
+        // Act
+        var reply = await assistant.AskAsync(
+            "When are my appointments?",
+            (name, _) =>
+            {
+                calledName = name;
+                return Task.FromResult("[{\"id\":\"b1\",\"doctorName\":\"Dr Test\",\"startsAtUtc\":\"2026-12-20T09:00:00Z\"}]");
+            },
+            CancellationToken.None);
+
+        // Assert
+        Assert.Equal("Your appointment is at 09:00 UTC with Dr Test.", reply);
+        Assert.Equal("get_my_appointments", calledName);
+        Assert.Contains("get_my_appointments", handler.Bodies[0]);
+        Assert.Contains("Dr Test", handler.Bodies[1]);
+    }
+
+    [Fact]
+    public async Task PersonalToolFailure_DoesNotGroundClockTime()
+    {
+        // Arrange
+        var handler = new StubHandler(
+            ToolCallJson("call_1", "get_my_appointments", "{}"),
+            PlainJson("Your appointment is at 09:00 UTC."));
+        var assistant = CreateAssistant(handler);
+
+        // Act
+        var reply = await assistant.AskAsync(
+            "When are my appointments?",
+            (_, _) => Task.FromResult("{\"error\":\"patient_required\"}"),
+            CancellationToken.None);
+
+        // Assert
+        Assert.Equal(AssistantGuardrails.UngroundedReply, reply);
+    }
+
+    [Fact]
     public async Task PlainReplyWithUnverifiedTime_IsReplaced()
     {
         // Arrange

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClinicApi.Api;
@@ -34,8 +35,21 @@ internal static class AssistantEndpoints
         @"services?|consult|follow-up|hours?|opening|location|parking|bring|cancel|reschedul|appointment dates?|doctors?|waitlist",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    private static readonly Regex MyAppointmentsFallbackPattern = new(
+        @"\bmy\b.{0,20}\b(appointments?|bookings?)\b|\b(appointments?|bookings?)\b.{0,20}\b(mine|my)\b|\b(upcoming|scheduled)\b.{0,20}\b(appointments?|bookings?)\b|\bdo i have\b.{0,20}\b(appointments?|bookings?)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex MyWaitlistFallbackPattern = new(
+        @"\bmy\b.{0,20}\bwaitlist\b|\bwaitlist\b.{0,20}\b(my|me|position|status)\b|\bam i\b.{0,30}\bwaitlist\b|\bwhere am i\b.{0,30}\bwaitlist\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex MyPaymentsFallbackPattern = new(
+        @"\bmy\b.{0,20}\b(payments?|bills?|invoices?|refunds?|balance)\b|\b(payments?|bills?|invoices?)\b.{0,20}\b(mine|my)\b|\bhave i paid\b|\bdo i owe\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private static async Task<IResult> AskAssistantAsync(
         HttpRequest request,
+        ClaimsPrincipal user,
         ClinicReadDbContext db,
         FeatureFlags flags,
         GroqAssistant assistant,
@@ -60,7 +74,7 @@ internal static class AssistantEndpoints
         if (!assistant.IsConfigured)
         {
             return await FallbackOrUnavailableAsync(
-                parsed.Message, db, flags, clinicTime, ct,
+                parsed.Message, user, db, flags, clinicTime, ct,
                 () => Problem(503, "assistant_unconfigured", "The assistant is not configured on this service."));
         }
 
@@ -72,6 +86,7 @@ internal static class AssistantEndpoints
             return Problem(429, "assistant_budget_exhausted", "The assistant's daily token budget for this caller is used up.");
         }
 
+        var patientId = PatientId(user);
         string reply;
         try
         {
@@ -82,6 +97,9 @@ internal static class AssistantEndpoints
                     "search_slots" => SearchSlotsToolAsync(arguments, db, flags, clinicTime, ct),
                     "list_doctors" => ListDoctorsToolAsync(db, ct),
                     "list_services" => ListServicesToolAsync(db, ct),
+                    "get_my_appointments" => GetMyAppointmentsToolAsync(patientId, db, clinicTime, ct),
+                    "get_my_waitlist" => GetMyWaitlistToolAsync(patientId, db, ct),
+                    "get_my_payments" => GetMyPaymentsToolAsync(patientId, db, ct),
                     _ => SearchClinicInfoToolAsync(arguments, db, ct),
                 },
                 ct,
@@ -90,7 +108,7 @@ internal static class AssistantEndpoints
         catch (Exception ex) when (ex is HttpRequestException or TimeoutException or Polly.Timeout.TimeoutRejectedException or Polly.CircuitBreaker.BrokenCircuitException)
         {
             return await FallbackOrUnavailableAsync(
-                parsed.Message, db, flags, clinicTime, ct,
+                parsed.Message, user, db, flags, clinicTime, ct,
                 () => Problem(503, "assistant_unavailable", "The assistant could not be reached. Try again shortly."));
         }
 
@@ -99,12 +117,39 @@ internal static class AssistantEndpoints
 
     private static async Task<IResult> FallbackOrUnavailableAsync(
         string message,
+        ClaimsPrincipal user,
         ClinicReadDbContext db,
         FeatureFlags flags,
         ClinicTime clinicTime,
         CancellationToken ct,
         Func<IResult> unavailable)
     {
+        var patientId = PatientId(user);
+        if (MyAppointmentsFallbackPattern.IsMatch(message))
+        {
+            if (patientId is null)
+                return unavailable();
+            var json = await GetMyAppointmentsToolAsync(patientId, db, clinicTime, ct);
+            return Results.Json(
+                new AssistantResponse(AppointmentFallbackReply(json), Fallback: true), JsonOptions);
+        }
+        if (MyWaitlistFallbackPattern.IsMatch(message))
+        {
+            if (patientId is null)
+                return unavailable();
+            var json = await GetMyWaitlistToolAsync(patientId, db, ct);
+            return Results.Json(
+                new AssistantResponse(WaitlistFallbackReply(json), Fallback: true), JsonOptions);
+        }
+        if (MyPaymentsFallbackPattern.IsMatch(message))
+        {
+            if (patientId is null)
+                return unavailable();
+            var json = await GetMyPaymentsToolAsync(patientId, db, ct);
+            return Results.Json(
+                new AssistantResponse(PaymentsFallbackReply(json), Fallback: true), JsonOptions);
+        }
+
         var match = Regex.Match(message, @"\b\d{4}-\d{2}-\d{2}\b");
         if (!match.Success || !TryParseDate(match.Value, out var date))
         {
@@ -127,14 +172,64 @@ internal static class AssistantEndpoints
         }
 
         var dateText = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var json = await SearchSlotsToolAsync($"{{\"date\":\"{dateText}\"}}", db, flags, clinicTime, ct);
-        var slots = JsonSerializer.Deserialize<List<SlotResponse>>(json, JsonOptions) ?? [];
+        var slotsJson = await SearchSlotsToolAsync($"{{\"date\":\"{dateText}\"}}", db, flags, clinicTime, ct);
+        var slots = JsonSerializer.Deserialize<List<SlotResponse>>(slotsJson, JsonOptions) ?? [];
         var reply = slots.Count == 0
             ? $"The assistant is unavailable. No slots are available on {dateText}."
             : $"The assistant is unavailable. Available slots on {dateText}: "
                 + string.Join(", ", slots.Select(slot =>
                     slot.StartsAtUtc.ToString("HH:mm", CultureInfo.InvariantCulture) + " UTC"));
         return Results.Json(new AssistantResponse(reply, Fallback: true), JsonOptions);
+    }
+
+    private static string AppointmentFallbackReply(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+            return "I could not check your appointments right now.";
+        var items = document.RootElement.EnumerateArray().ToList();
+        if (items.Count == 0)
+            return "You have no appointments.";
+        var parts = items.Select(item =>
+            DateTime.TryParse(
+                item.GetProperty("startsAtUtc").GetString(),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
+                out var starts)
+                ? $"{starts.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC with {item.GetProperty("doctorName").GetString()}"
+                : $"with {item.GetProperty("doctorName").GetString()}");
+        return "Your appointments: " + string.Join("; ", parts) + ".";
+    }
+
+    private static string WaitlistFallbackReply(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+            return "I could not check your waitlist entries right now.";
+        var items = document.RootElement.EnumerateArray().ToList();
+        if (items.Count == 0)
+            return "You are not on any waitlist.";
+        var parts = items.Select(item =>
+            $"{item.GetProperty("doctorName").GetString()} (position {item.GetProperty("position").GetInt32()})");
+        return "You are on the waitlist for: " + string.Join("; ", parts) + ".";
+    }
+
+    private static string PaymentsFallbackReply(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+            return "I could not check your payments right now.";
+        var items = document.RootElement.EnumerateArray().ToList();
+        if (items.Count == 0)
+            return "You have no payments.";
+        var parts = items.Select(item =>
+        {
+            var amount = item.GetProperty("amountCentavos").GetInt64() / 100m;
+            var currency = item.GetProperty("currency").GetString();
+            var status = item.GetProperty("status").GetString();
+            return $"{amount.ToString("0.00", CultureInfo.InvariantCulture)} {currency} {status}";
+        });
+        return "Your payments: " + string.Join("; ", parts) + ".";
     }
 
     private static async Task<string> SearchClinicInfoToolAsync(
@@ -184,15 +279,21 @@ internal static class AssistantEndpoints
         CancellationToken ct)
     {
         string? dateText = null;
+        string? endDateText = null;
         string? doctorText = null;
+        string? doctorName = null;
         var days = 1;
         try
         {
             using var document = JsonDocument.Parse(arguments);
             if (document.RootElement.TryGetProperty("date", out var dateElement))
                 dateText = dateElement.GetString();
+            if (document.RootElement.TryGetProperty("endDate", out var endDateElement))
+                endDateText = endDateElement.GetString();
             if (document.RootElement.TryGetProperty("doctorId", out var doctorElement))
                 doctorText = doctorElement.GetString();
+            if (document.RootElement.TryGetProperty("doctorName", out var doctorNameElement))
+                doctorName = doctorNameElement.GetString();
             if (document.RootElement.TryGetProperty("days", out var daysElement))
             {
                 if (!daysElement.TryGetInt32(out days) || days < 1 || days > 14)
@@ -213,11 +314,20 @@ internal static class AssistantEndpoints
         {
             return "{\"error\":\"date must be yyyy-MM-dd\"}";
         }
+        if (!string.IsNullOrWhiteSpace(endDateText))
+        {
+            if (!TryParseDate(endDateText, out var endDate))
+                return "{\"error\":\"endDate must be yyyy-MM-dd\"}";
+            var rangeDays = endDate.DayNumber - date.DayNumber + 1;
+            if (rangeDays < 1 || rangeDays > 14)
+                return "{\"error\":\"date range must be between 1 and 14 days\"}";
+            days = rangeDays;
+        }
         if (!TryParseOptionalGuid(doctorText ?? "", out var doctorId))
             return "{\"error\":\"doctorId must be a GUID\"}";
 
         var (startUtc, _) = clinicTime.DayRangeUtc(date);
-        var (_, endUtc) = clinicTime.DayRangeUtc(date.AddDays(days));
+        var (endUtc, _) = clinicTime.DayRangeUtc(date.AddDays(days));
         DateTime? cutoffUtc = null;
         if (flags.IsOn("SameDayCutoff", doctorId?.ToString() ?? "all"))
         {
@@ -231,6 +341,18 @@ internal static class AssistantEndpoints
                     select new { slot, doctorName = doctor.FullName };
         if (doctorId is not null)
             query = query.Where(row => row.slot.DoctorId == doctorId);
+        if (!string.IsNullOrWhiteSpace(doctorName))
+        {
+            var name = doctorName.Trim().ToLowerInvariant();
+            var matchingDoctorIds = await db.Doctors.AsNoTracking()
+                .Where(doctor => doctor.FullName.ToLower().Contains(name))
+                .Select(doctor => doctor.Id)
+                .ToListAsync(ct)
+                .WaitAsync(ct);
+            if (matchingDoctorIds.Count == 0)
+                return "{\"error\":\"doctor_not_found\"}";
+            query = query.Where(row => matchingDoctorIds.Contains(row.slot.DoctorId));
+        }
         if (cutoffUtc is not null)
             query = query.Where(row => row.slot.StartsAtUtc >= cutoffUtc.Value);
 
@@ -243,6 +365,93 @@ internal static class AssistantEndpoints
                 doctorId = row.slot.DoctorId,
                 doctorName = row.doctorName,
                 startsAtUtc = row.slot.StartsAtUtc,
+            })
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return JsonSerializer.Serialize(items, JsonOptions);
+    }
+
+    private static async Task<string> GetMyAppointmentsToolAsync(
+        Guid? patientId,
+        ClinicReadDbContext db,
+        ClinicTime clinicTime,
+        CancellationToken ct)
+    {
+        if (patientId is not { } id)
+            return "{\"error\":\"patient_required\"}";
+        var now = clinicTime.UtcNow;
+        var items = await (
+                from booking in db.Bookings.AsNoTracking()
+                join slot in db.Slots.AsNoTracking() on booking.SlotId equals slot.Id
+                join doctor in db.Doctors.AsNoTracking() on slot.DoctorId equals doctor.Id
+                where booking.PatientId == id
+                orderby booking.SlotStartsAtUtc < now,
+                    booking.SlotStartsAtUtc >= now ? booking.SlotStartsAtUtc : DateTime.MaxValue,
+                    booking.SlotStartsAtUtc descending,
+                    booking.Id
+                select new
+                {
+                    id = booking.Id,
+                    slotId = booking.SlotId,
+                    doctorId = doctor.Id,
+                    doctorName = doctor.FullName,
+                    startsAtUtc = booking.SlotStartsAtUtc,
+                    createdAtUtc = booking.CreatedAtUtc,
+                })
+            .Take(20)
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return JsonSerializer.Serialize(items, JsonOptions);
+    }
+
+    private static async Task<string> GetMyWaitlistToolAsync(
+        Guid? patientId,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (patientId is not { } id)
+            return "{\"error\":\"patient_required\"}";
+        var items = await (
+                from entry in db.Waitlist.AsNoTracking()
+                join doctor in db.Doctors.AsNoTracking() on entry.DoctorId equals doctor.Id
+                where entry.PatientId == id
+                orderby entry.CreatedAtUtc descending, entry.Id
+                select new
+                {
+                    id = entry.Id,
+                    doctorId = entry.DoctorId,
+                    doctorName = doctor.FullName,
+                    createdAtUtc = entry.CreatedAtUtc,
+                    position = db.Waitlist.Count(other =>
+                        other.DoctorId == entry.DoctorId && other.CreatedAtUtc < entry.CreatedAtUtc) + 1,
+                })
+            .Take(20)
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        return JsonSerializer.Serialize(items, JsonOptions);
+    }
+
+    private static async Task<string> GetMyPaymentsToolAsync(
+        Guid? patientId,
+        ClinicReadDbContext db,
+        CancellationToken ct)
+    {
+        if (patientId is not { } id)
+            return "{\"error\":\"patient_required\"}";
+        var items = await db.Payments.AsNoTracking()
+            .Where(payment => payment.PatientId == id)
+            .OrderByDescending(payment => payment.CreatedAtUtc).ThenBy(payment => payment.Id)
+            .Take(20)
+            .Select(payment => new
+            {
+                id = payment.Id,
+                bookingId = payment.BookingId,
+                status = payment.Status,
+                amountCentavos = payment.AmountCentavos,
+                currency = payment.Currency,
+                refundedCentavos = payment.RefundedCentavos,
+                createdAtUtc = payment.CreatedAtUtc,
+                paidAtUtc = payment.PaidAtUtc,
             })
             .ToListAsync(ct)
             .WaitAsync(ct);
