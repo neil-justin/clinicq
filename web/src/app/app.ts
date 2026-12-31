@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { ClinicApi } from './core/api/clinic-api';
 import { AuthSession } from './core/auth/auth-session';
 
 @Component({
@@ -11,14 +12,76 @@ import { AuthSession } from './core/auth/auth-session';
 export class App {
   readonly session = inject(AuthSession);
   private readonly router = inject(Router);
+  private readonly api = inject(ClinicApi);
+  readonly menuOpen = signal(false);
+  readonly profileOpen = signal(false);
+  readonly currentPath = signal(this.router.url.split(/[?#]/, 1)[0] || '/');
+  readonly activeSection = computed(() => {
+    const path = this.currentPath();
+    if (path === '/' || path.startsWith('/book')) return 'care';
+    if (path.startsWith('/appointments') || path.startsWith('/checkout') || path.startsWith('/payments'))
+      return 'appointments';
+    if (path.startsWith('/waitlist')) return 'waitlist';
+    if (path.startsWith('/chat')) return 'chat';
+    if (path.startsWith('/account')) return 'account';
+    return '';
+  });
+  readonly initials = signal('AC');
+  private loadedFor = '';
 
   constructor() {
     void this.session.ensureLoaded();
+    this.router.events.subscribe((event) => {
+      if (event instanceof NavigationEnd) {
+        this.currentPath.set(event.urlAfterRedirects.split(/[?#]/, 1)[0] || '/');
+      }
+    });
+    effect(() => {
+      const current = this.session.session();
+      if (current?.role !== 'patient' || this.loadedFor === current.expiresAtUtc) return;
+      this.loadedFor = current.expiresAtUtc;
+      this.api.getMyProfile().subscribe({
+        next: (profile) => this.initials.set(initialsOf(profile.name)),
+        error: () => this.initials.set('AC'),
+      });
+    });
+  }
+
+  @HostListener('document:keydown.escape')
+  closeMenus(): void {
+    this.menuOpen.set(false);
+    this.profileOpen.set(false);
+  }
+
+  @HostListener('document:click')
+  closeProfileMenu(): void {
+    this.profileOpen.set(false);
+  }
+
+  toggleMenu(): void {
+    this.menuOpen.update((open) => !open);
+  }
+
+  toggleProfile(event: Event): void {
+    event.stopPropagation();
+    this.profileOpen.update((open) => !open);
+  }
+
+  closeMenu(): void {
+    this.menuOpen.set(false);
   }
 
   logout(): void {
+    this.menuOpen.set(false);
+    this.profileOpen.set(false);
     this.session.logout().subscribe({
       next: () => void this.router.navigateByUrl('/login'),
     });
   }
+}
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'AC';
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }

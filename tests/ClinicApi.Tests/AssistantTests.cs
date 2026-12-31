@@ -91,6 +91,33 @@ public class AssistantTests
     }
 
     [Fact]
+    public async Task ListDoctorsTool_RunsThroughNamedHandlerAndIsAdvertised()
+    {
+        // Arrange
+        var handler = new StubHandler(
+            ToolCallJson("call_1", "list_doctors", "{}"),
+            PlainJson("We have Dr Test."));
+        var assistant = CreateAssistant(handler);
+        string? calledName = null;
+
+        // Act
+        var reply = await assistant.AskAsync(
+            "Which doctors are available?",
+            (name, _) =>
+            {
+                calledName = name;
+                return Task.FromResult("[{\"id\":\"d1\",\"fullName\":\"Dr Test\"}]");
+            },
+            CancellationToken.None);
+
+        // Assert
+        Assert.Equal("We have Dr Test.", reply);
+        Assert.Equal("list_doctors", calledName);
+        Assert.Contains("\"name\":\"list_doctors\"", handler.Bodies[0]);
+        Assert.Contains("\"name\":\"list_services\"", handler.Bodies[0]);
+    }
+
+    [Fact]
     public async Task PlainReplyWithUnverifiedTime_IsReplaced()
     {
         // Arrange

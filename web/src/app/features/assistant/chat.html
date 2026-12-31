@@ -1,0 +1,76 @@
+<section class="patient-page patient-page--narrow" aria-labelledby="chat-heading">
+  <header class="page-head">
+    <h1 id="chat-heading">Ask Clinicq</h1>
+    <p class="page-intro">Ask about clinic services, opening hours or open appointment dates.</p>
+  </header>
+
+  <section class="panel" aria-label="Conversation">
+    @if (messages().length === 0) {
+      <div class="empty-state" style="border: 0; padding: 12px 0 24px">
+        <span class="empty-icon" aria-hidden="true">✉</span>
+        <p class="section-title">Start a conversation</p>
+        <h2>What can we help with?</h2>
+        <p>Ask about services, opening hours or open appointment dates — or pick a suggestion.</p>
+      </div>
+    } @else {
+      <div class="chat-log" aria-live="polite">
+        @for (message of messages(); track $index) {
+          <div class="chat-bubble" [class.chat-bubble--assistant]="message.role === 'assistant'" [class.chat-bubble--user]="message.role === 'user'">
+            <span class="chat-bubble__label">
+              {{ message.role === 'assistant' ? 'Clinicq assistant' : 'You' }}
+              @if (message.fallback) {
+                <span class="chat-bubble__note">Clinic info</span>
+              }
+            </span>
+            <p>{{ message.text }}</p>
+          </div>
+        }
+        @if (sending()) {
+          <div class="chat-bubble chat-bubble--assistant" role="status" aria-label="Assistant is replying">
+            <span class="chat-bubble__label">Clinicq assistant</span>
+            <span class="sending-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
+        }
+      </div>
+    }
+
+    @if (messages().length === 0) {
+      <div class="chat-suggestions">
+        @for (suggestion of suggestions; track suggestion.label) {
+          <button class="btn btn-secondary" type="button" [disabled]="sending()" (click)="useSuggestion(suggestion.prompt)">
+            {{ suggestion.label }}
+          </button>
+        }
+      </div>
+    }
+
+    @if (sendError()) {
+      <div class="alert alert--error" role="alert" style="margin-bottom: 14px">
+        <p>{{ sendError() }}</p>
+        <button class="btn btn-secondary btn-small" type="button" (click)="retry()" [disabled]="sending()">Try again</button>
+      </div>
+    }
+
+    <form class="chat-form" (ngSubmit)="send()" novalidate>
+      <label class="field-label" for="chat-message">Your message</label>
+      <textarea
+        id="chat-message"
+        name="message"
+        [ngModel]="draft()"
+        (ngModelChange)="draft.set($event)"
+        [maxlength]="maxLength"
+        [disabled]="sending()"
+        placeholder="Ask about services, hours or open slots"
+        (keydown)="onKeydown($event)"
+        [attr.aria-invalid]="draft().length > maxLength"
+        [attr.aria-describedby]="'chat-hint'"
+      ></textarea>
+      <div class="row row--between">
+        <span id="chat-hint" class="field-hint" style="margin: 0">Up to 2,000 characters. {{ draft().length }} used.</span>
+        <button class="btn btn-primary chat-send" type="submit" [disabled]="!draft().trim() || sending()">
+          {{ sending() ? 'Sending…' : 'Send message' }} <span class="arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </form>
+  </section>
+</section>

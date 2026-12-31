@@ -1,0 +1,53 @@
+<section class="patient-page confirmation-page" aria-labelledby="confirmed-heading">
+  <header class="page-head" style="text-align: center">
+  </header>
+
+  @if (loading()) {
+    <p class="loading-text" role="status">Loading booking…</p>
+  } @else if (bookingMissing()) {
+    <div class="alert alert--error" role="alert">
+      <h2>Booking not found</h2>
+      <p>This booking link is missing or no longer available.</p>
+      <a class="btn btn-primary btn-small" routerLink="/">Find care</a>
+    </div>
+  } @else if (error()) {
+    <div class="alert alert--error" role="alert">
+      <h2>Couldn't load this booking</h2>
+      <p>{{ error() }}</p>
+      <a class="btn btn-secondary btn-small" routerLink="/appointments">View appointments</a>
+    </div>
+  } @else {
+    <div style="text-align: center; margin-bottom: 22px">
+      <span class="empty-icon" aria-hidden="true" style="border-radius: 50%">✓</span>
+      <h1 id="confirmed-heading" style="margin: 0; font-family: var(--font-display); font-size: clamp(2rem, 4vw, 2.6rem); font-weight: 600">Booking confirmed</h1>
+      <p class="page-intro">Your appointment has been booked.</p>
+    </div>
+
+    <section class="panel panel--pale" aria-labelledby="appointment-heading">
+      <p class="section-title" id="appointment-heading">Appointment</p>
+      <h2 style="margin: 0 0 4px; font-family: var(--font-display); font-size: 1.4rem; font-weight: 600">{{ doctorName() }}</h2>
+      @if (startsAt()) {
+        <p class="small">{{ formatClinicDate(startsAt()) }} · {{ formatClinicTime(startsAt()) }}</p>
+      }
+      <div class="divider"></div>
+      <div class="row row--between">
+        <span class="muted small">Reference</span>
+        <span class="reference">{{ reference() }}</span>
+      </div>
+    </section>
+
+    <p class="muted small" style="margin: 16px 4px">
+      If a deposit is required, pay it securely on PayMongo's hosted checkout page.
+    </p>
+
+    <div class="stack stack--sm">
+      <a class="btn btn-primary btn-full" routerLink="/checkout" [queryParams]="{ bookingId: bookingId() }">
+        Pay deposit <span class="arrow" aria-hidden="true">→</span>
+      </a>
+      <div class="row">
+        <a class="btn btn-secondary" style="flex: 1" routerLink="/appointments">View appointments</a>
+        <a class="btn btn-secondary" style="flex: 1" routerLink="/">Book another visit</a>
+      </div>
+    </div>
+  }
+</section>

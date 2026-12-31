@@ -1,0 +1,90 @@
+<section class="patient-page checkout-page" aria-labelledby="checkout-heading">
+  <a class="back-link" routerLink="/appointments">← Back to appointments</a>
+
+  <header class="page-head">
+    <h1 id="checkout-heading">Pay your deposit</h1>
+    <p class="page-intro">Deposits are paid on PayMongo's secure hosted checkout page.</p>
+  </header>
+
+  @if (!bookingId()) {
+    <div class="alert alert--error" role="alert">
+      <h2>Booking not selected</h2>
+      <p>Choose an appointment from Appointments to pay its deposit.</p>
+      <a class="btn btn-primary btn-small" routerLink="/appointments">View appointments</a>
+    </div>
+  } @else if (blocked()) {
+    <div class="alert alert--error" role="alert">
+      <h2>Checkout couldn't start</h2>
+      <p>Your appointment is held. Go back and try again, or pay later from Appointments.</p>
+      <p class="small" style="margin-top: 4px">Payment page unavailable — try again</p>
+      <div class="row" style="margin-top: 12px">
+        <button class="btn btn-primary btn-small" type="button" (click)="continueToCheckout()" [disabled]="starting()">
+          {{ starting() ? 'Opening…' : 'Try again' }}
+        </button>
+        <a class="btn btn-secondary btn-small" routerLink="/appointments">Back to appointments</a>
+      </div>
+    </div>
+  } @else {
+    <div class="two-col">
+      <div class="stack">
+        <section class="panel" aria-labelledby="booking-ref-heading">
+          <p class="section-title" id="booking-ref-heading">Booking</p>
+          <div class="row row--between">
+            <span class="muted small">Reference</span>
+            <span class="reference">{{ reference() }}</span>
+          </div>
+          <div class="divider"></div>
+          <p class="muted small">Keep this reference handy if you contact the clinic.</p>
+        </section>
+
+        <section class="panel panel--pale" aria-labelledby="due-heading">
+          <div class="row row--between">
+            <h2 id="due-heading" style="margin: 0">Deposit due</h2>
+            <span class="money" style="font-size: 1.3rem">{{ deposit }}</span>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="secure-heading">
+        <p class="section-title" id="secure-heading">Secure checkout</p>
+        <h2 style="margin-bottom: 4px">Pay deposit on PayMongo</h2>
+        <p class="muted small">
+          You'll finish paying on PayMongo's hosted checkout page. You will return here automatically after paying.
+        </p>
+        <ol class="steps" style="margin-top: 20px">
+          <li><span class="step-num">1</span><div><strong>Open secure checkout</strong><p class="muted small">Opens the secure hosted page.</p></div></li>
+          <li><span class="step-num">2</span><div><strong>Pay the deposit</strong><p class="muted small">Amount is shown before you confirm.</p></div></li>
+          <li><span class="step-num">3</span><div><strong>Return to Clinicq</strong><p class="muted small">Payment status updates automatically.</p></div></li>
+        </ol>
+
+        @if (error()) {
+          <div class="alert alert--error" role="alert" style="margin-top: 16px">
+            <p>{{ error() }}</p>
+            <a class="btn btn-secondary btn-small" routerLink="/appointments">Back to appointments</a>
+          </div>
+        }
+        @if (existingPayment()) {
+          <div class="alert" role="status" style="margin-top: 16px">
+            <h3>Deposit already started</h3>
+            <p>Check the payment status or pay later from Appointments.</p>
+            <div class="row" style="margin-top: 10px">
+              <a class="btn btn-primary btn-small" routerLink="/checkout/return" [queryParams]="{ bookingId: bookingId() }">View payment status</a>
+              <a class="btn btn-secondary btn-small" routerLink="/appointments">View appointments</a>
+            </div>
+          </div>
+        }
+
+        <button
+          class="btn btn-primary btn-full"
+          type="button"
+          style="margin-top: 20px"
+          [disabled]="starting()"
+          (click)="continueToCheckout()"
+        >
+          <span>{{ starting() ? 'Opening checkout…' : 'Pay deposit · ' + deposit }}</span>
+          <span class="arrow" aria-hidden="true">→</span>
+        </button>
+      </section>
+    </div>
+  }
+</section>

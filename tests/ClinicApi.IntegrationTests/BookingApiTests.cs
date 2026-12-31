@@ -216,6 +216,49 @@ public class BookingApiTests : IClassFixture<ClinicApiFactory>
     }
 
     [Fact]
+    public async Task CreateBooking_SamePatientSameTimeOnAnotherSlot_ReturnsConflict()
+    {
+        // Arrange
+        var seeded = await SeedAsync(slotCount: 1);
+        Guid otherSlotId;
+        using (var scope = _factory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+            var first = await db.Slots.SingleAsync(slot => slot.Id == seeded.SlotIds[0]);
+            var otherDoctorId = ClinicId.New();
+            otherSlotId = ClinicId.New();
+            db.Doctors.Add(new Doctor(otherDoctorId, "Dr Other"));
+            db.Slots.Add(new Slot(otherSlotId, otherDoctorId, first.StartsAtUtc, false));
+            await db.SaveChangesAsync();
+        }
+        var client = _factory.CreatePatientClient(seeded.PatientId);
+        var firstRequest = new HttpRequestMessage(HttpMethod.Post, "/v1/bookings")
+        {
+            Content = JsonContent.Create(new { slotId = seeded.SlotIds[0], patientId = seeded.PatientId }),
+        };
+        firstRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var firstBooking = await client.SendAsync(firstRequest);
+        Assert.Equal(HttpStatusCode.Created, firstBooking.StatusCode);
+
+        // Act
+        var secondRequest = new HttpRequestMessage(HttpMethod.Post, "/v1/bookings")
+        {
+            Content = JsonContent.Create(new { slotId = otherSlotId, patientId = seeded.PatientId }),
+        };
+        secondRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var secondBooking = await client.SendAsync(secondRequest);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, secondBooking.StatusCode);
+        Assert.Equal("booking_time_conflict", await ProblemCode(secondBooking));
+        using (var scope = _factory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+            Assert.False((await db.Slots.SingleAsync(slot => slot.Id == otherSlotId)).IsBooked);
+        }
+    }
+
+    [Fact]
     public async Task Slots_InvalidDateReturnsProblem()
     {
         var client = _factory.CreateClient();

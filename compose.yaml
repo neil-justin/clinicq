@@ -46,9 +46,10 @@ services:
       ConnectionStrings__Redis: redis:6379
       Groq__ApiKey: ${GROQ_API_KEY:-}
       Payments__Provider: ${PAYMENTS_PROVIDER:-fake}
+      Payments__FakeAutoConfirm: ${PAYMENTS_FAKE_AUTO_CONFIRM:-true}
       Payments__SecretKey: ${PAYMONGO_SECRET_KEY:-}
-      Payments__SuccessUrl: ${PAYMENTS_SUCCESS_URL:-http://localhost:4200/payments/return}
-      Payments__CancelUrl: ${PAYMENTS_CANCEL_URL:-http://localhost:4200/payments/cancel}
+      Payments__SuccessUrl: ${PAYMENTS_SUCCESS_URL:-http://localhost:4200/checkout/return}
+      Payments__CancelUrl: ${PAYMENTS_CANCEL_URL:-http://localhost:4200/appointments}
       Payments__WebhookSecret: ${PAYMONGO_WEBHOOK_SECRET:-whsec_local_dev_placeholder}
       Payments__WebhookLivemode: "false"
       Auth__SigningKey: ${AUTH_SIGNING_KEY:?set AUTH_SIGNING_KEY to at least 32 characters}

@@ -1,27 +1,103 @@
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
-<header class="site-header">
-  <a class="brand" routerLink="/" aria-label="Clinicq home">
-    <span class="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 190 190">
-        <rect width="190" height="190" rx="52" fill="#1273c9" />
-        <rect x="142" y="26" width="10" height="38" rx="5" fill="#e5533a" />
-        <rect x="128" y="40" width="38" height="10" rx="5" fill="#e5533a" />
-      </svg>
-      <span class="brand-monogram">CQ</span>
-    </span>
-  </a>
-  @if (session.authenticated()) {
-    <nav class="site-nav" aria-label="Account">
-      @if (session.isStaff()) {
-        <a routerLink="/staff/schedule">Staff console</a>
+@if (session.isPatient()) {
+  <header class="app-header">
+    <a class="brand" routerLink="/" aria-label="Clinicq home" [class.is-active]="activeSection() === 'care'" [attr.aria-current]="activeSection() === 'care' ? 'page' : null" (click)="closeMenu()">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 190 190">
+          <rect width="190" height="190" rx="52" fill="#1273c9" />
+          <rect x="142" y="26" width="10" height="38" rx="5" fill="#e5533a" />
+          <rect x="128" y="40" width="38" height="10" rx="5" fill="#e5533a" />
+        </svg>
+        <span class="brand-monogram">CQ</span>
+      </span>
+    </a>
+
+    <nav class="patient-nav" aria-label="Main">
+      <a routerLink="/" [class.is-active]="activeSection() === 'care'" [attr.aria-current]="activeSection() === 'care' ? 'page' : null" (click)="closeMenu()">Find care</a>
+      <a routerLink="/appointments" [class.is-active]="activeSection() === 'appointments'" [attr.aria-current]="activeSection() === 'appointments' ? 'page' : null" (click)="closeMenu()">Appointments</a>
+      <a routerLink="/waitlist" [class.is-active]="activeSection() === 'waitlist'" [attr.aria-current]="activeSection() === 'waitlist' ? 'page' : null" (click)="closeMenu()">Waitlist</a>
+      <a routerLink="/chat" [class.is-active]="activeSection() === 'chat'" [attr.aria-current]="activeSection() === 'chat' ? 'page' : null" (click)="closeMenu()">Chat</a>
+      <div class="profile-menu-wrap">
+        <button
+          type="button"
+          class="avatar"
+          [class.is-open]="profileOpen()"
+          [attr.aria-expanded]="profileOpen()"
+          aria-controls="profile-menu"
+          aria-label="Account menu"
+          (click)="toggleProfile($event)"
+        >{{ initials() }}</button>
+        @if (profileOpen()) {
+          <div id="profile-menu" class="profile-menu" role="menu" aria-label="Account">
+            <a role="menuitem" routerLink="/account" [class.is-active]="activeSection() === 'account'" [attr.aria-current]="activeSection() === 'account' ? 'page' : null" (click)="closeMenus()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="8" r="3.5" />
+                <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+              </svg>
+              Account
+            </a>
+            <button role="menuitem" type="button" (click)="logout()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4" />
+                <path d="M15 8l4 4-4 4M19 12H9" />
+              </svg>
+              Sign out
+            </button>
+          </div>
+        }
+      </div>
+    </nav>
+
+    <button
+      type="button"
+      class="menu-toggle"
+      [attr.aria-expanded]="menuOpen()"
+      aria-controls="patient-mobile-menu"
+      [attr.aria-label]="menuOpen() ? 'Close menu' : 'Open menu'"
+      (click)="toggleMenu()"
+    >
+      @if (menuOpen()) {
+        <span class="menu-close" aria-hidden="true"></span>
       } @else {
-        <a routerLink="/appointments">Appointments</a>
+        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
       }
+    </button>
+  </header>
+
+  @if (menuOpen()) {
+    <nav id="patient-mobile-menu" class="mobile-menu" aria-label="Menu">
+      <a routerLink="/" [class.is-active]="activeSection() === 'care'" [attr.aria-current]="activeSection() === 'care' ? 'page' : null" (click)="closeMenu()">Find care</a>
+      <a routerLink="/appointments" [class.is-active]="activeSection() === 'appointments'" [attr.aria-current]="activeSection() === 'appointments' ? 'page' : null" (click)="closeMenu()">Appointments</a>
+      <a routerLink="/waitlist" [class.is-active]="activeSection() === 'waitlist'" [attr.aria-current]="activeSection() === 'waitlist' ? 'page' : null" (click)="closeMenu()">Waitlist</a>
+      <a routerLink="/chat" [class.is-active]="activeSection() === 'chat'" [attr.aria-current]="activeSection() === 'chat' ? 'page' : null" (click)="closeMenu()">Chat</a>
+      <div class="mobile-menu__rule"></div>
+      <a routerLink="/account" [class.is-active]="activeSection() === 'account'" [attr.aria-current]="activeSection() === 'account' ? 'page' : null" (click)="closeMenu()">Account</a>
       <button type="button" (click)="logout()">Sign out</button>
     </nav>
   }
-</header>
+} @else {
+  <header class="site-header">
+    <a class="brand" routerLink="/" aria-label="Clinicq home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 190 190">
+          <rect width="190" height="190" rx="52" fill="#1273c9" />
+          <rect x="142" y="26" width="10" height="38" rx="5" fill="#e5533a" />
+          <rect x="128" y="40" width="38" height="10" rx="5" fill="#e5533a" />
+        </svg>
+        <span class="brand-monogram">CQ</span>
+      </span>
+    </a>
+    @if (session.authenticated()) {
+      <nav class="site-nav" aria-label="Account">
+        @if (session.isStaff()) {
+          <a routerLink="/staff/schedule">Staff console</a>
+        }
+        <button type="button" (click)="logout()">Sign out</button>
+      </nav>
+    }
+  </header>
+}
 
 <main id="main-content" tabindex="-1">
   <router-outlet />

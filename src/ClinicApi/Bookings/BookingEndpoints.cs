@@ -75,6 +75,7 @@ internal static class BookingEndpoints
         HttpRequest request,
         ClaimsPrincipal user,
         ClinicReadDbContext db,
+        ClinicTime clinicTime,
         CancellationToken ct)
     {
         if (!TryParsePagination(request, out var page, out var pageSize))
@@ -87,9 +88,13 @@ internal static class BookingEndpoints
             query = query.Where(booking => booking.PatientId == patientId);
         }
 
+        var now = clinicTime.UtcNow;
         var total = await query.CountAsync(ct).WaitAsync(ct);
         var items = await query
-            .OrderBy(booking => booking.SlotStartsAtUtc).ThenBy(booking => booking.Id)
+            .OrderBy(booking => booking.SlotStartsAtUtc < now)
+            .ThenBy(booking => booking.SlotStartsAtUtc >= now ? booking.SlotStartsAtUtc : DateTime.MaxValue)
+            .ThenByDescending(booking => booking.SlotStartsAtUtc)
+            .ThenBy(booking => booking.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(booking => new BookingListItemResponse(
                 booking.Id,
@@ -191,6 +196,16 @@ internal static class BookingEndpoints
                 {
                     await transaction.RollbackAsync(ct).WaitAsync(ct);
                     return Problem(409, "booking_limit_reached", "This patient already has the maximum number of active bookings.");
+                }
+
+                if (await db.Bookings.AsNoTracking().AnyAsync(
+                        existing => existing.PatientId == booking.PatientId
+                            && existing.Id != id
+                            && existing.SlotStartsAtUtc == currentTarget.StartsAtUtc, ct)
+                        .WaitAsync(ct))
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(409, "booking_time_conflict", "This patient already has an appointment at that time.");
                 }
 
                 var holdDenial = await abuse.CheckReleasedSlotHoldAsync(currentTarget, booking.PatientId, ct);
@@ -319,6 +334,15 @@ internal static class BookingEndpoints
                 var currentSlot = await db.Slots.AsNoTracking()
                     .SingleAsync(slot => slot.Id == body.SlotId, ct)
                     .WaitAsync(ct);
+                if (await db.Bookings.AsNoTracking().AnyAsync(
+                        existing => existing.PatientId == body.PatientId
+                            && existing.SlotStartsAtUtc == currentSlot.StartsAtUtc, ct)
+                        .WaitAsync(ct))
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(409, "booking_time_conflict", "This patient already has an appointment at that time.");
+                }
+
                 var holdDenial = await abuse.CheckReleasedSlotHoldAsync(currentSlot, body.PatientId, ct);
                 if (holdDenial is not null)
                 {

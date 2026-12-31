@@ -1,0 +1,102 @@
+<section class="patient-page" aria-labelledby="appointments-heading">
+  <header class="page-head">
+    <h1 id="appointments-heading">Your appointments</h1>
+    <p class="page-intro">Review upcoming visits and cancel any appointment you no longer need.</p>
+  </header>
+
+  @if (loading()) {
+    <p class="loading-text" role="status">Loading appointments…</p>
+  } @else if (error()) {
+    <div class="alert alert--error" role="alert">
+      <h2>Couldn't load appointments</h2>
+      <p>{{ error() }}</p>
+      <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (appointments().length === 0) {
+    <div class="empty-state">
+      <span class="empty-icon" aria-hidden="true">▦</span>
+      <p class="section-title">Nothing booked</p>
+      <h2>No appointments yet</h2>
+      <p>When you book a visit, it will appear here with its reference and deposit status.</p>
+      <a class="btn btn-primary" routerLink="/">Find care</a>
+    </div>
+  } @else {
+    <section class="panel" aria-label="Appointments">
+      @for (item of appointments(); track item.booking.id) {
+        <article class="booking-item">
+          <div>
+            <div class="booking-title">
+              <h3>{{ formatClinicDate(item.booking.slotStartsAtUtc) }} · {{ formatClinicTime(item.booking.slotStartsAtUtc) }}</h3>
+              <span class="pill" [class.pill--muted]="!item.upcoming">{{ item.upcoming ? 'Upcoming' : 'Past' }}</span>
+              @if (item.paid) {
+                <span class="pill pill--paid">Deposit paid</span>
+              }
+            </div>
+            <p>
+              Booked {{ formatClinicDate(item.booking.createdAtUtc) }} · Ref
+              <span class="reference">{{ item.reference }}</span>
+              @if (item.depositDue) {
+                · Deposit {{ deposit }} due
+              }
+            </p>
+          </div>
+          <div class="booking-actions">
+            @if (item.depositDue) {
+              <a
+                class="btn btn-primary btn-small"
+                routerLink="/checkout"
+                [queryParams]="{ bookingId: item.booking.id }"
+              >Pay deposit</a>
+            }
+            @if (item.upcoming) {
+              <button class="btn btn-secondary btn-small" type="button" (click)="openCancel(item)">
+                Cancel
+              </button>
+            }
+          </div>
+        </article>
+      }
+    </section>
+
+    <nav class="pager" aria-label="Appointment pages">
+      <button
+        class="btn btn-secondary btn-small"
+        type="button"
+        [disabled]="page() <= 1"
+        (click)="goToPage(page() - 1)"
+      >Previous</button>
+      <span class="muted small">Page {{ page() }} of {{ totalPages() }} · {{ total() }} total</span>
+      <button
+        class="btn btn-secondary btn-small"
+        type="button"
+        [disabled]="page() >= totalPages()"
+        (click)="goToPage(page() + 1)"
+      >Next</button>
+    </nav>
+  }
+</section>
+
+<dialog #cancelDialog class="dialog" aria-labelledby="cancel-dialog-title" (close)="onDialogClose()">
+  <h2 id="cancel-dialog-title">Cancel this appointment?</h2>
+  @if (selected(); as item) {
+    <p>
+      The appointment on {{ formatClinicDate(item.booking.slotStartsAtUtc) }} · {{ formatClinicTime(item.booking.slotStartsAtUtc) }}
+      will be removed from your schedule.
+    </p>
+  }
+  <p class="muted small">
+    If you cancel before the appointment starts, any deposit already paid is refunded automatically.
+    Refunds can take a few days to appear.
+  </p>
+  @if (cancelError()) {
+    <div class="alert alert--error" role="alert" style="margin-top: 12px">
+      <p>{{ cancelError() }}</p>
+    </div>
+  }
+  <div class="dialog-actions">
+    <button class="btn btn-secondary" type="button" (click)="closeCancel()" [disabled]="cancelling()">Keep appointment</button>
+    <button class="btn btn-danger" type="button" (click)="confirmCancel()" [disabled]="cancelling()">
+      {{ cancelling() ? 'Cancelling…' : 'Cancel appointment' }}
+    </button>
+  </div>
+</dialog>

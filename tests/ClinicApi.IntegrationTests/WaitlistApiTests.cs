@@ -18,6 +18,29 @@ public class WaitlistApiTests : IClassFixture<ClinicApiFactory>
     public WaitlistApiTests(ClinicApiFactory factory) => _factory = factory;
 
     [Fact]
+    public async Task JoinWaitlist_SameDoctorTwice_ReturnsConflictAndKeepsOneEntry()
+    {
+        // Arrange
+        var seeded = await SeedAsync(patientCount: 1);
+        var client = _factory.CreatePatientClient(seeded.PatientIds[0]);
+        var payload = new { patientId = seeded.PatientIds[0], doctorId = seeded.DoctorId };
+        var first = await client.PostAsJsonAsync("/v1/waitlist", payload);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        // Act
+        var second = await client.PostAsJsonAsync("/v1/waitlist", payload);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        var problem = await second.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("already_on_waitlist", problem.GetProperty("code").GetString());
+        using var scope = _factory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+        Assert.Equal(1, await db.Waitlist.CountAsync(entry =>
+            entry.PatientId == seeded.PatientIds[0] && entry.DoctorId == seeded.DoctorId));
+    }
+
+    [Fact]
     public async Task CancelBooking_CreatesOutboxMessagesAtomicallyAndDispatchSendsThem()
     {
         await ClearOutboxAsync();

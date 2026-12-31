@@ -167,6 +167,35 @@ public class AssistantApiTests
     }
 
     [Fact]
+    public async Task AskAssistant_WithoutApiKeyServiceQuestionFallsBackToClinicInfo()
+    {
+        // Arrange
+        using var factory = new AssistantApiFactory(configured: false);
+        using (var scope = factory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+            db.ClinicDocuments.Add(new ClinicDocument(
+                ClinicId.New(),
+                "Clinic services",
+                "We offer general consultations (30 minutes) and follow-up visits (20 minutes).",
+                TextEmbedder.Embed("Clinic services We offer general consultations (30 minutes) and follow-up visits (20 minutes).")));
+            await db.SaveChangesAsync();
+        }
+        var client = factory.CreateClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/v1/assistant/messages",
+            new { message = "What clinic services do you offer?" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("fallback").GetBoolean());
+        Assert.Contains("consultations", body.GetProperty("reply").GetString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task AskAssistant_BlankMessageReturns400()
     {
         // Arrange

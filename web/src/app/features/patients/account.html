@@ -1,0 +1,94 @@
+<section class="patient-page" aria-labelledby="account-heading">
+  <header class="page-head">
+    <h1 id="account-heading">Account and data</h1>
+    <p class="page-intro">Review your details and control your data.</p>
+  </header>
+
+  @if (loading()) {
+    <p class="loading-text" role="status">Loading your account…</p>
+  } @else if (error()) {
+    <div class="alert alert--error" role="alert">
+      <h2>Couldn't load your account</h2>
+      <p>{{ error() }}</p>
+      <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (profile(); as patient) {
+    <section class="panel" aria-labelledby="profile-heading">
+      <h2 id="profile-heading">Profile</h2>
+      <div class="divider"></div>
+      <div class="profile-row">
+        <div>
+          <span class="label">Name</span>
+          <strong>{{ patient.name }}</strong>
+        </div>
+        <div>
+          <span class="label">Email</span>
+          <span>{{ patient.email }}</span>
+        </div>
+        <span class="account-avatar" aria-hidden="true">{{ initials }}</span>
+      </div>
+    </section>
+
+    <div class="two-col" style="margin-top: 20px">
+      <section class="panel" aria-labelledby="export-heading">
+        <h2 id="export-heading">Download your data</h2>
+        <p class="muted small">
+          Get a copy of your profile, appointments, waitlist requests and payment records.
+        </p>
+        <div style="margin-top: 18px">
+          <button class="btn btn-secondary account-export" type="button" (click)="exportData()" [disabled]="exporting()">
+            {{ exporting() ? 'Preparing download…' : 'Download my data' }}
+          </button>
+        </div>
+        @if (exported()) {
+          <p class="field-hint" role="status">Your download has started.</p>
+        }
+        @if (exportError()) {
+          <p class="field-error" role="alert">{{ exportError() }}</p>
+        }
+      </section>
+
+      <section class="panel" aria-labelledby="delete-heading">
+        <h2 id="delete-heading">Delete your account</h2>
+        <p class="muted small">
+          Permanently erase your profile, appointments and waitlist requests. Records kept for
+          audit and financial requirements stay under an anonymous identifier.
+        </p>
+        <div style="margin-top: 18px">
+          <button class="btn btn-danger" type="button" (click)="openDelete()">Delete my account</button>
+        </div>
+      </section>
+    </div>
+  }
+</section>
+
+<dialog #deleteDialog class="dialog" aria-labelledby="delete-dialog-title" (close)="onDeleteClose()">
+  <h2 id="delete-dialog-title">Delete your account?</h2>
+  <p>
+    This permanently erases your profile, appointments, waitlist requests and sign-in. Records
+    kept for audit and financial requirements stay under an anonymous identifier.
+  </p>
+  <label class="checkbox-row" style="margin-top: 14px">
+    <input
+      type="checkbox"
+      [checked]="understand()"
+      [disabled]="deleting()"
+      (change)="understand.set($any($event.target).checked)"
+    />
+    <span>I understand this cannot be undone.</span>
+  </label>
+  @if (!understand()) {
+    <p class="field-hint">Delete my account stays disabled until this is checked.</p>
+  }
+  @if (deleteError()) {
+    <div class="alert alert--error" role="alert" style="margin-top: 12px">
+      <p>{{ deleteError() }}</p>
+    </div>
+  }
+  <div class="dialog-actions">
+    <button class="btn btn-secondary" type="button" (click)="closeDelete()" [disabled]="deleting()">Keep my account</button>
+    <button class="btn btn-danger" type="button" (click)="confirmDelete()" [disabled]="!understand() || deleting()">
+      {{ deleting() ? 'Deleting…' : 'Delete my account' }}
+    </button>
+  </div>
+</dialog>

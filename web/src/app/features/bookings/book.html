@@ -1,0 +1,106 @@
+<section class="patient-page" aria-labelledby="book-heading">
+  <header class="page-head">
+    <a class="back-link" routerLink="/">← Back to Find care</a>
+    <h1 id="book-heading">Confirm your booking</h1>
+    <p class="page-intro">Review the slot and confirm. Pay any deposit after you book.</p>
+  </header>
+
+  @if (!slotId() || !startsAt()) {
+    <div class="alert alert--error" role="alert">
+      <h2>Choose a slot first</h2>
+      <p>Pick an open time on Find care so we can hold it for you.</p>
+      <a class="btn btn-primary btn-small" routerLink="/">Find a slot</a>
+    </div>
+  } @else {
+    @if (slotTaken()) {
+      <div class="alert alert--error" role="alert">
+        <h2>That time was just taken</h2>
+        <p>
+          Another patient booked {{ formatClinicDate(startsAt()) }} · {{ formatClinicTime(startsAt()) }}.
+          Pick a different slot to continue.
+        </p>
+        <a class="btn btn-primary btn-small" routerLink="/">Choose another time</a>
+      </div>
+    } @else if (error()) {
+      <div class="alert alert--error" role="alert">
+        <h2>Booking not confirmed</h2>
+        <p>{{ error() }}</p>
+        <button class="btn btn-secondary btn-small" type="button" (click)="submit()" [disabled]="submitting()">Try again</button>
+      </div>
+    } @else {
+      <div class="two-col">
+        <section class="panel panel--pale" aria-labelledby="selected-slot-heading">
+          <p class="section-title" id="selected-slot-heading">Selected slot</p>
+          <h2>{{ doctorName() }}</h2>
+          <p class="muted">{{ formatClinicDate(startsAt()) }} · {{ formatClinicTime(startsAt()) }}</p>
+          <div class="divider"></div>
+          <dl class="meta-grid">
+            <dt>Doctor</dt>
+            <dd>{{ doctorName() }}</dd>
+            <dt>Date</dt>
+            <dd>{{ formatClinicDate(startsAt()) }}</dd>
+            <dt>Time</dt>
+            <dd>{{ formatClinicTime(startsAt()) }}</dd>
+          </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="booking-for-heading">
+          <p class="section-title" id="booking-for-heading">Booking for</p>
+          @if (loadingProfile()) {
+            <p class="loading-text" role="status">Loading your details…</p>
+          } @else if (profileError()) {
+            <div class="alert alert--error" role="alert">
+              <h2>Couldn't load your details</h2>
+              <p>Check your connection and try again.</p>
+              <button class="btn btn-secondary btn-small" type="button" (click)="loadProfile()">Try again</button>
+            </div>
+          } @else if (timeConflict()) {
+            <div class="alert alert--error" role="alert">
+              <h2>You already have an appointment at this time</h2>
+              <p>Choose another slot to continue.</p>
+              <a class="btn btn-secondary btn-small" routerLink="/">Choose another slot</a>
+            </div>
+          } @else if (profile(); as patient) {
+            <p>{{ patient.name }} · {{ patient.email }}</p>
+            <div class="divider"></div>
+            <label class="checkbox-row">
+              <input
+                type="checkbox"
+                [checked]="consent()"
+                [disabled]="submitting()"
+                (change)="consent.set($any($event.target).checked)"
+              />
+              <span>
+                I agree to pay the booking deposit shown by the clinic and understand that cancelling
+                before the appointment starts refunds any eligible deposit.
+              </span>
+            </label>
+            <div class="row" style="margin-top: 18px">
+              <button
+                class="btn btn-primary book-confirm"
+                type="button"
+                [disabled]="!consent() || submitting()"
+                (click)="submit()"
+              >
+                {{ submitting() ? 'Confirming…' : 'Confirm booking' }} <span class="arrow" aria-hidden="true">→</span>
+              </button>
+              <a class="btn btn-secondary" routerLink="/">Choose another slot</a>
+            </div>
+            @if (!consent()) {
+              <p class="field-hint">Tick the consent box to confirm your booking.</p>
+            } @else {
+              <p class="field-hint">Deposit payment is handled on the clinic's secure checkout page after booking.</p>
+            }
+          }
+        </section>
+      </div>
+
+      <div class="panel panel--pale" style="margin-top: 24px">
+        <p class="section-title">After you confirm</p>
+        <p class="small">
+          If a deposit is required, you'll pay it on the clinic's secure checkout page. You can also pay later from Appointments.
+        </p>
+      </div>
+    }
+  }
+</section>

@@ -106,6 +106,15 @@ public sealed class FakePaymentProvider(IOptions<PaymentsOptions> options) : IPa
 
         if (!_sessions.TryGetValue(sessionId, out var session))
             throw new HttpRequestException("Fake checkout session not found.");
+        if (_options.FakeAutoConfirm && session.Status == PaymentStatus.Pending)
+        {
+            session = session with
+            {
+                Status = PaymentStatus.Paid,
+                PaymentId = $"pay_fake_{sessionId}",
+            };
+            _sessions[sessionId] = session;
+        }
 
         return new ProviderSessionState(
             session.Status, session.PaymentId, session.AmountCentavos);

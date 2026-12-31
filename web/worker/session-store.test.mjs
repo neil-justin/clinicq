@@ -70,6 +70,45 @@ test('refresh rotates the stored refresh token once and reuses the successor for
   assert.equal(refreshCalls, 1);
 });
 
+test('concurrent refresh calls share one upstream rotation', async () => {
+  let refreshCalls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { store, data } = createStore({
+    API_FETCH: async () => {
+      refreshCalls++;
+      await gate;
+      return Response.json({
+        token: 'new-access',
+        refreshToken: 'new-refresh',
+        role: 'patient',
+        expiresAtUtc: new Date(Date.now() + 900_000).toISOString(),
+        refreshTokenExpiresAtUtc: new Date(Date.now() + 86_400_000).toISOString(),
+      });
+    },
+  });
+  data.set('session-1', session());
+  const makeRequest = () => store.fetch(
+    new Request('https://session-store/session-1/refresh', {
+      method: 'POST',
+      headers: { 'X-Expected-Refresh-Token': 'old-refresh' },
+    }),
+  );
+
+  const first = makeRequest();
+  const second = makeRequest();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  release();
+  const responses = await Promise.all([first, second]);
+
+  assert.equal(refreshCalls, 1);
+  assert.equal(data.get('session-1').refreshToken, 'new-refresh');
+  for (const response of responses) {
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).session.refreshToken, 'new-refresh');
+  }
+});
+
 test('refresh deletes the session when the API rejects the token', async () => {
   const { store, data } = createStore({
     API_FETCH: async () => Response.json({ code: 'invalid_refresh_token' }, { status: 401 }),

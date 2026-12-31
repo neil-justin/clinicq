@@ -1,0 +1,137 @@
+<section class="patient-page patient-page--narrow" aria-labelledby="discovery-heading">
+  <header class="page-head">
+    <h1 id="discovery-heading">Find care and book a visit</h1>
+    <p class="page-intro">Choose a doctor, pick an open slot and confirm your booking.</p>
+  </header>
+
+  <form class="panel search-panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="search-grid">
+      <div>
+        <label class="field-label" for="discovery-date">Date</label>
+        <mat-form-field class="patient-field" appearance="outline" subscriptSizing="dynamic">
+          <input
+            #dateInput
+            id="discovery-date"
+            matInput
+            [matDatepicker]="picker"
+            formControlName="date"
+            [min]="minDate"
+            [max]="maxDate"
+            [attr.aria-invalid]="form.controls.date.invalid"
+            [attr.aria-describedby]="form.controls.date.invalid ? 'discovery-date-error' : null"
+            placeholder="Choose a date"
+          />
+          <mat-datepicker-toggle matIconSuffix [for]="picker" aria-label="Open calendar"></mat-datepicker-toggle>
+          <mat-datepicker #picker [startAt]="form.controls.date.value ?? minDate"></mat-datepicker>
+        </mat-form-field>
+      </div>
+
+      <div>
+        <label class="field-label" for="discovery-doctor">Doctor</label>
+        <mat-form-field class="patient-field" appearance="outline" subscriptSizing="dynamic">
+          <mat-select id="discovery-doctor" formControlName="doctorId" aria-label="Doctor">
+            <mat-option value="">Any doctor</mat-option>
+            @for (doctor of doctors(); track doctor.id) {
+              <mat-option [value]="doctor.id">{{ doctor.fullName }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <button class="btn btn-primary" type="submit" [disabled]="loading()" [attr.aria-busy]="loading()">
+        Search <span class="arrow" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <div class="search-meta-row">
+      @if (form.controls.date.touched && form.controls.date.invalid) {
+        <p id="discovery-date-error" class="field-error">
+          @if (form.controls.date.hasError('required')) {
+            Choose a date to search.
+          } @else if (form.controls.date.hasError('matDatepickerMin')) {
+            Choose today or a later date.
+          } @else if (form.controls.date.hasError('matDatepickerMax')) {
+            You can book up to {{ windowDays }} days ahead.
+          } @else {
+            Enter a valid date.
+          }
+        </p>
+      } @else {
+        <p class="field-hint" style="margin: 0">Today through {{ windowDays }} days ahead.</p>
+      }
+      <button class="link-button search-clear" type="button" (click)="clearFilters()" [disabled]="loading()">Clear filters</button>
+    </div>
+  </form>
+
+  <div class="discovery-results">
+    @if (error()) {
+      <div class="alert alert--error" role="alert">
+        <h2>Couldn't load slots</h2>
+        <p>{{ error() }}</p>
+        <button class="btn btn-secondary btn-small" type="button" (click)="retry()">Try again</button>
+      </div>
+    } @else if (loading() && !searched()) {
+      <p class="loading-text" role="status">Loading open slots…</p>
+    } @else if (searched() && slots().length === 0) {
+      <div class="empty-state">
+        <span class="empty-icon" aria-hidden="true">▦</span>
+        <h2>No open slots on {{ searchedDate() ? formatDateOnly(searchedDate()!) : '' }}</h2>
+        <p>Try another date or join the waitlist. We'll email you when a slot opens.</p>
+      </div>
+    } @else if (searched()) {
+      <div class="list-head">
+        <h2 class="section-title" style="margin: 0">Open slots · {{ formatShortDate(searchedDate()!) }}</h2>
+        <span class="pill pill--muted">{{ total() }} available</span>
+      </div>
+      <div class="slot-list">
+        @for (slot of slots(); track slot.id; let first = $first) {
+          <article class="slot-row" [class.slot-row--clickable]="!slot.conflict" (click)="openSlot(slot, $event)">
+            <span class="time-chip">{{ slot.time }}</span>
+            <span class="slot-avatar" aria-hidden="true">{{ slot.initials }}</span>
+            <div class="slot-main">
+              <span class="slot-doctor">{{ slot.doctorName }}</span>
+              @if (first) {
+                <span class="slot-next">Next available</span>
+              }
+            </div>
+            @if (slot.conflict) {
+              <span class="slot-conflict" role="note">You have an appointment at this time</span>
+            } @else {
+              <a
+                class="slot-book-link"
+                routerLink="/book"
+                [attr.aria-label]="'Book ' + slot.doctorName + ' at ' + slot.time"
+                [queryParams]="{
+                  slotId: slot.id,
+                  doctorId: slot.doctorId,
+                  doctor: slot.doctorName,
+                  start: slot.startsAtUtc
+                }"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m9 5 7 7-7 7" />
+                </svg>
+              </a>
+            }
+          </article>
+        }
+      </div>
+      @if (totalPages() > 1) {
+        <nav class="pager" aria-label="Slot pages">
+          <button class="btn btn-secondary btn-small" type="button" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">Previous</button>
+          <span class="muted small">Page {{ page() }} of {{ totalPages() }} · {{ total() }} total</span>
+          <button class="btn btn-secondary btn-small" type="button" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">Next</button>
+        </nav>
+      }
+    }
+  </div>
+
+  @if (searched() || !loading()) {
+    <div class="waitlist-cta">
+      <div>
+        <p><strong>Can't find a time?</strong></p>
+        <p class="muted small">Join the waitlist and we'll email you when a slot opens.</p>
+      </div>
+      <a class="btn btn-secondary btn-small" routerLink="/waitlist">Join waitlist</a>
+    </div>
+  }
+</section>

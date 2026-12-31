@@ -162,7 +162,6 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
     {
         await database.ExecuteSqlRawAsync("SELECT pg_advisory_lock(hashtext('clinic_schema'))");
         await database.MigrateAsync();
-        await ClinicKnowledgeSeeder.SeedAsync(startupDb);
         await BookingPartitions.EnsureRangeAsync(
             startupDb, clinicTime.UtcNow, BookingPartitions.DefaultMonthsAhead);
     }
