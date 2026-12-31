@@ -591,8 +591,8 @@ main {
 .surface-card.narrow { max-width: 640px; width: 100%; margin: 0 auto; }
 .filters { grid-template-columns: 1fr 1fr auto; align-items: end; gap: 16px; }
 .field { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 600; }
-.field input, .field select, .field textarea { width: 100%; min-height: 46px; padding: 8px 12px; font: inherit; font-size: 0.92rem; font-weight: 400; color: var(--ink); background: var(--paper); border: 1px solid var(--border); border-radius: 12px; }
-.field textarea { min-height: 76px; resize: vertical; }
+.patient-page .field input, .patient-page .field select, .patient-page .field textarea { width: 100%; min-height: 46px; padding: 8px 12px; font: inherit; font-size: 0.92rem; font-weight: 400; color: var(--ink); background: var(--paper); border: 1px solid var(--border); border-radius: 12px; }
+.patient-page .field textarea { min-height: 76px; resize: vertical; }
 .two-column { display: grid; grid-template-columns: 1.7fr 1fr; gap: 28px; align-items: start; }
 .two-column.even { grid-template-columns: 1fr 1fr; }
 .side-stack { display: grid; gap: 20px; }
