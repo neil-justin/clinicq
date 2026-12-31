@@ -334,6 +334,11 @@ internal static class BookingEndpoints
                 var currentSlot = await db.Slots.AsNoTracking()
                     .SingleAsync(slot => slot.Id == body.SlotId, ct)
                     .WaitAsync(ct);
+                if (currentSlot.IsBooked)
+                {
+                    await transaction.RollbackAsync(ct).WaitAsync(ct);
+                    return Problem(409, "slot_unavailable", "That slot is already booked.");
+                }
                 if (await db.Bookings.AsNoTracking().AnyAsync(
                         existing => existing.PatientId == body.PatientId
                             && existing.SlotStartsAtUtc == currentSlot.StartsAtUtc, ct)

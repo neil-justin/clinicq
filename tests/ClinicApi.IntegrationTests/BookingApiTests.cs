@@ -129,6 +129,7 @@ public sealed class ClinicApiFactory : IDisposable
 public class BookingApiTests : IClassFixture<ClinicApiFactory>
 {
     private readonly ClinicApiFactory _factory;
+    private static int _seedCounter;
 
     public BookingApiTests(ClinicApiFactory factory) => _factory = factory;
 
@@ -274,7 +275,7 @@ public class BookingApiTests : IClassFixture<ClinicApiFactory>
         using var scope = _factory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
 
-        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30 + Interlocked.Increment(ref _seedCounter)));
         var doctorId = ClinicId.New();
         var patientId = ClinicId.New();
         var slotIds = new List<Guid>();

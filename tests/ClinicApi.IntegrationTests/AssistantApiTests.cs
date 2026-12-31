@@ -259,6 +259,16 @@ public class AssistantApiTests
     {
         // Arrange
         using var factory = new AssistantApiFactory();
+        using (var scope = factory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+            db.ClinicDocuments.Add(new ClinicDocument(
+                ClinicId.New(),
+                "What to bring",
+                "Bring a photo ID and your insurance card to every appointment.",
+                TextEmbedder.Embed("What to bring Bring a photo ID and your insurance card to every appointment.")));
+            await db.SaveChangesAsync();
+        }
         factory.GroqHandler.Responses.Enqueue(
             ToolCallJson("call_1", "search_clinic_info", "{\"query\":\"what should I bring to my appointment\"}"));
         factory.GroqHandler.Responses.Enqueue(PlainJson("Bring a photo ID and your insurance card."));
