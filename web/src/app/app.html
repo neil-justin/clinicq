@@ -16,7 +16,11 @@
       @if (session.isStaff()) {
         <a routerLink="/staff/schedule">Staff console</a>
       } @else {
-        <a routerLink="/appointments">Appointments</a>
+        <a routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">Find care</a>
+        <a routerLink="/appointments" routerLinkActive="is-active">Appointments</a>
+        <a routerLink="/waitlist" routerLinkActive="is-active">Waitlist</a>
+        <a routerLink="/chat" routerLinkActive="is-active">Chat</a>
+        <a class="nav-account" routerLink="/account" routerLinkActive="is-active" aria-label="Account">AC</a>
       }
       <button type="button" (click)="logout()">Sign out</button>
     </nav>

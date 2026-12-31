@@ -617,6 +617,26 @@ main {
 .chat-thread { gap: 14px; }
 .steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--muted); }
 .amount { font-family: var(--font-money) !important; font-size: 2.2rem !important; }
+
+.site-nav a.is-active { color: var(--blue-ink); box-shadow: inset 0 -2px 0 var(--blue); }
+.site-nav .nav-account { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50%; background: var(--pale); font-size: 0.72rem; font-weight: 700; box-shadow: none; }
+.patient-page .button-primary, .patient-page .button-secondary, .patient-page .button-danger { cursor: pointer; text-decoration: none; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
+.patient-page .button-primary:hover:not(:disabled) { background: var(--blue-hover); border-color: var(--blue-hover); color: var(--white); }
+.patient-page .button-secondary:hover:not(:disabled), .patient-page .button-danger:hover:not(:disabled) { border-color: var(--blue); color: var(--blue-ink); }
+.patient-page .button-danger:hover:not(:disabled) { background: var(--coral); color: var(--white); }
+.patient-page .button-primary:disabled, .patient-page .button-secondary:disabled, .patient-page .button-danger:disabled { color: var(--placeholder); background: var(--line); border-color: var(--line); cursor: not-allowed; }
+.patient-page .button-primary:focus-visible, .patient-page .button-secondary:focus-visible, .patient-page .button-danger:focus-visible, .site-nav a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.empty-state { justify-items: center; text-align: center; padding: 48px 32px; }
+.empty-state p { max-width: 36rem; color: var(--muted); }
+.filters .filter-field { width: 100%; }
+.filters .mat-mdc-text-field-wrapper { background: var(--paper); border-radius: 12px; }
+.filters .mat-mdc-form-field-subscript-wrapper { display: none; }
+.filters .mat-mdc-form-field-infix { min-height: 46px; padding: 10px 0 8px; }
+.filters .mat-mdc-floating-label { font-family: var(--font-ui); }
+.filters .mat-mdc-select-value, .filters input.mat-mdc-input-element { font-family: var(--font-ui); font-size: 0.92rem; }
+.filters button[matSuffix] { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-right: 4px; color: var(--muted); background: transparent; border: 0; border-radius: 10px; cursor: pointer; }
+.filters button[matSuffix]:hover { color: var(--blue-ink); background: var(--soft); }
+.chat-thread textarea { width: 100%; min-height: 80px; padding: 10px 12px; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--border); border-radius: 12px; }
 @media (max-width: 760px) {
   .patient-page { padding: 20px 16px 44px; }
   .filters, .two-column, .two-column.even { grid-template-columns: 1fr; }
