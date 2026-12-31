@@ -55,9 +55,6 @@ describe('App shell', () => {
 
   it('renders public and auth routes in the route map', async () => {
     const cases: ReadonlyArray<readonly [string, string, string]> = [
-      ['/', '/', 'catalog'],
-      ['/book', '/book', 'bookings'],
-      ['/book/confirmation', '/book/confirmation', 'bookings'],
       ['/legal/privacy', '/legal/privacy', 'legal'],
       ['/legal/terms', '/legal/terms', 'legal'],
       ['/error', '/error', 'errors'],
@@ -75,6 +72,21 @@ describe('App shell', () => {
       expect(element.querySelector('h1')?.textContent?.trim()).toBe(path);
       expect(element.querySelector('article p')?.textContent?.trim()).toBe(section);
       expect(title.getTitle()).toBe(`${path} — Clinicq`);
+    }
+  });
+
+  it('renders the clinic letter patient routes', async () => {
+    const cases: ReadonlyArray<readonly [string, string, string]> = [
+      ['/', 'Find care and book a visit', 'Find care — Clinicq'],
+      ['/book', 'Confirm your booking', 'Confirm your booking — Clinicq'],
+      ['/book/confirmation', 'Booking confirmed', 'Booking confirmed — Clinicq'],
+    ];
+    for (const [url, heading, expectedTitle] of cases) {
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(heading);
+      expect(title.getTitle()).toBe(expectedTitle);
     }
   });
 

@@ -1,4 +1,4 @@
 import { Routes } from '@angular/router';
-import { page } from '../../shared/page-route';
+import { patientPage } from '../../shared/page-route';
 
-export const CATALOG_ROUTES: Routes = [page('', '/', 'catalog')];
+export const CATALOG_ROUTES: Routes = [patientPage('', 'Find care', 'find-care')];

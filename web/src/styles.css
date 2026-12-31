@@ -564,96 +564,67 @@ main {
   text-underline-offset: 3px;
 }
 
-/* Clinic letter patient-flow primitives ported from Penpot `Patient flows · Auth-aligned`. */
-.flow-page {
+/* Clinic letter patient pages */
+.patient-page {
   display: grid;
-  gap: 24px;
+  gap: 20px;
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 40px 24px 64px;
+  padding: 32px 24px 56px;
 }
-
-.flow-back {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--blue-ink);
-  text-decoration-color: var(--blue-ink);
-  text-underline-offset: 3px;
+.patient-page h1, .patient-page h2 { margin: 0; font-family: var(--font-display); font-weight: 600; }
+.patient-page h1 { font-size: clamp(2.2rem, 4vw, 2.8rem); line-height: 1.05; }
+.patient-page h2 { font-size: 1.35rem; line-height: 1.2; }
+.patient-page p { margin: 0; }
+.back-link { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9rem; font-weight: 600; color: var(--blue-ink); text-decoration-color: var(--blue-ink); text-underline-offset: 3px; }
+.section-label { font-size: 0.8rem; font-weight: 700; color: var(--blue-ink); }
+.display-title { font-family: var(--font-display); }
+.page-intro { max-width: 46rem; font-size: 0.98rem; color: var(--muted); }
+.surface-card { display: grid; gap: 12px; align-content: start; padding: 28px 32px; background: var(--white); border: 1px solid var(--border); border-radius: 16px; }
+.surface-card--tint { background: var(--pale); }
+.surface-card.narrow { max-width: 640px; width: 100%; margin: 0 auto; }
+.filters { grid-template-columns: 1fr 1fr auto; align-items: end; gap: 16px; }
+.field { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 600; }
+.field input, .field select, .field textarea { width: 100%; min-height: 46px; padding: 8px 12px; font: inherit; font-size: 0.92rem; font-weight: 400; color: var(--ink); background: var(--paper); border: 1px solid var(--border); border-radius: 12px; }
+.field textarea { min-height: 76px; resize: vertical; }
+.two-column { display: grid; grid-template-columns: 1.7fr 1fr; gap: 28px; align-items: start; }
+.two-column.even { grid-template-columns: 1fr 1fr; }
+.side-stack { display: grid; gap: 20px; }
+.section-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.section-meta, .patient-page small { font-size: 0.8rem; color: var(--muted); }
+.rule { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
+.plain-list { margin: 0; padding: 0; list-style: none; }
+.slot-row, .visit-row { display: grid; grid-template-columns: minmax(90px, 0.7fr) minmax(0, 1.6fr) auto auto; gap: 16px; align-items: center; padding: 14px 0; }
+.slot-row .button-secondary { min-height: 44px; }
+.slot-time { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; }
+.slot-doctor { display: grid; gap: 2px; }
+.slot-doctor small { display: block; }
+.visit-row > div:first-child { display: grid; gap: 2px; }
+.status-pill { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 28px; padding: 0 12px; border-radius: 999px; background: var(--pale); color: var(--blue-ink); font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.push-right { float: right; color: var(--muted); }
+.button-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.button-row.center { justify-content: center; }
+.patient-page .button-primary, .patient-page .button-secondary, .patient-page .button-danger { min-height: 46px; border-radius: 12px; }
+.patient-page .button-danger { display: inline-flex; align-items: center; justify-content: center; padding: 8px 16px; font-family: var(--font-money); font-weight: 600; color: var(--white); background: var(--coral); border: 1px solid var(--coral); cursor: pointer; }
+.check-row { display: flex; gap: 12px; align-items: flex-start; font-size: 0.88rem; }
+.check-row input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--blue); }
+.receipt-total { display: flex; align-items: baseline; justify-content: space-between; font-family: var(--font-display); font-size: 1.2rem; }
+.receipt-total strong { font-family: var(--font-money); font-size: 1.7rem; color: var(--ink); }
+.reference { font-family: var(--font-reference); font-weight: 500; letter-spacing: 0.02em; }
+.bubble { max-width: 70%; padding: 14px 18px; background: var(--pale); border-radius: 16px; font-size: 0.95rem; }
+.bubble--user { justify-self: end; background: var(--soft); }
+.chat-thread { gap: 14px; }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--muted); }
+.amount { font-family: var(--font-money) !important; font-size: 2.2rem !important; }
+@media (max-width: 760px) {
+  .patient-page { padding: 20px 16px 44px; }
+  .filters, .two-column, .two-column.even { grid-template-columns: 1fr; }
+  .slot-row, .visit-row { grid-template-columns: 1fr auto; }
+  .slot-row .slot-doctor, .visit-row > div:first-child { grid-column: 1 / -1; }
+  .surface-card { padding: 22px 18px; }
+  .bubble { max-width: 88%; }
 }
-
-.flow-label {
-  margin: 0;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--blue-ink);
-}
-
-.flow-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(2.1rem, 4vw, 2.7rem);
-  font-weight: 600;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
-}
-
-.flow-intro {
-  margin: 0;
-  max-width: 46rem;
-  font-size: 0.98rem;
-  color: var(--muted);
-}
-
-.flow-card {
-  padding: 28px 32px;
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-}
-
-.flow-card--tint {
-  background: var(--pale);
-}
-
-.flow-divider {
-  margin: 20px 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-
-.flow-page .button-primary,
-.flow-page .button-secondary {
-  min-height: 52px;
-  border-radius: 12px;
-}
-
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--pale);
-  color: var(--blue-ink);
-  font-size: 0.8rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--blue-ink);
-}
-
 @media (max-width: 760px) {
   #main-content {
     padding: 16px;

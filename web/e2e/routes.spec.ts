@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const publicRoutes: ReadonlyArray<readonly [string, string, string?]> = [
-  ['/', '/'],
+  ['/', 'Find care and book a visit'],
   ['/login', 'Sign in to Clinicq', 'Sign in'],
   ['/signup', 'Create your Clinicq account', 'Create account'],
   ['/verify-email?token=e2e-token', 'Check your inbox', 'Verify email'],
@@ -9,8 +9,8 @@ const publicRoutes: ReadonlyArray<readonly [string, string, string?]> = [
   ['/reset-password?token=e2e-token', 'Choose a new password', 'Reset password'],
   ['/legal/privacy', '/legal/privacy'],
   ['/legal/terms', '/legal/terms'],
-  ['/book', '/book'],
-  ['/book/confirmation', '/book/confirmation'],
+  ['/book', 'Confirm your booking'],
+  ['/book/confirmation', 'Booking confirmed'],
   ['/error', '/error'],
   ['/forbidden', '/forbidden'],
   ['/not-found', '/not-found'],

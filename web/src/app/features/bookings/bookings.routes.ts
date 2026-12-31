@@ -1,9 +1,9 @@
 import { Routes } from '@angular/router';
 import { patientGuard } from '../../core/auth/auth.guards';
-import { page } from '../../shared/page-route';
+import { patientPage } from '../../shared/page-route';
 
 export const BOOKINGS_ROUTES: Routes = [
-  page('book/confirmation', '/book/confirmation', 'bookings'),
-  page('book', '/book', 'bookings'),
-  { ...page('appointments', '/appointments', 'bookings'), canActivate: [patientGuard] },
+  patientPage('book/confirmation', 'Booking confirmed', 'confirmation'),
+  patientPage('book', 'Confirm your booking', 'book'),
+  { ...patientPage('appointments', 'Your appointments', 'appointments'), canActivate: [patientGuard] },
 ];
