@@ -10,6 +10,10 @@
   --border: #cfe4fb;
   --line: #ddebfa;
   --soft: #f5faff;
+  --placeholder: #5f6f86;
+  --error-ink: #c23d22;
+  --blue-line: #1284df;
+  --border-strong: #b7d8f3;
   --white: #ffffff;
   --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-label: 'Roboto Mono', ui-monospace, 'SFMono-Regular', monospace;
@@ -105,27 +109,6 @@ input {
   pointer-events: none;
 }
 
-.brand-name {
-  display: inline-flex;
-  align-items: baseline;
-  font-weight: 800;
-  font-size: 1.08rem;
-  letter-spacing: -0.045em;
-}
-
-.brand-name__q {
-  color: var(--blue-ink);
-}
-
-.brand-name__dot {
-  width: 5px;
-  height: 5px;
-  margin-left: 3px;
-  border-radius: 50%;
-  background: var(--coral);
-  transform: translateY(-1px);
-}
-
 .site-nav {
   display: flex;
   align-items: center;
@@ -135,9 +118,10 @@ input {
 
 .site-nav a,
 .site-nav button {
-  display: inline-block;
-  min-height: 32px;
-  padding: 4px 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
   color: var(--ink);
   text-decoration: none;
   transition: color 160ms ease;
@@ -230,7 +214,7 @@ main {
 .input-wrap input {
   width: 100%;
   min-height: 52px;
-  padding: 0 48px 0 44px;
+  padding: 0 52px 0 44px;
   color: var(--ink);
   background: var(--white);
   border: 1.5px solid var(--border);
@@ -238,7 +222,7 @@ main {
 }
 
 .input-wrap input::placeholder {
-  color: #7b8aa0;
+  color: var(--placeholder);
 }
 
 .input-wrap input[aria-invalid='true'] {
@@ -254,7 +238,7 @@ main {
   height: 20px;
   display: inline-flex;
   transform: translateY(-50%);
-  color: #5e7896;
+  color: var(--muted);
   pointer-events: none;
 }
 
@@ -265,19 +249,19 @@ main {
 
 .input-action {
   position: absolute;
-  right: 10px;
+  right: 4px;
   top: 50%;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   transform: translateY(-50%);
-  color: #5e7896;
+  color: var(--muted);
   background: transparent;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   cursor: pointer;
   transition:
     color 160ms ease,
@@ -329,6 +313,7 @@ main {
   padding-left: 8px;
   border-left: 3px solid var(--coral);
   font-size: 0.82rem;
+  color: var(--error-ink);
 }
 
 .text-link {
@@ -357,7 +342,7 @@ main {
   font-weight: 700;
   color: var(--ink);
   background: var(--blue);
-  border: 1px solid #1284df;
+  border: 1px solid var(--blue-line);
   border-radius: 16px;
   cursor: pointer;
 }
@@ -416,7 +401,7 @@ main {
 
 .google-signin:hover .google-visual {
   background: var(--soft);
-  border-color: #b7d8f3;
+  border-color: var(--border-strong);
 }
 
 .google-signin:active .google-visual {
@@ -536,10 +521,14 @@ main {
 
 .auth-footer__links {
   display: flex;
-  gap: 14px;
+  gap: 2px;
 }
 
 .auth-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
   color: var(--muted);
   text-decoration: underline;
   text-decoration-color: var(--line);
@@ -567,5 +556,16 @@ main {
 
   .auth-footer {
     padding: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

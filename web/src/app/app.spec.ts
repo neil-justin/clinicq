@@ -41,7 +41,7 @@ describe('App shell', () => {
     http.verify();
   });
 
-  it('renders the landmarks, skip link and signed-out account links', () => {
+  it('renders the landmarks, skip link and brand mark without signed-out nav', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('a[href="#main-content"]')?.textContent?.trim()).toBe(
@@ -50,8 +50,7 @@ describe('App shell', () => {
     expect(element.querySelector('header a')?.getAttribute('aria-label')).toBe('Clinicq home');
     expect(element.querySelector('header a .brand-name')).toBeNull();
     expect(element.querySelector('main#main-content')).not.toBeNull();
-    expect(element.querySelector('header nav')?.textContent).toContain('Sign in');
-    expect(element.querySelector('header nav')?.textContent).toContain('Create account');
+    expect(element.querySelector('header nav')).toBeNull();
   });
 
   it('renders public and auth routes in the route map', async () => {

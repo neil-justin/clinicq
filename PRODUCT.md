@@ -23,19 +23,23 @@ Roboto Mono for small labels. No gradients, no blur, no purple.
 
 ### Tokens (`web/src/styles.css`)
 
-| Token          | Value     | Use                                            |
-| -------------- | --------- | ---------------------------------------------- |
-| `--ink`        | `#172033` | Body text, headings, primary button label      |
-| `--muted`      | `#516078` | Hints, footer text, secondary labels           |
-| `--blue`       | `#1B93F3` | Primary buttons, focus rings, brand tile       |
-| `--blue-hover` | `#0F7FD8` | Primary button hover                           |
-| `--blue-ink`   | `#0F65B8` | Links, hover text, small blue labels           |
-| `--coral`      | `#F05A3C` | Plus sign, invalid borders, error accent       |
-| `--pale`       | `#EAF5FF` | Status/error surfaces, pale cards, icon app bg |
-| `--border`     | `#CFE4FB` | Card and input borders                         |
-| `--line`       | `#DDEBFA` | Dividers, header border, disabled button       |
-| `--soft`       | `#F5FAFF` | Subtle hover background                        |
-| `--white`      | `#FFFFFF` | Page and card surfaces                         |
+| Token             | Value     | Use                                            |
+| ----------------- | --------- | ---------------------------------------------- |
+| `--ink`           | `#172033` | Body text, headings, primary button label      |
+| `--muted`         | `#516078` | Hints, footer text, secondary labels           |
+| `--blue`          | `#1B93F3` | Primary buttons, focus rings, brand tile       |
+| `--blue-hover`    | `#0F7FD8` | Primary button hover                           |
+| `--blue-ink`      | `#0F65B8` | Links, hover text, small blue labels           |
+| `--coral`         | `#F05A3C` | Plus sign, invalid borders, error accent       |
+| `--pale`          | `#EAF5FF` | Status/error surfaces, pale cards, icon app bg |
+| `--border`        | `#CFE4FB` | Card and input borders                         |
+| `--line`          | `#DDEBFA` | Dividers, header border, disabled button       |
+| `--soft`          | `#F5FAFF` | Subtle hover background                        |
+| `--placeholder`   | `#5F6F86` | Input placeholder text (AA on white and pale)  |
+| `--error-ink`     | `#C23D22` | Error text; coral stays the border/accent      |
+| `--blue-line`     | `#1284DF` | Primary button outline                         |
+| `--border-strong` | `#B7D8F3` | Hover outline on Google/secondary buttons      |
+| `--white`         | `#FFFFFF` | Page and card surfaces                         |
 
 ### Type and shape
 
