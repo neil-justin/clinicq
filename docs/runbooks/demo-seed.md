@@ -1,0 +1,71 @@
+# Demo patient seed
+
+Use this to give one existing signed-in patient the same rich local dataset: 4 doctors,
+4 services, 1200 slots, 18 bookings, 3 waitlist entries, and payments covering
+`paid`, `pending`, `failed`, `refunded`, and `partially_refunded`.
+
+`scripts/seed_demo.py` is an operator script, not an app startup seeder. It finds the
+patient through `Users.Email` for the requested email, so it never creates an account or
+invents an email subject. Every seeded row has a deterministic UUID derived from the email
+(or fixed catalog key) and uses `ON CONFLICT DO NOTHING`, so rerunning it leaves the same
+counts. It only inserts rows and marks its own slots booked; it does not update or delete
+existing patient data.
+
+## Safety rules
+
+- Never put the connection string, email, or database backup in the repository, a command
+  log, or a PR. Pass the email as `--email`; read the owner connection string from
+  `SEED_DATABASE_URL` in the shell, then unset it.
+- The target patient must already exist and have signed in on that environment.
+- Production apply requires `--confirm-production`. The script runs `pg_dump` in custom
+  format, verifies it with `pg_restore --list`, and stores the private dump (`0600`) in
+  `--backup-dir` (default `backup/`, ignored by git) before opening the seed transaction.
+- Staging apply requires `--allow-staging` and stays blocked until the user has signed in on
+  staging. Do not seed staging before that sign-in is confirmed.
+- Set `SEED_PG_DUMP` / `SEED_PG_RESTORE` when the host client tools do not match the server
+  major version, using the same pinned `pgvector/pgvector:pg19` wrapper as
+  `docs/runbooks/backups.md`.
+
+## Dry run first
+
+```bash
+export SEED_DATABASE_URL='<target owner connection string from the secret store>'
+python3 scripts/seed_demo.py --email "$TARGET_EMAIL" --environment staging
+```
+
+Expected output: `"mode": "dry-run"` with the planned counts. It exits non-zero if the
+email is not a signed-in, non-erased patient.
+
+## Local
+
+```bash
+export SEED_DATABASE_URL='postgresql://clinic:clinic@127.0.0.1:5433/clinic'
+python3 scripts/seed_demo.py --email "$TARGET_EMAIL" --apply
+```
+
+## Staging (only after the user signs in there)
+
+```bash
+export SEED_DATABASE_URL='<staging owner connection string from the secret store>'
+python3 scripts/seed_demo.py --email "$TARGET_EMAIL" --environment staging --apply --allow-staging
+unset SEED_DATABASE_URL
+```
+
+## Production
+
+Trigger and verify a fresh backup before running if your process requires the encrypted
+nightly artifact as well; the script also takes its own verified pre-seed dump.
+
+```bash
+gh workflow run backup.yml
+gh run list --workflow backup.yml --limit 1
+export SEED_DATABASE_URL='<production owner connection string from the secret store>'
+python3 scripts/seed_demo.py --email "$TARGET_EMAIL" --environment production --apply --confirm-production
+unset SEED_DATABASE_URL
+```
+
+Expected output: `"mode": "applied"` with `doctors: 4`, `services: 4`, `slots: 1200`,
+`bookings: 18`, `waitlist: 3`, `payments: 13`, the expected payment status mix, and the
+backup path/SHA-256. Keep the backup file private and delete it after confirming the seed.
+The seed transaction verifies those counts before committing and exits non-zero if they do
+not match.
