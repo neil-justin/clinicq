@@ -62,6 +62,52 @@
     </div>
   </form>
 
+  @if (doctors().length > 0) {
+    <section class="panel doctor-directory" aria-labelledby="doctor-directory-heading">
+      <div class="list-head">
+        <div>
+          <h2 class="section-title" id="doctor-directory-heading" style="margin: 0">Our doctors</h2>
+          <p class="muted small" style="margin: 4px 0 0">Meet the clinic team and choose who you'd like to see.</p>
+        </div>
+      </div>
+      <div class="doctor-grid">
+        @for (doctor of doctors(); track doctor.id) {
+          <article class="doctor-card">
+            @if (doctor.photoUrl) {
+              <img
+                class="doctor-card__photo"
+                [src]="doctor.photoUrl"
+                alt=""
+                width="72"
+                height="72"
+                loading="lazy"
+              />
+            } @else {
+              <span class="doctor-card__initials" aria-hidden="true">{{ initialsFor(doctor.fullName) }}</span>
+            }
+            <div class="doctor-card__body">
+              <h3>{{ doctor.fullName }}</h3>
+              @if (doctor.specialty) {
+                <p class="doctor-card__specialty">{{ doctor.specialty }}</p>
+              }
+              @if (doctor.bio) {
+                <p class="doctor-card__bio">{{ doctor.bio }}</p>
+              }
+              <button
+                class="link-button doctor-card__action"
+                type="button"
+                [disabled]="loading()"
+                (click)="selectDoctor(doctor.id)"
+              >
+                Show slots
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+  }
+
   <div class="discovery-results">
     @if (error()) {
       <div class="alert alert--error" role="alert">

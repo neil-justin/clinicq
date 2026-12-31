@@ -2607,3 +2607,78 @@ app-loading-skeleton {
     text-align: left;
   }
 }
+.doctor-directory {
+  margin-bottom: 20px;
+}
+
+.doctor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.doctor-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.doctor-card__photo,
+.doctor-card__initials {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+}
+
+.doctor-card__photo {
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+
+.doctor-card__initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--blue-ink);
+  background: var(--pale);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.doctor-card__body {
+  min-width: 0;
+}
+
+.doctor-card__body h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+.doctor-card__specialty {
+  margin: 2px 0 0;
+  color: var(--blue-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.doctor-card__bio {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.doctor-card__action {
+  margin-top: 8px;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}

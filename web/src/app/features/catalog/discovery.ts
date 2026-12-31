@@ -108,6 +108,17 @@ export class Discovery implements OnInit {
     });
   }
 
+  initialsFor(name: string): string {
+    return initialsOf(name);
+  }
+
+  selectDoctor(doctorId: string): void {
+    if (this.loading()) return;
+    this.form.controls.doctorId.setValue(doctorId);
+    this.page.set(1);
+    this.search(true);
+  }
+
   openSlot(slot: SlotView, event: MouseEvent): void {
     if (slot.conflict || (event.target as HTMLElement).closest('a')) return;
     void this.router.navigate(['/book'], {
