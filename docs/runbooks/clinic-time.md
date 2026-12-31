@@ -6,6 +6,7 @@ Use this when slot availability or timestamps look wrong near midnight or a DST 
 
 - `Clinic:TimeZone` is the clinic's IANA time zone name; it defaults to `Asia/Manila` (UTC+8, no DST). An unknown name fails startup.
 - `GET /v1/slots?date=YYYY-MM-DD` and the assistant's `search_slots` date are clinic-local calendar dates, not UTC dates.
+- The assistant formats reply dates/times in clinic-local time and labels `Asia/Manila` times as `PHT`; its tool payloads include both UTC instants and local display strings.
 - The date maps to the half-open UTC range `[startUtc, endUtc)`. A spring-forward day is 23 hours; a fall-back day is 25 hours.
 - Stored instants stay UTC (`timestamp with time zone`); local time exists only when mapping a request date or displaying a time.
 - `SameDayCutoff` uses the injected clock and remains an absolute UTC cutoff.

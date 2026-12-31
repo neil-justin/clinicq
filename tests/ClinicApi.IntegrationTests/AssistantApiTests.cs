@@ -33,7 +33,7 @@ public sealed class AssistantApiFactory : IDisposable
         _values = new Dictionary<string, string?>
         {
             ["ConnectionStrings:Clinic"] = _postgres.GetConnectionString(),
-            ["Clinic:TimeZone"] = "UTC",
+            ["Clinic:TimeZone"] = "Asia/Manila",
             ["Groq:ApiKey"] = configured ? "test-key" : "",
             ["Outbox:Enabled"] = "false",
             ["Retention:Enabled"] = "false",
@@ -151,6 +151,8 @@ public class AssistantApiTests
         Assert.Equal(2, factory.GroqHandler.Bodies.Count);
         Assert.Contains(seeded.AvailableSlotId.ToString(), factory.GroqHandler.Bodies[1]);
         Assert.DoesNotContain(seeded.BookedSlotId.ToString(), factory.GroqHandler.Bodies[1]);
+        Assert.Contains("startsAtLocal", factory.GroqHandler.Bodies[1]);
+        Assert.Contains("17:00 PHT", factory.GroqHandler.Bodies[1]);
     }
 
     [Fact]
@@ -254,8 +256,8 @@ public class AssistantApiTests
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(body.GetProperty("fallback").GetBoolean());
         var reply = body.GetProperty("reply").GetString();
-        Assert.Contains("09:00 UTC", reply);
-        Assert.DoesNotContain("10:00 UTC", reply);
+        Assert.Contains("17:00 PHT", reply);
+        Assert.DoesNotContain("18:00 PHT", reply);
     }
 
     [Fact]
@@ -433,7 +435,7 @@ public class AssistantApiTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(body.GetProperty("fallback").GetBoolean());
-        Assert.Contains("09:00 UTC", body.GetProperty("reply").GetString());
+        Assert.Contains("17:00 PHT", body.GetProperty("reply").GetString());
     }
 
     [Fact]
@@ -596,6 +598,7 @@ public class AssistantApiTests
         Assert.True(body.GetProperty("fallback").GetBoolean());
         var reply = body.GetProperty("reply").GetString();
         Assert.Contains(seeded.MineDoctor, reply);
+        Assert.Contains("17:00 PHT", reply);
         Assert.DoesNotContain(seeded.OtherDoctor, reply);
     }
 
@@ -642,6 +645,71 @@ public class AssistantApiTests
         var reply = body.GetProperty("reply").GetString();
         Assert.Contains("1234.50 PHP paid", reply);
         Assert.DoesNotContain("9876.50", reply);
+    }
+
+    [Fact]
+    public async Task AskAssistant_WithoutApiKeyDoctorQuestionFallsBackToDoctorList()
+    {
+        // Arrange
+        using var factory = new AssistantApiFactory(configured: false);
+        using (var scope = factory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+            db.Doctors.Add(new Doctor(ClinicId.New(), "Dr Local"));
+            db.Doctors.Add(new Doctor(ClinicId.New(), "Dr Other"));
+            await db.SaveChangesAsync();
+        }
+        var client = factory.CreateClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/v1/assistant/messages",
+            new { message = "Who is Dr Local?" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("fallback").GetBoolean());
+        var reply = body.GetProperty("reply").GetString();
+        Assert.Contains("Dr Local", reply);
+        Assert.Contains("doctor", reply, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Dr Other", reply);
+    }
+
+    [Fact]
+    public async Task AskAssistant_WithoutApiKeySlotDateIsPhtCalendarDay()
+    {
+        // Arrange
+        using var factory = new AssistantApiFactory(configured: false);
+        var date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+        using (var scope = factory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+            var doctorId = ClinicId.New();
+            db.Doctors.Add(new Doctor(doctorId, "Dr Boundary"));
+            // 01:00 UTC on the date is 09:00 PHT on that date.
+            db.Slots.Add(new Slot(
+                ClinicId.New(), doctorId, date.ToDateTime(new TimeOnly(1, 0), DateTimeKind.Utc), false));
+            // 17:00 UTC on the date is 01:00 PHT the next day and must not match.
+            db.Slots.Add(new Slot(
+                ClinicId.New(), doctorId, date.ToDateTime(new TimeOnly(17, 0), DateTimeKind.Utc), false));
+            await db.SaveChangesAsync();
+        }
+        var dateText = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var client = factory.CreateClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync(
+            "/v1/assistant/messages",
+            new { message = $"What slots are free on {dateText}?" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("fallback").GetBoolean());
+        var reply = body.GetProperty("reply").GetString();
+        Assert.Contains("09:00 PHT", reply);
+        Assert.DoesNotContain("01:00 PHT", reply);
     }
 
     private static string ToolResult(string requestBody)

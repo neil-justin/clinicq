@@ -37,7 +37,7 @@ public sealed class GroqAssistant(HttpClient http, IOptions<GroqOptions> options
         ["function"] = new JsonObject
         {
             ["name"] = "search_slots",
-            ["description"] = "List available (unbooked) clinic slots for a clinic-local date or date range. Use for any availability question; doctor names are included.",
+            ["description"] = "List available (unbooked) clinic slots for a clinic-local PHT date or date range. Use for any availability question; doctor names and local PHT times are included.",
             ["parameters"] = new JsonObject
             {
                 ["type"] = "object",
@@ -46,12 +46,12 @@ public sealed class GroqAssistant(HttpClient http, IOptions<GroqOptions> options
                     ["date"] = new JsonObject
                     {
                         ["type"] = "string",
-                        ["description"] = "Start date in yyyy-MM-dd format. Defaults to today in clinic time when omitted.",
+                        ["description"] = "Start date in yyyy-MM-dd format, interpreted as a clinic-local PHT calendar date. Defaults to today in clinic time when omitted.",
                     },
                     ["endDate"] = new JsonObject
                     {
                         ["type"] = "string",
-                        ["description"] = "Optional inclusive end date in yyyy-MM-dd format for a range of at most 14 days.",
+                        ["description"] = "Optional inclusive end date in yyyy-MM-dd format, interpreted as a clinic-local PHT calendar date, for a range of at most 14 days.",
                     },
                     ["days"] = new JsonObject
                     {
