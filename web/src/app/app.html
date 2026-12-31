@@ -11,19 +11,16 @@
       <span class="brand-monogram">CQ</span>
     </span>
   </a>
-  <nav class="site-nav" aria-label="Account">
-    @if (session.authenticated()) {
+  @if (session.authenticated()) {
+    <nav class="site-nav" aria-label="Account">
       @if (session.isStaff()) {
         <a routerLink="/staff/schedule">Staff console</a>
       } @else {
         <a routerLink="/appointments">Appointments</a>
       }
       <button type="button" (click)="logout()">Sign out</button>
-    } @else {
-      <a routerLink="/login">Sign in</a>
-      <a routerLink="/signup">Create account</a>
-    }
-  </nav>
+    </nav>
+  }
 </header>
 
 <main id="main-content" tabindex="-1">
