@@ -81,8 +81,21 @@ describe('App shell', () => {
       ['/book', 'Confirm your booking', 'Confirm your booking — Clinicq'],
       ['/book/confirmation', 'Booking confirmed', 'Booking confirmed — Clinicq'],
     ];
+    const demo = {
+      findCare: { dateLabel: '', doctors: [], services: [], slots: [] },
+      book: null,
+      confirmation: null,
+      appointments: [],
+      waitlist: { requests: [], doctors: [] },
+      account: null,
+      chat: { messages: [], suggestions: [] },
+      checkout: null,
+      paymentStatus: null,
+    };
     for (const [url, heading, expectedTitle] of cases) {
       await router.navigateByUrl(url);
+      fixture.detectChanges();
+      http.expectOne((request) => request.url.startsWith('/bff/patient-demo')).flush(demo);
       fixture.detectChanges();
       await fixture.whenStable();
       expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent?.trim()).toBe(heading);

@@ -2,6 +2,8 @@
 // gives the browser only an HttpOnly session cookie and CSRF token, and proxies
 // allowlisted /v1 requests with the session's bearer token.
 
+import { patientDemoResponse } from './patient-demo.mjs';
+
 export const SESSION_COOKIE = '__Host-clinicq_session';
 const BFF_ONLY_PATHS = new Set([
   '/v1/auth/token',
@@ -612,6 +614,8 @@ export async function handleRequest(request, env) {
       return await refreshSessionHandler(request, env);
     if (url.pathname === '/bff/session' && request.method === 'GET')
       return await sessionInfo(request, env);
+    if (url.pathname === '/bff/patient-demo' && request.method === 'GET')
+      return patientDemoResponse(url);
     if (url.pathname.startsWith('/bff/'))
       return problem(404, 'not_found', 'No such session endpoint.', 'not_found');
     if (url.pathname === '/v1' || url.pathname.startsWith('/v1/'))

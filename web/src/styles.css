@@ -600,7 +600,8 @@ main {
 .section-meta, .patient-page small { font-size: 0.8rem; color: var(--muted); }
 .rule { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 .plain-list { margin: 0; padding: 0; list-style: none; }
-.slot-row, .visit-row { display: grid; grid-template-columns: minmax(90px, 0.7fr) minmax(0, 1.6fr) auto auto; gap: 16px; align-items: center; padding: 14px 0; }
+.slot-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 0; }
+.visit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(120px, auto) minmax(170px, auto); gap: 16px; align-items: center; padding: 14px 0; }
 .slot-row .button-secondary { min-height: 44px; }
 .slot-time { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; }
 .slot-doctor { display: grid; gap: 2px; }
@@ -668,6 +669,12 @@ main {
   .site-nav a, .site-nav button { justify-content: flex-start; min-height: 44px; border-bottom: 0; font-size: 0.95rem; }
   .site-nav .nav-account { width: 36px; height: 36px; margin: 6px 0; }
 }
+
+.modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(30, 42, 42, 0.35); }
+.modal-card { width: min(100%, 560px); display: grid; gap: 14px; padding: 28px 32px; background: var(--white); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 18px 40px rgba(30, 42, 42, 0.18); }
+.modal-card h2 { font-size: 1.6rem; }
+.button-row.end { justify-content: flex-end; }
+@media (max-width: 760px) { .modal-card { padding: 22px 18px; } .button-row.end { flex-direction: column-reverse; align-items: stretch; } }
 @media (max-width: 760px) {
   .filters { grid-template-columns: 1fr; }
   .filters .search-button { width: 100%; }
