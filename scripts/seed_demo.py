@@ -25,10 +25,34 @@ UUID_PATTERN = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+$")
 
 DOCTORS = [
-    ("doctor-1", "Dr. Maria Santos"),
-    ("doctor-2", "Dr. Jose Reyes"),
-    ("doctor-3", "Dr. Elena Lim"),
-    ("doctor-4", "Dr. Marco Tan"),
+    (
+        "doctor-1",
+        "Dr. Maria Santos",
+        "Family Medicine",
+        "Board-certified family physician focused on preventive care and long-term health.",
+        "/doctors/dr-maria-santos.jpg",
+    ),
+    (
+        "doctor-2",
+        "Dr. Jose Reyes",
+        "Internal Medicine",
+        "Internist experienced in adult primary care, hypertension, and diabetes.",
+        "/doctors/dr-jose-reyes.jpg",
+    ),
+    (
+        "doctor-3",
+        "Dr. Elena Lim",
+        "Pediatrics",
+        "Pediatrician caring for infants, children, and adolescents with a gentle approach.",
+        "/doctors/dr-elena-lim.jpg",
+    ),
+    (
+        "doctor-4",
+        "Dr. Marco Tan",
+        "Dermatology",
+        "Dermatologist treating acne, eczema, and skin health with evidence-based care.",
+        "/doctors/dr-marco-tan.jpg",
+    ),
 ]
 SERVICES = [
     ("service-1", "General consultation", 30),
@@ -135,7 +159,15 @@ def build_plan(email: str) -> DemoPlan:
     email_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:12]
 
     doctors = [
-        {"id": seed_id("doctor", key), "key": key, "name": name} for key, name in DOCTORS
+        {
+            "id": seed_id("doctor", key),
+            "key": key,
+            "name": name,
+            "specialty": specialty,
+            "bio": bio,
+            "photo_url": photo_url,
+        }
+        for key, name, specialty, bio, photo_url in DOCTORS
     ]
     services = [
         {"id": seed_id("service", key), "name": name, "duration": duration}
@@ -282,9 +314,15 @@ def build_sql(plan: DemoPlan, patient_id: str) -> str:
     lines: list[str] = ["BEGIN;"]
 
     lines.append(
-        'INSERT INTO "Doctors" ("Id", "FullName") VALUES\n'
-        + ",\n".join(f"({sql_str(row['id'])}, {sql_str(row['name'])})" for row in plan.doctors)
-        + '\nON CONFLICT ("Id") DO NOTHING;'
+        'INSERT INTO "Doctors" ("Id", "FullName", "Specialty", "Bio", "PhotoUrl") VALUES\n'
+        + ",\n".join(
+            f"({sql_str(row['id'])}, {sql_str(row['name'])}, {sql_str(row['specialty'])}, "
+            f"{sql_str(row['bio'])}, {sql_str(row['photo_url'])})"
+            for row in plan.doctors
+        )
+        + '\nON CONFLICT ("Id") DO UPDATE SET'
+        + ' "FullName" = EXCLUDED."FullName", "Specialty" = EXCLUDED."Specialty",'
+        + ' "Bio" = EXCLUDED."Bio", "PhotoUrl" = EXCLUDED."PhotoUrl";'
     )
     lines.append(
         'INSERT INTO "Services" ("Id", "Name", "DurationMinutes") VALUES\n'

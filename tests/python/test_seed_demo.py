@@ -39,6 +39,9 @@ class PlanTests(unittest.TestCase):
         plan = seed_demo.build_plan(EMAIL)
 
         self.assertEqual(len(plan.doctors), 4)
+        self.assertTrue(all(doctor["specialty"] for doctor in plan.doctors))
+        self.assertTrue(all(doctor["bio"] for doctor in plan.doctors))
+        self.assertTrue(all(doctor["photo_url"].startswith("/doctors/") for doctor in plan.doctors))
         self.assertEqual(len(plan.services), 4)
         self.assertEqual(len(plan.slots), 1200)
         self.assertEqual(len(plan.bookings), 18)
@@ -81,6 +84,9 @@ class PlanTests(unittest.TestCase):
         self.assertGreaterEqual(sql.count("ON CONFLICT"), 7)
         self.assertIn("DO $seedcheck$", sql)
         self.assertIn(PATIENT_ID, sql)
+        for column in ['"Specialty"', '"Bio"', '"PhotoUrl"']:
+            self.assertIn(column, sql)
+        self.assertIn('/doctors/dr-maria-santos.jpg', sql)
 
     def test_generated_sql_rejects_a_non_uuid_patient_id(self):
         plan = seed_demo.build_plan(EMAIL)

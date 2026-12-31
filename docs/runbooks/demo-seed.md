@@ -1,15 +1,17 @@
 # Demo patient seed
 
-Use this to give one existing signed-in patient the same rich local dataset: 4 doctors,
-4 services, 1200 slots, 18 bookings, 3 waitlist entries, and payments covering
-`paid`, `pending`, `failed`, `refunded`, and `partially_refunded`.
+Use this to give one existing signed-in patient the same rich local dataset: 4 doctors
+with professional profile photos, specialty, and bio; 4 services; 1200 slots; 18 bookings;
+3 waitlist entries; and payments covering `paid`, `pending`, `failed`, `refunded`, and
+`partially_refunded`.
 
 `scripts/seed_demo.py` is an operator script, not an app startup seeder. It finds the
 patient through `Users.Email` for the requested email, so it never creates an account or
 invents an email subject. Every seeded row has a deterministic UUID derived from the email
 (or fixed catalog key) and uses `ON CONFLICT DO NOTHING`, so rerunning it leaves the same
-counts. It only inserts rows and marks its own slots booked; it does not update or delete
-existing patient data.
+counts. The four seeded doctor rows use deterministic ids and are refreshed with their
+profile fields on rerun; the script does not update or delete any other doctor or patient
+data.
 
 ## Safety rules
 
@@ -69,3 +71,21 @@ Expected output: `"mode": "applied"` with `doctors: 4`, `services: 4`, `slots: 1
 backup path/SHA-256. Keep the backup file private and delete it after confirming the seed.
 The seed transaction verifies those counts before committing and exits non-zero if they do
 not match.
+
+## Doctor profile photos
+
+The four seeded doctors include `Specialty`, `Bio`, and `PhotoUrl` values. The images are
+checked-in web assets under `web/public/doctors/`, so deploying the web Worker publishes them
+to local, staging, and production. Each is a 512x512 headshot cropped from a free Pexels stock
+photo (Pexels License, free to use):
+
+| Seed doctor | Photo file | Pexels source |
+| --- | --- | --- |
+| Dr. Maria Santos | `/doctors/dr-maria-santos.jpg` | https://www.pexels.com/photo/smiling-doctor-with-file-15641079/ (Tran Nhu Tuan) |
+| Dr. Jose Reyes | `/doctors/dr-jose-reyes.jpg` | https://www.pexels.com/photo/smiling-male-doctor-in-white-coat-portrait-38618417/ (Hiếu Lê) |
+| Dr. Elena Lim | `/doctors/dr-elena-lim.jpg` | https://www.pexels.com/photo/a-woman-in-white-long-sleeve-shirt-8278956/ (RDNE Stock project) |
+| Dr. Marco Tan | `/doctors/dr-marco-tan.jpg` | https://www.pexels.com/photo/a-portrait-of-a-doctor-5722163/ (cottonbro studio) |
+
+The people in the stock photos are illustrative models, not real clinicians; do not present
+them as real staff outside demo data. Apply the API migration before rerunning the seeder on an
+environment that predates the `AddDoctorProfile` migration.
