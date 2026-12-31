@@ -16,7 +16,7 @@ uses a same-origin BFF in that Worker: tokens stay server-side in a Durable Obje
 session store, and the browser receives only an HttpOnly Secure SameSite session cookie
 plus a CSRF header. Never put tokens in `localStorage` or `sessionStorage`.
 
-## Chosen visual direction: Style A · Clinic letter
+## Chosen visual direction: Clinic letter
 
 Neutral cool paper surfaces, flat solid fills, serif headings, blue actions and coral
 accents. Newsreader for headings, Public Sans for UI and body, Inter for money strings
@@ -61,7 +61,7 @@ mono uppercase eyebrows.
 
 ## Brand mark: CQ + plus — Medium (selected)
 
-The selected mark is the **Medium** size variant of **CQ + plus** in the Style A type:
+The selected mark is the **Medium** size variant of **CQ + plus** in the Clinic letter type:
 
 - Blue rounded tile, `#1273C9`, radius 52 on a 190×190 canvas.
 - White `CQ` monogram, Public Sans weight 800, size 82 on that canvas, zero extra letter
@@ -81,7 +81,7 @@ when the mark changes; do not hand-draw a second variant.
 ## Auth pages
 
 Selected direction: **Variant A — centered single-column form card** (login, signup,
-verify email, forgot password, reset password) in the Style A palette and type.
+verify email, forgot password, reset password) in the Clinic letter palette and type.
 
 - Centered card, `max-width: 520px`, white surface, 1px `--border`, 16px radius,
   padding `30px 34px 26px`.
@@ -141,7 +141,7 @@ verify email, forgot password, reset password) in the Style A palette and type.
 File: `Clinicq Web Client` (`f58314f6-2d68-802a-8009-2af3f9f52c53`, team
 `e7772416-37f3-8062-8009-2af1b4f746cc`).
 
-- [Patient flows · Auth-aligned — current and Style A side by side](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=5c61b802-1e45-805c-8009-2db9186f9cbe&layout=layers)
+- [Patient flows · Auth-aligned — current and Clinic letter side by side](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=5c61b802-1e45-805c-8009-2db9186f9cbe&layout=layers)
 - [Discovery · Auth-aligned](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=5c61b802-1e45-805c-8009-2da21d4c3e15&layout=layers)
 - [Style Probe · Clinic letter](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=b1c3448f-477d-80ac-8009-2de21c1b56e4&layout=layers)
 - [Auth · Selected A — desktop + mobile](https://design.penpot.app/?screen=workspace&team-id=e7772416-37f3-8062-8009-2af1b4f746cc&file-id=f58314f6-2d68-802a-8009-2af3f9f52c53&page-id=95001797-f878-80d9-8009-2bff8f86785a&layout=layers)

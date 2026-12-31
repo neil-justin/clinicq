@@ -30,7 +30,7 @@
   font-display: swap;
 }
 
-/* Style A · Clinic letter: serif headings, neutral cool surfaces, blue actions. */
+/* Clinic letter: serif headings, neutral cool surfaces, blue actions. */
 :root {
   --paper: #f7f9fb;
   --ink: #1e2a2a;
@@ -186,7 +186,7 @@ main {
   padding: 24px;
 }
 
-/* Style A auth: centered single-column card with serif heading. */
+/* Clinic letter auth: centered single-column card with serif heading. */
 .auth-page {
   display: flex;
   flex-direction: column;
@@ -564,7 +564,7 @@ main {
   text-underline-offset: 3px;
 }
 
-/* Style A patient-flow primitives ported from Penpot `Patient flows · Auth-aligned`. */
+/* Clinic letter patient-flow primitives ported from Penpot `Patient flows · Auth-aligned`. */
 .flow-page {
   display: grid;
   gap: 24px;

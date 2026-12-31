@@ -1,6 +1,6 @@
-# Penpot to code — Patient flows (Style A)
+# Penpot to code — Patient flows (Clinic letter)
 
-The selected Penpot direction is **Style A · Clinic letter** in file `Clinicq Web Client`.
+The selected Penpot direction is **Clinic letter** in file `Clinicq Web Client`.
 This file tracks the design-to-code handoff for the patient flows. Penpot is the design
 reference; tokens in `web/src/styles.css` are the source of truth in code.
 
@@ -13,7 +13,7 @@ reference; tokens in `web/src/styles.css` are the source of truth in code.
   `.status-pill`, `.status-dot`, `.flow-page .button-primary/.button-secondary`).
 - Feature screens: still on `PagePlaceholder`; convert in the order below.
 
-## Penpot board map (page `Patient flows · Auth-aligned`, Style A)
+## Penpot board map (page `Patient flows · Auth-aligned`, Clinic letter)
 
 | Flow / screen | Penpot boards | Angular slice / route |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ reference; tokens in `web/src/styles.css` are the source of truth in code.
   fill with muted label text. Danger actions use coral `#E5533A`.
 - Time values in Patient flows boards use 12-hour format and money uses `₱`; verify
   formatting helpers before wiring data.
-- Every edge state from the Style A `States` boards must exist in code (slot taken,
+- Every edge state from the Clinic letter `States` boards must exist in code (slot taken,
   consent required, appointments empty, waitlist empty, chat fallback, payment pending,
   payment failed, checkout blocked) plus the empty screens.
 - Accessibility: 44px minimum targets, visible 3px focus ring, real labels, errors next
