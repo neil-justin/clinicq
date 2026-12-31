@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 
 const publicRoutes: ReadonlyArray<readonly [string, string, string?]> = [
-  ['/', '/'],
   ['/login', 'Sign in to Clinicq', 'Sign in'],
   ['/signup', 'Create your Clinicq account', 'Create account'],
   ['/verify-email?token=e2e-token', 'Check your inbox', 'Verify email'],
@@ -9,8 +8,6 @@ const publicRoutes: ReadonlyArray<readonly [string, string, string?]> = [
   ['/reset-password?token=e2e-token', 'Choose a new password', 'Reset password'],
   ['/legal/privacy', '/legal/privacy'],
   ['/legal/terms', '/legal/terms'],
-  ['/book', '/book'],
-  ['/book/confirmation', '/book/confirmation'],
   ['/error', '/error'],
   ['/forbidden', '/forbidden'],
   ['/not-found', '/not-found'],
@@ -27,6 +24,9 @@ for (const [url, heading, title] of publicRoutes) {
 }
 
 const guardedRoutes: ReadonlyArray<readonly [string, string]> = [
+  ['/book', '/book'],
+  ['/book/confirmation', '/book/confirmation'],
+  ['/checkout', '/checkout'],
   ['/appointments', '/appointments'],
   ['/waitlist', '/waitlist'],
   ['/account', '/account'],
@@ -82,9 +82,29 @@ test('authenticated staff reach staff deep links and patients are sent to forbid
   await expect(page).toHaveURL(/\/forbidden$/);
 });
 
+test('root deep link requires sign-in', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to Clinicq');
+});
+
 test('authenticated patients reach patient deep links and are sent to forbidden on staff routes', async ({
   page,
 }) => {
+  await page.route('**/v1/bookings**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [], page: 1, pageSize: 5, total: 0 }),
+    }),
+  );
+  await page.route('**/v1/payments**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [], page: 1, pageSize: 100, total: 0 }),
+    }),
+  );
   await page.route('**/bff/session', (route) =>
     route.fulfill({
       status: 200,
@@ -101,7 +121,8 @@ test('authenticated patients reach patient deep links and are sent to forbidden 
 
   await page.goto('/appointments');
   await expect(page).toHaveURL(/\/appointments$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('/appointments');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your appointments');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('No appointments yet');
 
   await page.goto('/staff/schedule');
   await expect(page).toHaveURL(/\/forbidden$/);

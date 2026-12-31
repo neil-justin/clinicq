@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ApiError, ClinicApi } from '../../core/api/clinic-api';
-import { addDays, clinicToday, toIsoDate } from '../../shared/patient-format';
 
 interface ChatMessage {
   role: 'assistant' | 'user';
@@ -26,7 +25,6 @@ export class Chat {
   readonly draft = signal('');
   readonly sending = signal(false);
   readonly sendError = signal<string | null>(null);
-  readonly suggestions = buildSuggestions();
   readonly maxLength = 2000;
   private failedMessage: string | null = null;
 
@@ -57,11 +55,6 @@ export class Chat {
       });
   }
 
-  useSuggestion(prompt: string): void {
-    this.draft.set(prompt);
-    this.send(prompt);
-  }
-
   retry(): void {
     if (!this.failedMessage || this.sending()) return;
     const message = this.failedMessage;
@@ -88,13 +81,4 @@ export class Chat {
     if (error?.kind === 'network') return 'Could not reach the assistant. Check your connection and try again.';
     return 'The assistant is unavailable right now. Try again shortly.';
   }
-}
-
-function buildSuggestions(): ReadonlyArray<{ label: string; prompt: string }> {
-  const tomorrow = toIsoDate(addDays(clinicToday(), 1));
-  return [
-    { label: 'Find slots tomorrow', prompt: `Show open slots for ${tomorrow}` },
-    { label: 'What should I bring?', prompt: 'What should I bring to my appointment?' },
-    { label: 'Cancel or reschedule', prompt: 'What is the cancellation policy?' },
-  ];
 }
