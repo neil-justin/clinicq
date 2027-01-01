@@ -24,6 +24,7 @@ for (const [url, heading, title] of publicRoutes) {
 }
 
 const guardedRoutes: ReadonlyArray<readonly [string, string]> = [
+  ['/find-care', '/find-care'],
   ['/book', '/book'],
   ['/book/confirmation', '/book/confirmation'],
   ['/checkout', '/checkout'],
@@ -78,14 +79,33 @@ test('authenticated staff reach staff deep links and patients are sent to forbid
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('/staff/bookings');
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 
+  await page.goto('/');
+  await expect(
+    page.locator('.landing-header').getByRole('link', { name: 'Staff console' }),
+  ).toHaveAttribute('href', '/staff/schedule');
+  await expect(
+    page.locator('.landing-header').getByRole('link', { name: 'Sign in' }),
+  ).toHaveCount(0);
+
   await page.goto('/account');
   await expect(page).toHaveURL(/\/forbidden$/);
 });
 
-test('root deep link requires sign-in', async ({ page }) => {
-  await page.goto('/');
-  await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to Clinicq');
+test('root renders the public landing page', async ({ page }) => {
+  const response = await page.goto('/');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('A calmer way to book care.');
+  await expect(page).toHaveTitle('Clinicq — Appointment booking and waitlist for one clinic');
+  await expect(
+    page.locator('.landing-hero').getByRole('link', { name: 'Book an appointment' }),
+  ).toHaveAttribute('href', '/find-care');
+
+  await page
+    .locator('.landing-footer')
+    .getByRole('link', { name: 'Features', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/#features$/);
+  await expect(page.locator('#features')).toBeInViewport();
 });
 
 test('authenticated patients reach patient deep links and are sent to forbidden on staff routes', async ({
@@ -126,6 +146,14 @@ test('authenticated patients reach patient deep links and are sent to forbidden 
 
   await page.goto('/staff/schedule');
   await expect(page).toHaveURL(/\/forbidden$/);
+
+  await page.goto('/');
+  await expect(
+    page.locator('.landing-header').getByRole('link', { name: 'Open Clinicq' }),
+  ).toHaveAttribute('href', '/find-care');
+  await expect(
+    page.locator('.landing-header').getByRole('link', { name: 'Sign in' }),
+  ).toHaveCount(0);
 });
 
 test('root paths redirect to their first route', async ({ page }) => {

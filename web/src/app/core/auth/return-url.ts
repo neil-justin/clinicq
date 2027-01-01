@@ -13,7 +13,7 @@ export function safeReturnUrl(
 }
 
 export function landingForRole(role: string | null): string {
-  return role === 'staff' ? '/staff/schedule' : '/';
+  return role === 'staff' ? '/staff/schedule' : '/find-care';
 }
 
 export function postLoginDestination(

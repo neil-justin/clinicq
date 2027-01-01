@@ -1,8 +1,9 @@
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
+@if (showAppHeader()) {
 @if (session.isPatient()) {
   <header class="app-header">
-    <a class="brand" routerLink="/" aria-label="Clinicq home" [class.is-active]="activeSection() === 'care'" [attr.aria-current]="activeSection() === 'care' ? 'page' : null" (click)="closeMenu()">
+    <a class="brand" routerLink="/find-care" aria-label="Clinicq home" [class.is-active]="activeSection() === 'care'" [attr.aria-current]="activeSection() === 'care' ? 'page' : null" (click)="closeMenu()">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 190 190">
           <rect width="190" height="190" rx="52" fill="#1273c9" />
@@ -14,7 +15,7 @@
     </a>
 
     <nav class="patient-nav" aria-label="Main">
-      <a routerLink="/" [class.is-active]="activeSection() === 'care'" [attr.aria-current]="activeSection() === 'care' ? 'page' : null" (click)="closeMenu()">Find care</a>
+      <a routerLink="/find-care" [class.is-active]="activeSection() === 'care'" [attr.aria-current]="activeSection() === 'care' ? 'page' : null" (click)="closeMenu()">Find care</a>
       <a routerLink="/appointments" [class.is-active]="activeSection() === 'appointments'" [attr.aria-current]="activeSection() === 'appointments' ? 'page' : null" (click)="closeMenu()">Appointments</a>
       <a routerLink="/waitlist" [class.is-active]="activeSection() === 'waitlist'" [attr.aria-current]="activeSection() === 'waitlist' ? 'page' : null" (click)="closeMenu()">Waitlist</a>
       <a routerLink="/chat" [class.is-active]="activeSection() === 'chat'" [attr.aria-current]="activeSection() === 'chat' ? 'page' : null" (click)="closeMenu()">Chat</a>
@@ -67,7 +68,7 @@
 
   @if (menuOpen()) {
     <nav id="patient-mobile-menu" class="mobile-menu" aria-label="Menu">
-      <a routerLink="/" [class.is-active]="activeSection() === 'care'" [attr.aria-current]="activeSection() === 'care' ? 'page' : null" (click)="closeMenu()">Find care</a>
+      <a routerLink="/find-care" [class.is-active]="activeSection() === 'care'" [attr.aria-current]="activeSection() === 'care' ? 'page' : null" (click)="closeMenu()">Find care</a>
       <a routerLink="/appointments" [class.is-active]="activeSection() === 'appointments'" [attr.aria-current]="activeSection() === 'appointments' ? 'page' : null" (click)="closeMenu()">Appointments</a>
       <a routerLink="/waitlist" [class.is-active]="activeSection() === 'waitlist'" [attr.aria-current]="activeSection() === 'waitlist' ? 'page' : null" (click)="closeMenu()">Waitlist</a>
       <a routerLink="/chat" [class.is-active]="activeSection() === 'chat'" [attr.aria-current]="activeSection() === 'chat' ? 'page' : null" (click)="closeMenu()">Chat</a>
@@ -102,3 +103,6 @@
 <main id="main-content" tabindex="-1">
   <router-outlet />
 </main>
+} @else {
+  <router-outlet />
+}

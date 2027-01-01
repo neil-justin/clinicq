@@ -43,7 +43,10 @@ describe('App shell', () => {
     http.verify();
   });
 
-  it('renders the landmarks, skip link and brand mark without signed-out nav', () => {
+  it('renders the landmarks, skip link and brand mark without signed-out nav', async () => {
+    await router.navigateByUrl('/login');
+    fixture.detectChanges();
+    await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('a[href="#main-content"]')?.textContent?.trim()).toBe(
@@ -86,12 +89,11 @@ describe('App shell', () => {
     );
     expect(title.getTitle()).toBe('Sign in — Clinicq');
 
-    for (const protectedPath of ['/', '/book', '/book/confirmation', '/appointments', '/waitlist', '/account', '/chat', '/checkout/return']) {
+    for (const protectedPath of ['/find-care', '/book', '/book/confirmation', '/appointments', '/waitlist', '/account', '/chat', '/checkout/return']) {
       await router.navigateByUrl(protectedPath);
       fixture.detectChanges();
       await fixture.whenStable();
-      const expected = protectedPath === '/' ? '/login' : `/login?returnUrl=${encodeURIComponent(protectedPath)}`;
-      expect(router.url).toBe(expected);
+      expect(router.url).toBe(`/login?returnUrl=${encodeURIComponent(protectedPath)}`);
     }
 
     await router.navigateByUrl('/staff/bookings');
@@ -132,6 +134,21 @@ describe('App shell', () => {
       'Choose a new password',
     );
     expect(title.getTitle()).toBe('Reset password — Clinicq');
+  });
+
+  it('renders the public landing page at the root without the app shell header', async () => {
+    await router.navigateByUrl('/');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'A calmer way to book care.',
+    );
+    expect(element.querySelectorAll('header')).toHaveLength(1);
+    expect(element.querySelector('.site-header')).toBeNull();
+    expect(element.querySelector('main#main-content')).not.toBeNull();
+    expect(title.getTitle()).toBe('Clinicq — Appointment booking and waitlist for one clinic');
   });
 
   it('redirects the legal root to its first page', async () => {
