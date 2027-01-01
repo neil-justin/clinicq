@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal }
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ApiError, ClinicApi } from '../../core/api/clinic-api';
+import { RUNTIME_CONFIG } from '../../core/config/runtime-config';
 import { DEPOSIT_CENTAVOS, bookingReference, formatMoney } from '../../shared/patient-format';
 
 @Component({
@@ -14,6 +15,7 @@ export class Checkout implements OnInit, OnDestroy {
   private readonly api = inject(ClinicApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  readonly paymentsSandbox = inject(RUNTIME_CONFIG).paymentsSandbox;
 
   readonly bookingId = signal('');
   readonly reference = signal('');

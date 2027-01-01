@@ -57,6 +57,23 @@
           <li><span class="step-num">3</span><div><strong>Return to Clinicq</strong><p class="muted small">Payment status updates automatically.</p></div></li>
         </ol>
 
+        @if (paymentsSandbox) {
+          <div class="alert" role="note" style="margin-top: 16px">
+            <h3>Sandbox test card</h3>
+            <p class="small">
+              This is a test checkout — no real charge is made. On the Maya page, use this card:
+            </p>
+            <dl class="meta-grid" style="grid-template-columns: 120px minmax(0, 1fr); margin-top: 8px">
+              <dt>Card number</dt>
+              <dd><code>5123456789012346</code></dd>
+              <dt>Expiry</dt>
+              <dd>12/2030</dd>
+              <dt>CVV</dt>
+              <dd>111</dd>
+            </dl>
+          </div>
+        }
+
         @if (error()) {
           <div class="alert alert--error" role="alert" style="margin-top: 16px">
             <p>{{ error() }}</p>
