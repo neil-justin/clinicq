@@ -73,6 +73,15 @@ backup path/SHA-256. Keep the backup file private and delete it after confirming
 The seed transaction verifies those counts before committing and exits non-zero if they do
 not match.
 
+## Automatic future slots
+
+The API now ensures every doctor has slots for today through today + 59 days (clinic time,
+09:00/10:00/11:00/14:00/15:00 daily including weekends) at startup and once daily at 02:00
+via `RecurringSlotWorker`. It only inserts doctor-days with no existing slots, uses
+deterministic IDs + `ON CONFLICT DO NOTHING` + an advisory lock, and leaves bookings/payments
+untouched. So the demo stays populated without rerunning this seeder; use the seeder only for
+the initial patient/bookings/payments/waitlist and profile data.
+
 ## Doctor profile photos
 
 The four seeded doctors include `Specialty`, `Bio`, and `PhotoUrl` values. The images are

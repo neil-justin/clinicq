@@ -23,6 +23,16 @@ database's `rediss://` TLS URL in that Render service's `ConnectionStrings__Redi
 sleep after 15 minutes idle and archive after 14 days idle (7 if never connected); waking or
 restoring makes the next read slower or a cache miss.
 
+## Recurring demo slots
+
+The API ensures every doctor has slots for today through today + 59 days (in `Clinic:TimeZone`)
+at startup before serving, then once daily at 02:00 clinic time via `RecurringSlotWorker`.
+Defaults are 09:00, 10:00, 11:00, 14:00, and 15:00 every day including weekends; existing
+doctor-days are left untouched, inserts use deterministic IDs with `ON CONFLICT DO NOTHING`
+and a Postgres advisory lock, and booking partitions are already ensured for the horizon.
+Configure with `Slots:Recurring:Enabled` (default `true`), `DaysAhead` (default `60`), and
+`Times` (comma-separated `HH:mm`). Integration tests (`Testing` environment) disable it.
+
 ## Response headers
 
 - `ETag` is a strong SHA-256 hash of the response body. Send `If-None-Match` to get `304`.
