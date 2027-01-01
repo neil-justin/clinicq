@@ -86,6 +86,9 @@ builder.Services.AddSingleton(services => new ConcurrencyLimiter(
     services.GetRequiredService<IConfiguration>(),
     services.GetRequiredService<ILogger<ConcurrencyLimiter>>()));
 builder.Services.AddSingleton<DependencyReadiness>();
+if (!builder.Environment.IsEnvironment("Testing") &&
+    builder.Configuration.GetValue("Slots:Recurring:Enabled", true))
+    builder.Services.AddHostedService<RecurringSlotWorker>();
 
 // Render kills 30s after SIGTERM; finish in-flight requests with headroom before that
 builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(20));
@@ -150,6 +153,8 @@ if (app.Environment.IsDevelopment())
 
 // shortcut: the app migrates itself while one instance runs; a second instance waits on
 // the lock instead of racing it, and the flag turns this off once two versions coexist
+var recurringSlotsEnabled = app.Configuration.GetValue("Slots:Recurring:Enabled", true)
+    && !app.Environment.IsEnvironment("Testing");
 if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
 {
     await using var startupDb = ClinicStartupDatabase.Create(app.Configuration);
@@ -164,6 +169,15 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
         await database.MigrateAsync();
         await BookingPartitions.EnsureRangeAsync(
             startupDb, clinicTime.UtcNow, BookingPartitions.DefaultMonthsAhead);
+        if (recurringSlotsEnabled)
+        {
+            var recurringSlots = new RecurringSlotGenerator(
+                startupDb,
+                clinicTime,
+                app.Configuration,
+                app.Services.GetRequiredService<ILogger<RecurringSlotGenerator>>());
+            await recurringSlots.EnsureAsync();
+        }
     }
     finally
     {

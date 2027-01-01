@@ -2,9 +2,25 @@ using StackExchange.Redis;
 
 namespace ClinicApi.Platform;
 
-/// <summary>Parses a Redis URL or StackExchange.Redis configuration without failing on startup.</summary>
+/// <summary>
+/// Parses a Redis URL or StackExchange.Redis configuration without failing on startup.
+/// Redis is optional, so operations fail fast and callers fall back to in-process state instead
+/// of letting a paused or unreachable Redis consume the whole request deadline.
+/// </summary>
 public static class RedisConnection
 {
+    private const int OperationTimeoutMs = 1000;
+
+    private static ConfigurationOptions ApplyFastFail(ConfigurationOptions options)
+    {
+        options.AbortOnConnectFail = false;
+        options.ConnectTimeout = OperationTimeoutMs;
+        options.SyncTimeout = OperationTimeoutMs;
+        options.AsyncTimeout = OperationTimeoutMs;
+        options.BacklogPolicy = BacklogPolicy.FailFast;
+        return options;
+    }
+
     public static ConfigurationOptions Parse(string connection)
     {
         if ((connection.StartsWith("redis://", StringComparison.OrdinalIgnoreCase) ||
@@ -14,7 +30,6 @@ public static class RedisConnection
             var options = new ConfigurationOptions
             {
                 Ssl = uri.Scheme == "rediss",
-                AbortOnConnectFail = false,
             };
             options.EndPoints.Add(uri.Host, uri.Port > 0 ? uri.Port : 6379);
             if (!string.IsNullOrEmpty(uri.UserInfo))
@@ -26,12 +41,10 @@ public static class RedisConnection
                     options.Password = Uri.UnescapeDataString(parts[1]);
             }
 
-            return options;
+            return ApplyFastFail(options);
         }
 
-        var parsed = ConfigurationOptions.Parse(connection);
-        parsed.AbortOnConnectFail = false;
-        return parsed;
+        return ApplyFastFail(ConfigurationOptions.Parse(connection));
     }
 }
 

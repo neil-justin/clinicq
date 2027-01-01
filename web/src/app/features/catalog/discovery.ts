@@ -12,6 +12,7 @@ import type {
   PagedResponseOfBookingListItemResponse,
 } from '../../core/api/generated/models';
 import {
+  CLINIC_TIME_ZONE,
   addDays,
   clinicToday,
   formatDateOnly,
@@ -26,10 +27,18 @@ interface SlotView {
   id: string;
   doctorId: string;
   doctorName: string;
+  doctorSpecialty: string | null;
+  doctorPhotoUrl: string | null;
   initials: string;
   startsAtUtc: string;
   time: string;
+  hour: number;
   conflict: boolean;
+}
+
+interface SlotGroup {
+  label: string;
+  slots: SlotView[];
 }
 
 @Component({
@@ -70,6 +79,16 @@ export class Discovery implements OnInit {
   readonly page = signal(1);
   readonly pageSize = 10;
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize)));
+  readonly slotGroups = computed<SlotGroup[]>(() => {
+    const groups: SlotGroup[] = [];
+    for (const slot of this.slots()) {
+      const label = slot.hour < 12 ? 'Morning' : 'Afternoon';
+      const last = groups[groups.length - 1];
+      if (last && last.label === label) last.slots.push(slot);
+      else groups.push({ label, slots: [slot] });
+    }
+    return groups;
+  });
   readonly existingStarts = signal<Set<number>>(new Set());
   readonly formatDateOnly = formatDateOnly;
   readonly formatShortDate = (date: Date) =>
@@ -167,20 +186,24 @@ export class Discovery implements OnInit {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (result) => {
-          const names = new Map(this.doctors().map((doctor) => [doctor.id, doctor.fullName]));
+          const doctorById = new Map(this.doctors().map((doctor) => [doctor.id, doctor]));
           const now = Date.now();
           this.slots.set(
             result.items
               .filter((slot) => new Date(slot.startsAtUtc).getTime() > now)
               .map((slot) => {
-                const doctorName = names.get(slot.doctorId) ?? 'Clinic doctor';
+                const doctor = doctorById.get(slot.doctorId);
+                const doctorName = doctor?.fullName ?? 'Clinic doctor';
                 return {
                   id: slot.id,
                   doctorId: slot.doctorId,
                   doctorName,
+                  doctorSpecialty: doctor?.specialty ?? null,
+                  doctorPhotoUrl: doctor?.photoUrl ?? null,
                   initials: initialsOf(doctorName),
                   startsAtUtc: slot.startsAtUtc,
-                  time: formatClinicTime(slot.startsAtUtc),
+                  time: formatSlotTime(slot.startsAtUtc),
+                  hour: Number(formatClinicTime(slot.startsAtUtc).slice(0, 2)),
                   conflict: this.existingStarts().has(new Date(slot.startsAtUtc).getTime()),
                 };
               }),
@@ -207,6 +230,21 @@ export class Discovery implements OnInit {
     if (error?.status === 429) return 'Too many searches. Wait a moment and try again.';
     return "Couldn't load slots. Try again.";
   }
+}
+
+const slotTimeFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: CLINIC_TIME_ZONE,
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+/** 12-hour clinic time for patients, e.g. "9:00 am". */
+function formatSlotTime(value: string): string {
+  return slotTimeFormat
+    .format(new Date(value))
+    .replace(/\u202f/g, ' ')
+    .replace(/\s(AM|PM)$/, (suffix) => suffix.toLowerCase());
 }
 
 function initialsOf(name: string): string {

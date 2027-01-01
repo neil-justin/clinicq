@@ -23,6 +23,16 @@ database's `rediss://` TLS URL in that Render service's `ConnectionStrings__Redi
 sleep after 15 minutes idle and archive after 14 days idle (7 if never connected); waking or
 restoring makes the next read slower or a cache miss.
 
+## Recurring demo slots
+
+The API ensures every doctor has slots for today through today + 59 days (in `Clinic:TimeZone`)
+at startup before serving, then once daily at 02:00 clinic time via `RecurringSlotWorker`.
+Defaults are 09:00, 10:00, 11:00, 14:00, and 15:00 every day including weekends; existing
+doctor-days are left untouched, inserts use deterministic IDs with `ON CONFLICT DO NOTHING`
+and a Postgres advisory lock, and booking partitions are already ensured for the horizon.
+Configure with `Slots:Recurring:Enabled` (default `true`), `DaysAhead` (default `60`), and
+`Times` (comma-separated `HH:mm`). Integration tests (`Testing` environment) disable it.
+
 ## Response headers
 
 - `ETag` is a strong SHA-256 hash of the response body. Send `If-None-Match` to get `304`.
@@ -47,6 +57,9 @@ search key logically, and old keys expire by `Cache:StaleSeconds`.
 - Cold key: one in-process task loads Postgres; concurrent callers for the same key wait for that
   task. The `clinic.slotsearch.db_loads` counter records one database load.
 - Redis unavailable or `Cache:Enabled=false`: query Postgres directly with `X-Cache: BYPASS`.
+Redis connections use 1 second connect/sync/async timeouts and `BacklogPolicy.FailFast`, so a paused
+or unreachable Redis (for example Layerbase free sleeping) fails over to in-process cache/limits
+immediately instead of consuming the API request deadline.
 - `SameDayCutoff` flag on: bypass the cache because the cutoff depends on the current time from the injected clock.
 - `Clinic:TimeZone` is part of the key: a local date in one time zone never reads another zone's cached response.
 - Redis flush or restart: version resets and old entries vanish; the next read reloads from

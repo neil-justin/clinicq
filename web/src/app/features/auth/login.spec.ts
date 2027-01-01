@@ -113,6 +113,23 @@ describe('Login page', () => {
     expect(router.url).toBe('/staff/schedule');
   });
 
+  it('does not show an upstream HTML error body in the form error', () => {
+    const { fixture, element } = fill('ana@example.test', 'correct horse battery staple');
+    element.querySelector('form')?.dispatchEvent(new Event('submit'));
+    http
+      .expectOne('/bff/auth/login')
+      .flush('<!DOCTYPE html><html><body>502 Bad Gateway</body></html>', {
+        status: 502,
+        statusText: 'Bad Gateway',
+      });
+    fixture.detectChanges();
+
+    const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('Sign in failed. Try again.');
+    expect(alert?.textContent).not.toContain('<');
+    expect(alert?.textContent).not.toContain('Bad Gateway');
+  });
+
   it('shows the Google failure message when the backend rejects the token', () => {
     const fixture = TestBed.createComponent(Login);
     fixture.detectChanges();
