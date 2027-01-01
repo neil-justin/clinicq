@@ -655,7 +655,11 @@ public class AssistantApiTests
         using (var scope = factory.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
-            db.Doctors.Add(new Doctor(ClinicId.New(), "Dr Local"));
+            db.Doctors.Add(new Doctor(ClinicId.New(), "Dr Local")
+            {
+                Specialty = "Family Medicine",
+                Bio = "Focused on preventive care.",
+            });
             db.Doctors.Add(new Doctor(ClinicId.New(), "Dr Other"));
             await db.SaveChangesAsync();
         }
@@ -672,7 +676,8 @@ public class AssistantApiTests
         Assert.True(body.GetProperty("fallback").GetBoolean());
         var reply = body.GetProperty("reply").GetString();
         Assert.Contains("Dr Local", reply);
-        Assert.Contains("doctor", reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Family Medicine", reply);
+        Assert.Contains("preventive care", reply);
         Assert.DoesNotContain("Dr Other", reply);
     }
 

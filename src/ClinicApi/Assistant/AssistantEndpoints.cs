@@ -208,20 +208,31 @@ internal static class AssistantEndpoints
         if (document.RootElement.ValueKind != JsonValueKind.Array)
             return null;
         var doctors = document.RootElement.EnumerateArray()
-            .Select(item => item.GetProperty("fullName").GetString())
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => name!)
+            .Select(item => new
+            {
+                FullName = item.GetProperty("fullName").GetString(),
+                Specialty = item.TryGetProperty("specialty", out var specialty) ? specialty.GetString() : null,
+                Bio = item.TryGetProperty("bio", out var bio) ? bio.GetString() : null,
+            })
+            .Where(doctor => !string.IsNullOrWhiteSpace(doctor.FullName))
             .ToList();
         if (doctors.Count == 0)
             return null;
         var normalizedMessage = NormalizeName(message);
-        var matched = doctors.FirstOrDefault(name => normalizedMessage.Contains(NormalizeName(name)));
+        var matched = doctors.FirstOrDefault(doctor =>
+            normalizedMessage.Contains(NormalizeName(doctor.FullName!)));
         if (matched is not null)
-            return $"{matched} is a doctor at our clinic. I can check their available slots if you share a date.";
+        {
+            var role = string.IsNullOrWhiteSpace(matched.Specialty)
+                ? "a doctor at our clinic"
+                : $"a {matched.Specialty} doctor at our clinic";
+            var bio = string.IsNullOrWhiteSpace(matched.Bio) ? "" : " " + matched.Bio;
+            return $"{matched.FullName} is {role}.{bio} I can check their available slots if you share a date.";
+        }
+        var names = string.Join(", ", doctors.Select(doctor => doctor.FullName));
         if (Regex.IsMatch(message, @"\b(which|list|who are)\b.{0,20}\b(doctors?|physicians?)\b", RegexOptions.IgnoreCase))
-            return "Our clinic doctors are: " + string.Join(", ", doctors) + ".";
-        return "I couldn't find that doctor in our clinic list. Our clinic doctors are: "
-            + string.Join(", ", doctors) + ".";
+            return "Our clinic doctors are: " + names + ".";
+        return "I couldn't find that doctor in our clinic list. Our clinic doctors are: " + names + ".";
     }
 
     private static string NormalizeName(string value) =>
@@ -559,7 +570,14 @@ internal static class AssistantEndpoints
     {
         var doctors = await db.Doctors.AsNoTracking()
             .OrderBy(doctor => doctor.FullName).ThenBy(doctor => doctor.Id)
-            .Select(doctor => new { id = doctor.Id, fullName = doctor.FullName })
+            .Select(doctor => new
+            {
+                id = doctor.Id,
+                fullName = doctor.FullName,
+                specialty = doctor.Specialty,
+                bio = doctor.Bio,
+                photoUrl = doctor.PhotoUrl,
+            })
             .ToListAsync(ct)
             .WaitAsync(ct);
         return JsonSerializer.Serialize(doctors, JsonOptions);
