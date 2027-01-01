@@ -81,9 +81,14 @@
           [disabled]="starting()"
           (click)="continueToCheckout()"
         >
-          <span>{{ starting() ? 'Opening checkout…' : 'Pay deposit · ' + deposit }}</span>
+          <span>{{ redirecting() ? 'Redirecting to secure checkout…' : starting() ? 'Opening checkout…' : 'Pay deposit · ' + deposit }}</span>
           <span class="arrow" aria-hidden="true">→</span>
         </button>
+        @if (starting()) {
+          <p class="muted small" role="status" aria-live="polite" style="margin-top: 10px">
+            {{ redirecting() ? 'Taking you to the secure hosted checkout page…' : 'Preparing your secure checkout…' }}
+          </p>
+        }
       </section>
     </div>
   }

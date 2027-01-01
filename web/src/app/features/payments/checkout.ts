@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ApiError, ClinicApi } from '../../core/api/clinic-api';
@@ -10,7 +10,7 @@ import { DEPOSIT_CENTAVOS, bookingReference, formatMoney } from '../../shared/pa
   templateUrl: './checkout.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Checkout implements OnInit {
+export class Checkout implements OnInit, OnDestroy {
   private readonly api = inject(ClinicApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -19,14 +19,26 @@ export class Checkout implements OnInit {
   readonly reference = signal('');
   readonly deposit = formatMoney(DEPOSIT_CENTAVOS);
   readonly starting = signal(false);
+  readonly redirecting = signal(false);
   readonly blocked = signal(false);
   readonly error = signal<string | null>(null);
   readonly existingPayment = signal(false);
 
+  private readonly onPageShow = (event: PageTransitionEvent): void => {
+    if (!event.persisted) return;
+    this.starting.set(false);
+    this.redirecting.set(false);
+  };
+
   ngOnInit(): void {
+    window.addEventListener('pageshow', this.onPageShow);
     const id = this.route.snapshot.queryParamMap.get('bookingId') ?? '';
     this.bookingId.set(id);
     this.reference.set(id ? bookingReference(id) : '');
+  }
+
+  ngOnDestroy(): void {
+    window.removeEventListener('pageshow', this.onPageShow);
   }
 
   continueToCheckout(): void {
@@ -37,7 +49,9 @@ export class Checkout implements OnInit {
     this.existingPayment.set(false);
     this.api
       .createPaymentCheckout(this.bookingId(), crypto.randomUUID())
-      .pipe(finalize(() => this.starting.set(false)))
+      .pipe(finalize(() => {
+        if (!this.redirecting()) this.starting.set(false);
+      }))
       .subscribe({
         next: (payment) => this.followPayment(payment),
         error: (error: unknown) => {
@@ -62,7 +76,9 @@ export class Checkout implements OnInit {
     this.starting.set(true);
     this.api
       .listPayments({ pageSize: 100 })
-      .pipe(finalize(() => this.starting.set(false)))
+      .pipe(finalize(() => {
+        if (!this.redirecting()) this.starting.set(false);
+      }))
       .subscribe({
         next: ({ items }) => {
           const existing = items
@@ -97,6 +113,8 @@ export class Checkout implements OnInit {
       });
       return;
     }
-    window.location.assign(payment.checkoutUrl);
+    this.redirecting.set(true);
+    this.starting.set(true);
+    window.setTimeout(() => window.location.assign(payment.checkoutUrl!), 50);
   }
 }
