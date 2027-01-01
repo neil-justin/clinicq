@@ -14,7 +14,7 @@
 
       <nav class="landing-nav" aria-label="Landing">
         <a routerLink="/" fragment="product">Product</a>
-        <a routerLink="/" fragment="why">Why Clinicq</a>
+        <a routerLink="/" fragment="why">How it works</a>
         <a routerLink="/" fragment="stack">Stack</a>
       </nav>
 
@@ -43,11 +43,11 @@
               >Neil Justin Mallari</a
             >
           </p>
-          <h1 id="landing-hero-title">Clinic booking that holds up on busy days.</h1>
+          <h1 id="landing-hero-title">Clinic booking that handles the edge cases.</h1>
           <p class="landing-lead">
             Two patients can try for the same slot, a form can be left open too long, or a
-            cancellation can free up a waitlist spot. Each case is handled by the API and database,
-            with tests covering the edge cases.
+            cancellation can free a waitlist spot. The API and database handle each case, and tests
+            cover the outcomes.
           </p>
           <div class="landing-actions">
             <a class="btn btn-primary landing-btn-lg" routerLink="/find-care">Open the live app</a>
@@ -83,7 +83,7 @@
           </div>
           <div class="landing-float landing-float--confirm">
             <span class="landing-mini-icon" aria-hidden="true">✓</span>
-            <span>Waitlist queued<small>Retry and replay in place</small></span>
+            <span>Waitlist queued<small>Retries and staff replay</small></span>
           </div>
         </div>
       </div>
@@ -128,20 +128,20 @@
     <section class="landing-section" id="product" aria-labelledby="landing-product-title">
       <div class="landing-container landing-why">
         <div class="landing-why__copy">
-          <p class="landing-tag">Reliability by default</p>
+          <p class="landing-tag">How the rules work</p>
           <h2 class="landing-why__title" id="landing-product-title">
-            The busy-day rules are built in.
+            Conflicts and failures are handled by the server.
           </h2>
           <p>
-            Race conditions, stale forms and failed notifications are handled in the API and
-            database, so the browser cannot skip them.
+            The API and database handle race conditions, stale forms and failed notifications. The
+            browser cannot skip those rules.
           </p>
           <a
             class="btn btn-secondary"
             href="https://github.com/neil-justin/clinicq/blob/main/docs/adr/README.md"
             target="_blank"
             rel="noopener noreferrer"
-            >See the safeguards</a
+            >Read the design notes</a
           >
         </div>
 
@@ -149,40 +149,40 @@
           <li>
             <span class="landing-step__num" aria-hidden="true">01</span>
             <div>
-              <h3>One slot, one booking</h3>
+              <h3>Only one booking per slot</h3>
               <p>
-                Postgres settles concurrent booking attempts. The losing request gets a clear
-                conflict instead of a second appointment.
+                When two patients try for the same slot, Postgres lets one booking through. The
+                other request gets a conflict instead of a second appointment.
               </p>
             </div>
           </li>
           <li>
             <span class="landing-step__num" aria-hidden="true">02</span>
             <div>
-              <h3>Stale reschedules get rejected</h3>
+              <h3>Old forms cannot overwrite newer changes</h3>
               <p>
-                Each booking carries a version. A form opened earlier cannot overwrite a newer
-                change.
+                Each booking carries a version. A reschedule from a page opened earlier is rejected
+                instead of replacing the current booking.
               </p>
             </div>
           </li>
           <li>
             <span class="landing-step__num" aria-hidden="true">03</span>
             <div>
-              <h3>Waitlist messages survive failures</h3>
+              <h3>Waitlist emails are retried</h3>
               <p>
-                Cancellations queue messages in the same transaction. Retries and dead-letter replay
-                cover failed delivery.
+                Cancelling a booking queues the waitlist message in the same transaction. Failed
+                sends retry, and staff can replay messages that still fail.
               </p>
             </div>
           </li>
           <li>
             <span class="landing-step__num" aria-hidden="true">04</span>
             <div>
-              <h3>Refunds stay bounded</h3>
+              <h3>Refunds cannot exceed the deposit</h3>
               <p>
-                Deposits go through hosted PayMaya checkout. Refunds cannot exceed the amount paid,
-                and every movement is recorded.
+                Deposits go through hosted PayMaya checkout. Every payment and refund is recorded in
+                a ledger, and refunds are capped at the amount paid.
               </p>
             </div>
           </li>
@@ -193,8 +193,8 @@
     <section class="landing-section landing-closing" aria-labelledby="landing-closing-title">
       <div class="landing-container landing-closing__inner">
         <div>
-          <h2 id="landing-closing-title">Review the safeguards.</h2>
-          <p>Open the working app or review the API, tests and deployment setup on GitHub.</p>
+          <h2 id="landing-closing-title">Try it or read the code.</h2>
+          <p>The demo runs on sample data. The API, tests and deployment setup are on GitHub.</p>
         </div>
         <div class="landing-actions">
           <a class="btn btn-primary landing-btn-lg" routerLink="/find-care">Open the live app</a>
@@ -234,7 +234,7 @@
             <h2>Project</h2>
             <ul role="list">
               <li><a routerLink="/" fragment="product">Product</a></li>
-              <li><a routerLink="/" fragment="why">Why Clinicq</a></li>
+              <li><a routerLink="/" fragment="why">How it works</a></li>
               <li><a routerLink="/" fragment="stack">Stack</a></li>
               <li>
                 <a

@@ -143,7 +143,7 @@ describe('App shell', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Clinic booking that holds up on busy days.',
+      'Clinic booking that handles the edge cases.',
     );
     expect(element.querySelectorAll('header')).toHaveLength(1);
     expect(element.querySelector('.site-header')).toBeNull();

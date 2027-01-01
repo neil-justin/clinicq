@@ -31,7 +31,7 @@ describe('Landing page', () => {
     const element = await renderLanding(null);
 
     expect(element.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Clinic booking that holds up on busy days.',
+      'Clinic booking that handles the edge cases.',
     );
     expect(element.querySelectorAll('main section')).toHaveLength(4);
     for (const id of ['product', 'why', 'stack']) {
