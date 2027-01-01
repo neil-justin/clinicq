@@ -39,6 +39,34 @@ describe('service wake status', () => {
     request.flush([]);
     await pending;
     expect(status.waking()).toBe(false);
+    expect(status.visible()).toBe(true);
+    expect(status.leaving()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(159);
+    expect(status.visible()).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(status.visible()).toBe(false);
+    expect(status.leaving()).toBe(false);
+  });
+
+  it('stays visible until every slow request finishes', async () => {
+    const first = firstValueFrom(client.get('/v1/doctors'));
+    const second = firstValueFrom(client.get('/v1/services'));
+    const firstRequest = http.expectOne('/v1/doctors');
+    const secondRequest = http.expectOne('/v1/services');
+    await vi.advanceTimersByTimeAsync(1_500);
+
+    firstRequest.flush([]);
+    await first;
+    expect(status.waking()).toBe(true);
+    expect(status.visible()).toBe(true);
+
+    secondRequest.flush([]);
+    await second;
+    expect(status.waking()).toBe(false);
+    expect(status.leaving()).toBe(true);
+    await vi.advanceTimersByTimeAsync(160);
+    expect(status.visible()).toBe(false);
   });
 
   it('does not show the notice for a request that finishes promptly', async () => {

@@ -62,6 +62,8 @@
   position: sticky;
   top: 0;
   z-index: 30;
+  max-height: 8rem;
+  overflow: hidden;
   padding: 0.75rem 1.25rem;
   border-bottom: 1px solid var(--border-strong);
   background: var(--pale);
@@ -69,6 +71,52 @@
   font-family: var(--font-ui);
   font-size: 0.9rem;
   text-align: center;
+  animation: service-wake-in 200ms ease-out;
+}
+
+.service-wake-notice.is-leaving {
+  animation: service-wake-out 160ms ease-in both;
+}
+
+@keyframes service-wake-in {
+  from {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+  to {
+    max-height: 8rem;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes service-wake-out {
+  from {
+    max-height: 8rem;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-wake-notice,
+  .service-wake-notice.is-leaving {
+    animation: none;
+  }
 }
 
 body {
