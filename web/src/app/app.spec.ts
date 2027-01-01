@@ -143,12 +143,14 @@ describe('App shell', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Appointment booking and waitlist for one clinic.',
+      'Clinic booking, from first click to paid deposit.',
     );
     expect(element.querySelectorAll('header')).toHaveLength(1);
     expect(element.querySelector('.site-header')).toBeNull();
     expect(element.querySelector('main#main-content')).not.toBeNull();
-    expect(title.getTitle()).toBe('Clinicq — Appointment booking and waitlist for one clinic');
+    expect(title.getTitle()).toBe(
+      'Clinicq — Online doctor appointment booking by Neil Justin Mallari',
+    );
   });
 
   it('redirects the legal root to its first page', async () => {

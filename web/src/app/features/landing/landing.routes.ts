@@ -4,7 +4,7 @@ export const LANDING_ROUTES: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    title: 'Clinicq — Appointment booking and waitlist for one clinic',
+    title: 'Clinicq — Online doctor appointment booking by Neil Justin Mallari',
     loadComponent: () => import('./landing').then((m) => m.Landing),
   },
 ];

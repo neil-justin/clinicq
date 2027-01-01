@@ -27,26 +27,27 @@ async function renderLanding(role: Role) {
 }
 
 describe('Landing page', () => {
-  it('renders the landing sections, local photos and main routes for guests', async () => {
+  it('renders the landing sections and main routes for guests', async () => {
     const element = await renderLanding(null);
 
     expect(element.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Appointment booking and waitlist for one clinic.',
+      'Clinic booking, from first click to paid deposit.',
     );
-    expect(element.querySelectorAll('main section')).toHaveLength(4);
-    for (const id of ['how-it-works', 'waitlist', 'about']) {
+    expect(element.querySelectorAll('main section')).toHaveLength(3);
+    for (const id of ['engineering', 'project']) {
       expect(element.querySelector(`#${id}`)).not.toBeNull();
     }
+    expect(element.querySelector('#stack')).toBeNull();
     expect(element.querySelector('a[href="/find-care"]')).not.toBeNull();
-    expect(element.querySelector('a[href="/waitlist"]')).not.toBeNull();
     expect(element.querySelector('a[href="/login"]')).not.toBeNull();
-    expect(element.querySelector('a[href="https://github.com/neil-justin/clinicq"]')).not.toBeNull();
+    expect(
+      element.querySelector('a[href="https://github.com/neil-justin/clinicq"]'),
+    ).not.toBeNull();
 
-    const images = Array.from(element.querySelectorAll('img'));
-    expect(images).toHaveLength(1);
-    for (const image of images) {
-      expect(image.getAttribute('src')).toMatch(/^\/images\/landing\//);
-      expect(image.getAttribute('alt')?.length).toBeGreaterThan(10);
+    const logos = Array.from(element.querySelectorAll('.landing-tech img'));
+    expect(logos).toHaveLength(7);
+    for (const logo of logos) {
+      expect(logo.getAttribute('src')).toMatch(/^\/images\/landing\/tech\//);
     }
   });
 
@@ -62,7 +63,7 @@ describe('Landing page', () => {
       link.textContent?.trim(),
     );
     expect(header.querySelector('a[href="/login"]')).toBeNull();
-    expect(headerLinks).toEqual(['Open Clinicq', 'Book a visit']);
+    expect(headerLinks).toEqual(['Open Clinicq']);
     expect(footer.querySelector('a[href="/login"]')).toBeNull();
     expect(footerLinks).toContain('Open Clinicq');
   });
