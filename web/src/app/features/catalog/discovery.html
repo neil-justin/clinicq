@@ -32,7 +32,7 @@
           <mat-select id="discovery-doctor" formControlName="doctorId" aria-label="Doctor">
             <mat-option value="">Any doctor</mat-option>
             @for (doctor of doctors(); track doctor.id) {
-              <mat-option [value]="doctor.id">{{ doctor.fullName }}</mat-option>
+              <mat-option [value]="doctor.id">{{ doctor.fullName }}@if (doctor.specialty) { · {{ doctor.specialty }} }</mat-option>
             }
           </mat-select>
         </mat-form-field>
@@ -82,37 +82,50 @@
         <h2 class="section-title" style="margin: 0">Open slots · {{ formatShortDate(searchedDate()!) }}</h2>
         <span class="pill pill--muted">{{ total() }} available</span>
       </div>
-      <div class="slot-list">
-        @for (slot of slots(); track slot.id; let first = $first) {
-          <article class="slot-row" [class.slot-row--clickable]="!slot.conflict" (click)="openSlot(slot, $event)">
-            <span class="time-chip">{{ slot.time }}</span>
-            <span class="slot-avatar" aria-hidden="true">{{ slot.initials }}</span>
-            <div class="slot-main">
-              <span class="slot-doctor">{{ slot.doctorName }}</span>
-              @if (first) {
-                <span class="slot-next">Next available</span>
+      <div class="panel slot-day">
+        @for (group of slotGroups(); track group.label) {
+          <section class="slot-day__group" [attr.aria-label]="group.label + ' slots'">
+            <h3 class="slot-day__label">{{ group.label }}</h3>
+            <ul class="slot-day__list">
+              @for (slot of group.slots; track slot.id) {
+                <li class="slot-day__row" [class.slot-day__row--clickable]="!slot.conflict" (click)="openSlot(slot, $event)">
+                  <span class="slot-day__time">{{ slot.time }}</span>
+                  <div class="slot-day__doctor">
+                    @if (slot.doctorPhotoUrl) {
+                      <img class="slot-day__avatar" [src]="slot.doctorPhotoUrl" alt="" width="40" height="40" loading="lazy" />
+                    } @else {
+                      <span class="slot-day__avatar slot-day__avatar--initials" aria-hidden="true">{{ slot.initials }}</span>
+                    }
+                    <div class="slot-day__body">
+                      <div class="slot-day__line">
+                        <span class="slot-day__name">{{ slot.doctorName }}</span>
+                        @if (slot.doctorSpecialty) {
+                          <span class="slot-day__specialty">{{ slot.doctorSpecialty }}</span>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                  @if (slot.conflict) {
+                    <span class="slot-day__conflict" role="note">You have an appointment at this time</span>
+                  } @else {
+                    <a
+                      class="slot-day__book"
+                      routerLink="/book"
+                      [attr.aria-label]="'Book ' + slot.doctorName + ' at ' + slot.time"
+                      [queryParams]="{
+                        slotId: slot.id,
+                        doctorId: slot.doctorId,
+                        doctor: slot.doctorName,
+                        start: slot.startsAtUtc
+                      }"
+                    >
+                      Book <span aria-hidden="true">→</span>
+                    </a>
+                  }
+                </li>
               }
-            </div>
-            @if (slot.conflict) {
-              <span class="slot-conflict" role="note">You have an appointment at this time</span>
-            } @else {
-              <a
-                class="slot-book-link"
-                routerLink="/book"
-                [attr.aria-label]="'Book ' + slot.doctorName + ' at ' + slot.time"
-                [queryParams]="{
-                  slotId: slot.id,
-                  doctorId: slot.doctorId,
-                  doctor: slot.doctorName,
-                  start: slot.startsAtUtc
-                }"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="m9 5 7 7-7 7" />
-                </svg>
-              </a>
-            }
-          </article>
+            </ul>
+          </section>
         }
       </div>
       @if (totalPages() > 1) {

@@ -8,7 +8,7 @@
     <div class="alert alert--error" role="alert">
       <h2>Booking not found</h2>
       <p>This booking link is missing or no longer available.</p>
-      <a class="btn btn-primary btn-small" routerLink="/">Find care</a>
+      <a class="btn btn-primary btn-small" routerLink="/find-care">Find care</a>
     </div>
   } @else if (error()) {
     <div class="alert alert--error" role="alert">
@@ -46,7 +46,7 @@
       </a>
       <div class="row">
         <a class="btn btn-secondary" style="flex: 1" routerLink="/appointments">View appointments</a>
-        <a class="btn btn-secondary" style="flex: 1" routerLink="/">Book another visit</a>
+        <a class="btn btn-secondary" style="flex: 1" routerLink="/find-care">Book another visit</a>
       </div>
     </div>
   }

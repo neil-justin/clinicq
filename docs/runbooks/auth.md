@@ -101,7 +101,10 @@ Follow these steps in order. All environments send mail through the Mailjet Send
   changing requests require both a same-origin `Origin` (when sent) and matching
   `X-CSRF-Token`; the cookie is `__Host-` prefixed, `HttpOnly`, `Secure`, `SameSite=Strict`,
   `Path=/` with no `Domain`. Implementation and verification live in `m16l5`
-  (login/session/logout) and `m16l8` (renewal/rotation). Android stores its
+  (login/session/logout) and `m16l8` (renewal/rotation). Login and Google-login only relay
+  structured JSON problems from the API; an HTML or malformed upstream error (for example a
+  Render 502 page while the API is cold or restarting) becomes a JSON
+  `upstream_unavailable` problem without forwarding the upstream body. Android stores its
   refresh token in `flutter_secure_storage` and uses a serialized refresh interceptor so two
   requests do not race the same refresh token.
 - `POST /v1/auth/revoke` with the access token is logout and revoke-all: it bumps the user's

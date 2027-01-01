@@ -7,6 +7,7 @@ import { Login } from './login';
 
 const testRoutes = [
   { path: '', component: Login },
+  { path: 'find-care', component: Login },
   { path: 'staff/schedule', component: Login },
   { path: 'signup', component: Login },
   { path: 'forgot-password', component: Login },
@@ -91,7 +92,7 @@ describe('Login page', () => {
     });
     await fixture.whenStable();
 
-    expect(router.url).toBe('/');
+    expect(router.url).toBe('/find-care');
   });
 
   it('exchanges a Google credential through the BFF and lands by role', async () => {
@@ -110,6 +111,23 @@ describe('Login page', () => {
     await fixture.whenStable();
 
     expect(router.url).toBe('/staff/schedule');
+  });
+
+  it('does not show an upstream HTML error body in the form error', () => {
+    const { fixture, element } = fill('ana@example.test', 'correct horse battery staple');
+    element.querySelector('form')?.dispatchEvent(new Event('submit'));
+    http
+      .expectOne('/bff/auth/login')
+      .flush('<!DOCTYPE html><html><body>502 Bad Gateway</body></html>', {
+        status: 502,
+        statusText: 'Bad Gateway',
+      });
+    fixture.detectChanges();
+
+    const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('Sign in failed. Try again.');
+    expect(alert?.textContent).not.toContain('<');
+    expect(alert?.textContent).not.toContain('Bad Gateway');
   });
 
   it('shows the Google failure message when the backend rejects the token', () => {

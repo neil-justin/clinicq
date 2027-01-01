@@ -21,7 +21,8 @@ internal static class CatalogEndpoints
     {
         var doctors = await db.Doctors.AsNoTracking()
             .OrderBy(doctor => doctor.FullName).ThenBy(doctor => doctor.Id)
-            .Select(doctor => new DoctorResponse(doctor.Id, doctor.FullName))
+            .Select(doctor => new DoctorResponse(
+                doctor.Id, doctor.FullName, doctor.Specialty, doctor.Bio, doctor.PhotoUrl))
             .ToListAsync(ct)
             .WaitAsync(ct);
         return Results.Json(doctors, JsonOptions);

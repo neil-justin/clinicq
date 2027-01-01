@@ -2539,7 +2539,10 @@
       "DoctorResponse": {
         "required": [
           "id",
-          "fullName"
+          "fullName",
+          "specialty",
+          "bio",
+          "photoUrl"
         ],
         "type": "object",
         "properties": {
@@ -2549,6 +2552,24 @@
           },
           "fullName": {
             "type": "string"
+          },
+          "specialty": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bio": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "photoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

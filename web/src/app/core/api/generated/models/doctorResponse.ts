@@ -8,4 +8,10 @@
 export interface DoctorResponse {
   id: string;
   fullName: string;
+  /** @nullable */
+  specialty: string | null;
+  /** @nullable */
+  bio: string | null;
+  /** @nullable */
+  photoUrl: string | null;
 }

@@ -206,21 +206,50 @@ function sameOrigin(request) {
   return origin === new URL(request.url).origin;
 }
 
-async function passThroughProblem(upstream) {
+const JSON_CONTENT_TYPES = new Set(['application/json', 'application/problem+json']);
+
+function isProblemPayload(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return (
+    typeof value.title === 'string' ||
+    typeof value.detail === 'string' ||
+    typeof value.code === 'string' ||
+    typeof value.status === 'number'
+  );
+}
+
+async function passThroughProblem(upstream, unavailableDetail) {
   const body = await upstream.text();
-  const headers = {
-    'Content-Type': upstream.headers.get('Content-Type') ?? 'application/problem+json',
-  };
+  const contentType = (upstream.headers.get('Content-Type') ?? '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
   const retryAfter = upstream.headers.get('Retry-After');
-  if (retryAfter) headers['Retry-After'] = retryAfter;
-  return new Response(body || null, {
-    status: upstream.status,
-    headers: {
-      ...headers,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
+  if (JSON_CONTENT_TYPES.has(contentType)) {
+    try {
+      if (isProblemPayload(JSON.parse(body))) {
+        const headers = {
+          'Content-Type': 'application/problem+json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        };
+        if (retryAfter) headers['Retry-After'] = retryAfter;
+        return new Response(body, { status: upstream.status, headers });
+      }
+    } catch {
+      // fall through to the sanitized problem below
+    }
+  }
+  // Gateways such as Render return HTML error pages when the API is cold or restarting.
+  // Never relay that markup (or any non-problem body) to the browser as a form error.
+  const status = upstream.status >= 500 ? upstream.status : 502;
+  return problem(
+    status,
+    'upstream_unavailable',
+    unavailableDetail,
+    'upstream_unavailable',
+    retryAfter ? { 'Retry-After': retryAfter } : {},
+  );
 }
 
 function validTokenResponse(payload) {
@@ -275,7 +304,8 @@ async function login(request, env) {
       'Sign-in service is unavailable.',
       'upstream_unavailable',
     );
-  if (!upstream.ok) return passThroughProblem(upstream);
+  if (!upstream.ok)
+    return passThroughProblem(upstream, 'Sign-in service is unavailable. Try again.');
 
   const tokens = await upstream.json().catch(() => null);
   if (!validTokenResponse(tokens))
@@ -311,7 +341,8 @@ async function googleLogin(request, env) {
       'Google sign-in service is unavailable.',
       'upstream_unavailable',
     );
-  if (!upstream.ok) return passThroughProblem(upstream);
+  if (!upstream.ok)
+    return passThroughProblem(upstream, 'Google sign-in service is unavailable. Try again.');
 
   const tokens = await upstream.json().catch(() => null);
   if (!validTokenResponse(tokens))

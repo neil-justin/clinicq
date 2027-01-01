@@ -90,6 +90,49 @@ test('login passes through API problem responses without setting a cookie', asyn
   assert.equal((await response.json()).code, 'invalid_credentials');
 });
 
+test('login turns an upstream HTML 502 page into a JSON problem without leaking markup', async () => {
+  const html =
+    '<!DOCTYPE html><html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1></body></html>';
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async () =>
+      new Response(html, {
+        status: 502,
+        statusText: 'Bad Gateway',
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      }),
+  };
+
+  const response = await handleRequest(loginRequest(), env);
+
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get('Content-Type'), 'application/json; charset=utf-8');
+  assert.equal(response.headers.get('Set-Cookie'), null);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
+  const body = await response.json();
+  assert.equal(body.code, 'upstream_unavailable');
+  assert.equal(JSON.stringify(body).includes('<'), false);
+});
+
+test('login does not relay malformed JSON error bodies from the upstream', async () => {
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async () =>
+      new Response('<html>gateway timeout</html>', {
+        status: 504,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  };
+
+  const response = await handleRequest(loginRequest(), env);
+
+  assert.equal(response.status, 504);
+  const body = await response.json();
+  assert.equal(body.code, 'upstream_unavailable');
+  assert.equal(JSON.stringify(body).includes('gateway timeout'), false);
+});
+
 test('session lookup returns role and CSRF token from the cookie session only', async () => {
   const env = {
     API_ORIGIN: origin,

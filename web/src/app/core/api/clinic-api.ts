@@ -133,6 +133,14 @@ function asProblem(value: unknown): ApiProblem | null {
   return candidate as ApiProblem;
 }
 
+function safeTextDetail(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  // Upstream gateways can return HTML error pages; never surface markup as user-facing detail.
+  if (!trimmed || trimmed.startsWith('<')) return null;
+  return trimmed;
+}
+
 function problemCode(problem: ApiProblem | null): string | null {
   if (typeof problem?.code === 'string' && problem.code.trim()) return problem.code;
   if (typeof problem?.title === 'string' && problem.title.trim()) {
@@ -176,12 +184,7 @@ export function toApiError(error: unknown): ApiError {
         : 'http';
   const title =
     problem?.title ?? (error.status === 0 ? 'Network error' : error.statusText || 'Request failed');
-  const detail =
-    typeof problem?.detail === 'string'
-      ? problem.detail
-      : typeof error.error === 'string' && error.error.trim()
-        ? error.error
-        : null;
+  const detail = safeTextDetail(problem?.detail) ?? safeTextDetail(error.error);
 
   return new ApiError(
     kind,

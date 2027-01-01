@@ -255,6 +255,25 @@ describe('ClinicApi', () => {
     });
   });
 
+  it('does not expose an upstream HTML 502 page as error detail', async () => {
+    const profile = firstValueFrom(api.getMyProfile());
+    const request = http.expectOne('/v1/patients/me');
+    request.flush('<!DOCTYPE html><html><body>502 Bad Gateway</body></html>', {
+      status: 502,
+      statusText: 'Bad Gateway',
+    });
+
+    const error = await profile.catch((reason: unknown) => reason);
+    expect(error).toMatchObject({
+      kind: 'http',
+      status: 502,
+      code: 'http_502',
+      title: 'Bad Gateway',
+      detail: null,
+      retryable: true,
+    });
+  });
+
   it('maps transport failures to a retryable network ApiError', async () => {
     const doctors = firstValueFrom(api.getDoctors());
     const request = http.expectOne('/v1/doctors');

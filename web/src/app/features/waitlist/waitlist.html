@@ -24,7 +24,7 @@
             <p class="section-title">No requests</p>
             <h3>You're not on any waitlists</h3>
             <p class="muted small" style="margin-bottom: 14px">Join a doctor's waitlist and we'll email you when an appointment opens.</p>
-            <a class="btn btn-secondary btn-small" routerLink="/">Find care</a>
+            <a class="btn btn-secondary btn-small" routerLink="/find-care">Find care</a>
           </div>
         } @else {
           @for (entry of entries(); track entry.id) {
@@ -59,7 +59,7 @@
                   [disabled]="joining()"
                 >
                   @for (doctor of availableDoctors(); track doctor.id) {
-                    <mat-option [value]="doctor.id">{{ doctor.fullName }}</mat-option>
+                    <mat-option [value]="doctor.id">{{ doctor.fullName }}@if (doctor.specialty) { · {{ doctor.specialty }} }</mat-option>
                   }
                 </mat-select>
               </mat-form-field>
