@@ -104,14 +104,15 @@ verify email, forgot password, reset password) in the Style A palette and type.
 ## Landing page
 
 The public landing page lives at `/`. Find care lives at `/find-care` after sign-in, and
-patient navigation points there. The landing page uses the Style A tokens and a short
-structure: hero, how it works, waitlist and an about section that names the stack, project
-status and repository links for recruiter and technical readers. Signed-in patients see
-`Open Clinicq`, signed-in staff see `Staff console`, and hidden guest `Sign in` actions
-switch to the matching app action. Photography lives in `web/public/images/landing`; keep
-the Unsplash and Pexels credit in the footer. Example UI cards are labelled as examples,
-and the copy stays plain and specific: no slogan headings, no invented testimonials, and
-no claims for clients that are not in the repository yet.
+patient navigation points there. The landing page uses the Style A tokens and targets
+technical recruiters only, presenting the project as owned portfolio work while keeping the
+live app one click away. It uses a simple layout: a hero with the author byline and a core
+stack logo strip, then engineering highlights and project sections, without extra images or a
+separate stack table. Signed-in patients see `Open Clinicq`, signed-in staff see `Staff
+console`, and hidden guest `Sign in` actions switch to the matching app action. Copy talks
+about outcomes and ownership without first-person phrasing or absolute claims, and stays plain
+and specific: no slogan headings, no invented testimonials, and no claims for clients that are
+not in the repository yet.
 
 ## Component and context rules
 
