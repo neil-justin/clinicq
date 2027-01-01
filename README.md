@@ -54,7 +54,9 @@ Needs the .NET 10 SDK, Docker with Compose, and Node.js 24.15 or newer for the w
 The Flutter Android app is not in the repository yet.
 
 1. Create a local env file and set `AUTH_SIGNING_KEY` to at least 32 characters. The other
-   values have working local defaults.
+   values have working local defaults. For live assistant replies, each developer sets their
+   own `GROQ_API_KEY` in `.env.local`; without it the assistant only uses deterministic
+   fallback replies (`503 assistant_unconfigured` for unsupported queries).
 
    ```bash
    cp .env.example .env.local
