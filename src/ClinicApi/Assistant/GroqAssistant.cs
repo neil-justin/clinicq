@@ -18,7 +18,7 @@ public sealed class GroqOptions
     public int TotalTimeoutMs { get; set; } = 25000;
     public int AttemptTimeoutMs { get; set; } = 8000;
     public int MaxRetryAttempts { get; set; } = 1;
-    public int MaxCompletionTokens { get; set; } = 256;
+    public int MaxCompletionTokens { get; set; } = 1024;
     public int MaxInputChars { get; set; } = 2000;
 }
 
@@ -29,7 +29,7 @@ public sealed class GroqOptions
 /// </summary>
 public sealed class GroqAssistant(HttpClient http, IOptions<GroqOptions> options)
 {
-    private const int MaxRounds = 3;
+    private const int MaxRounds = 5;
 
     private static readonly JsonObject SearchSlotsTool = new()
     {
@@ -294,6 +294,8 @@ public sealed class GroqAssistant(HttpClient http, IOptions<GroqOptions> options
             if (message["tool_calls"] is not JsonArray { Count: > 0 } toolCalls)
             {
                 var reply = message["content"]?.GetValue<string>() ?? "";
+                if (string.IsNullOrWhiteSpace(reply))
+                    return "I could not finish that answer. Please try asking again.";
                 return AssistantGuardrails.NamesUnverifiedTime(reply, hasGrounding)
                     ? AssistantGuardrails.UngroundedReply
                     : reply;
