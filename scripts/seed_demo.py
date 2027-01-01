@@ -214,9 +214,7 @@ def build_plan(email: str) -> DemoPlan:
         payment_created = created + timedelta(hours=1)
         payment_updated = payment_created + timedelta(hours=4)
         paid_at = payment_created if status in {"paid", "refunded", "partially_refunded"} else None
-        session_id = (
-            None if status in {"pending", "failed"} else f"seed_sess_{email_hash}_{index:02d}"
-        )
+        session_id = None
         provider_payment_id = (
             None
             if status in {"pending", "failed"}
@@ -367,7 +365,7 @@ def build_sql(plan: DemoPlan, patient_id: str) -> str:
             '"ProviderSessionId", "ProviderPaymentId", "CheckoutUrl", "CreatedAtUtc", '
             '"UpdatedAtUtc", "PaidAtUtc", "Version", "ConfirmationAttempts") VALUES\n'
             + ",\n".join(
-                f"({sql_str(row['id'])}, {sql_str(row['booking_id'])}, {patient}, 'fake', "
+                f"({sql_str(row['id'])}, {sql_str(row['booking_id'])}, {patient}, 'maya', "
                 f"{sql_str(row['status'])}, {row['amount']}, 'PHP', {row['refunded']}, "
                 f"{sql_str(row['idempotency_key'])}, {sql_str(row['session_id']) if row['session_id'] else 'NULL'}, "
                 f"{sql_str(row['provider_payment_id']) if row['provider_payment_id'] else 'NULL'}, "
