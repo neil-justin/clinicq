@@ -5,6 +5,7 @@ export interface ClinicqRuntimeConfig {
   googleClientId: string;
   sentryDsn: string;
   environment: string;
+  paymentsSandbox: boolean;
 }
 
 export const RUNTIME_CONFIG = new InjectionToken<ClinicqRuntimeConfig>('RUNTIME_CONFIG', {
@@ -17,6 +18,7 @@ const defaults: ClinicqRuntimeConfig = {
   googleClientId: '',
   sentryDsn: '',
   environment: 'development',
+  paymentsSandbox: true,
 };
 
 declare global {
