@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnInit, ViewChild, inje
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ApiError, ClinicApi } from '../../core/api/clinic-api';
+import { isServiceUnavailable } from '../../core/api/service-errors';
 import type { PatientResponse } from '../../core/api/generated/models';
 import { AuthSession } from '../../core/auth/auth-session';
+import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
 
 @Component({
   selector: 'app-account',
-  imports: [],
+  imports: [ServiceUnavailableAlert],
   templateUrl: './account.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -21,6 +23,7 @@ export class Account implements OnInit {
   readonly profile = signal<PatientResponse | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly unavailable = signal(false);
   readonly exporting = signal(false);
   readonly exportError = signal<string | null>(null);
   readonly exported = signal(false);
@@ -37,6 +40,7 @@ export class Account implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set(null);
+    this.unavailable.set(false);
     this.api
       .getMyProfile()
       .pipe(finalize(() => this.loading.set(false)))
@@ -45,7 +49,10 @@ export class Account implements OnInit {
           this.profile.set(profile);
           this.initials = initialsOf(profile.name);
         },
-        error: (error: unknown) => this.error.set(this.messageFor(error as ApiError)),
+        error: (error: unknown) => {
+          this.unavailable.set(isServiceUnavailable(error));
+          this.error.set(this.messageFor(error as ApiError));
+        },
       });
   }
 

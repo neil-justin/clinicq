@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ClinicApi, toApiError } from '../../core/api/clinic-api';
+import { SERVICE_UNAVAILABLE_MESSAGE } from '../../core/api/service-errors';
 import { passwordsMatch } from './password-match';
 
 @Component({
@@ -55,9 +56,11 @@ export class ResetPassword {
           this.errorMessage.set(
             apiError.code === 'invalid_password'
               ? 'Password must be between 12 and 256 characters.'
-              : apiError.code === 'network_error' || apiError.code === 'upstream_unavailable'
-                ? 'Could not reach the reset service. Check your connection and try again.'
-                : 'Could not reset your password. Try again.',
+              : apiError.code === 'network_error'
+                ? 'Check your connection and try again.'
+                : apiError.code === 'upstream_unavailable'
+                  ? SERVICE_UNAVAILABLE_MESSAGE
+                  : 'Could not reset your password. Try again.',
           );
         },
       });

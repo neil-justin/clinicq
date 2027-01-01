@@ -4,14 +4,42 @@
     <p class="page-intro">Review your details and control your data.</p>
   </header>
 
-  @if (loading()) {
-    <p class="loading-text" role="status">Loading your account…</p>
-  } @else if (error()) {
-    <div class="alert alert--error" role="alert">
-      <h2>Couldn't load your account</h2>
-      <p>{{ error() }}</p>
-      <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+  @if (loading() && !profile()) {
+    <div class="loading-skeleton" role="status">
+      <span class="sr-only">Loading your account…</span>
+      <div class="skeleton-panel" aria-hidden="true">
+        <span class="skeleton skeleton-title"></span>
+        <div class="skeleton-row">
+          <span class="skeleton skeleton-chip"></span>
+          <div class="skeleton-stack">
+            <span class="skeleton skeleton-line"></span>
+            <span class="skeleton skeleton-line"></span>
+          </div>
+        </div>
+      </div>
+      <div class="two-col" aria-hidden="true">
+        <div class="skeleton-panel">
+          <span class="skeleton skeleton-title"></span>
+          <span class="skeleton skeleton-line"></span>
+          <span class="skeleton skeleton-line"></span>
+        </div>
+        <div class="skeleton-panel">
+          <span class="skeleton skeleton-title"></span>
+          <span class="skeleton skeleton-line"></span>
+          <span class="skeleton skeleton-line"></span>
+        </div>
+      </div>
     </div>
+  } @else if (error()) {
+    @if (unavailable()) {
+      <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
+    } @else {
+      <div class="alert alert--error" role="alert">
+        <h2>Couldn't load your account</h2>
+        <p>{{ error() }}</p>
+        <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+      </div>
+    }
   } @else if (profile(); as patient) {
     <section class="panel" aria-labelledby="profile-heading">
       <h2 id="profile-heading">Profile</h2>

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ApiError, ClinicApi } from '../../core/api/clinic-api';
+import { isServiceUnavailable } from '../../core/api/service-errors';
 import type { BookingListItemResponse, PaymentResponse } from '../../core/api/generated/models';
 import {
   bookingReference,
@@ -9,10 +10,11 @@ import {
   formatClinicTime,
   formatMoney,
 } from '../../shared/patient-format';
+import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
 
 @Component({
   selector: 'app-payment-status',
-  imports: [RouterLink],
+  imports: [RouterLink, ServiceUnavailableAlert],
   templateUrl: './payment-status.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -26,6 +28,7 @@ export class PaymentStatus implements OnInit {
   readonly loading = signal(true);
   readonly refreshing = signal(false);
   readonly error = signal<string | null>(null);
+  readonly unavailable = signal(false);
   readonly refreshError = signal<string | null>(null);
   readonly missing = signal(false);
 
@@ -41,6 +44,7 @@ export class PaymentStatus implements OnInit {
   async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
+    this.unavailable.set(false);
     const query = this.route.snapshot.queryParamMap;
     const bookingId = query.get('bookingId');
     let checkPending = false;
@@ -80,6 +84,7 @@ export class PaymentStatus implements OnInit {
       this.missing.set(!resolvedPayment);
       checkPending = resolvedPayment?.status === 'pending';
     } catch (error) {
+      this.unavailable.set(isServiceUnavailable(error));
       this.error.set(this.messageFor(error as ApiError));
     } finally {
       this.loading.set(false);

@@ -64,13 +64,31 @@
 
   <div class="discovery-results">
     @if (error()) {
-      <div class="alert alert--error" role="alert">
-        <h2>Couldn't load slots</h2>
-        <p>{{ error() }}</p>
-        <button class="btn btn-secondary btn-small" type="button" (click)="retry()">Try again</button>
-      </div>
+      @if (unavailable()) {
+        <app-service-unavailable-alert (retry)="retry()" [busy]="loading()" />
+      } @else {
+        <div class="alert alert--error" role="alert">
+          <h2>Couldn't load slots</h2>
+          <p>{{ error() }}</p>
+          <button class="btn btn-secondary btn-small" type="button" (click)="retry()">Try again</button>
+        </div>
+      }
     } @else if (loading() && !searched()) {
-      <p class="loading-text" role="status">Loading open slots…</p>
+      <div class="loading-skeleton" role="status">
+        <span class="sr-only">Loading open slots…</span>
+        <div class="skeleton-panel" aria-hidden="true">
+          <span class="skeleton skeleton-title"></span>
+          @for (row of [1, 2, 3, 4]; track row) {
+            <div class="skeleton-row">
+              <span class="skeleton skeleton-chip"></span>
+              <div class="skeleton-stack">
+                <span class="skeleton skeleton-line"></span>
+                <span class="skeleton skeleton-line"></span>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
     } @else if (searched() && slots().length === 0) {
       <div class="empty-state">
         <span class="empty-icon" aria-hidden="true">▦</span>

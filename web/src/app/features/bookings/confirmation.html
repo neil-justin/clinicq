@@ -3,7 +3,17 @@
   </header>
 
   @if (loading()) {
-    <p class="loading-text" role="status">Loading booking…</p>
+    <div class="loading-skeleton" role="status">
+      <span class="sr-only">Loading booking…</span>
+      <div class="skeleton-panel" aria-hidden="true">
+        <span class="skeleton skeleton-title"></span>
+        <div class="skeleton-stack">
+          <span class="skeleton skeleton-line"></span>
+          <span class="skeleton skeleton-line"></span>
+          <span class="skeleton skeleton-line"></span>
+        </div>
+      </div>
+    </div>
   } @else if (bookingMissing()) {
     <div class="alert alert--error" role="alert">
       <h2>Booking not found</h2>
@@ -11,11 +21,15 @@
       <a class="btn btn-primary btn-small" routerLink="/find-care">Find care</a>
     </div>
   } @else if (error()) {
-    <div class="alert alert--error" role="alert">
-      <h2>Couldn't load this booking</h2>
-      <p>{{ error() }}</p>
-      <a class="btn btn-secondary btn-small" routerLink="/appointments">View appointments</a>
-    </div>
+    @if (unavailable()) {
+      <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
+    } @else {
+      <div class="alert alert--error" role="alert">
+        <h2>Couldn't load this booking</h2>
+        <p>{{ error() }}</p>
+        <a class="btn btn-secondary btn-small" routerLink="/appointments">View appointments</a>
+      </div>
+    }
   } @else {
     <div style="text-align: center; margin-bottom: 22px">
       <span class="empty-icon" aria-hidden="true" style="border-radius: 50%">✓</span>

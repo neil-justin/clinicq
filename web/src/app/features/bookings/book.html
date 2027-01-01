@@ -46,14 +46,24 @@
 
         <section class="panel" aria-labelledby="booking-for-heading">
           <p class="section-title" id="booking-for-heading">Booking for</p>
-          @if (loadingProfile()) {
-            <p class="loading-text" role="status">Loading your details…</p>
-          } @else if (profileError()) {
-            <div class="alert alert--error" role="alert">
-              <h2>Couldn't load your details</h2>
-              <p>Check your connection and try again.</p>
-              <button class="btn btn-secondary btn-small" type="button" (click)="loadProfile()">Try again</button>
+          @if (loadingProfile() && !profile()) {
+            <div class="loading-skeleton" role="status">
+              <span class="sr-only">Loading your details…</span>
+              <div class="skeleton-stack" aria-hidden="true">
+                <span class="skeleton skeleton-line"></span>
+                <span class="skeleton skeleton-line skeleton-line--short"></span>
+              </div>
             </div>
+          } @else if (profileError()) {
+            @if (profileUnavailable()) {
+              <app-service-unavailable-alert (retry)="loadProfile()" [busy]="loadingProfile()" />
+            } @else {
+              <div class="alert alert--error" role="alert">
+                <h2>Couldn't load your details</h2>
+                <p>Check your connection and try again.</p>
+                <button class="btn btn-secondary btn-small" type="button" (click)="loadProfile()">Try again</button>
+              </div>
+            }
           } @else if (timeConflict()) {
             <div class="alert alert--error" role="alert">
               <h2>You already have an appointment at this time</h2>

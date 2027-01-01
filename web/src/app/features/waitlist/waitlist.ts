@@ -6,8 +6,10 @@ import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { finalize } from 'rxjs';
 import { ApiError, ClinicApi } from '../../core/api/clinic-api';
+import { isServiceUnavailable } from '../../core/api/service-errors';
 import type { DoctorResponse, WaitlistResponse } from '../../core/api/generated/models';
 import { formatClinicDate } from '../../shared/patient-format';
+import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
 
 interface WaitlistView extends WaitlistResponse {
   doctorName: string;
@@ -16,7 +18,7 @@ interface WaitlistView extends WaitlistResponse {
 
 @Component({
   selector: 'app-waitlist',
-  imports: [FormsModule, MatFormFieldModule, MatSelectModule, RouterLink],
+  imports: [FormsModule, MatFormFieldModule, MatSelectModule, RouterLink, ServiceUnavailableAlert],
   templateUrl: './waitlist.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -32,6 +34,7 @@ export class Waitlist implements OnInit {
   readonly selectedDoctor = signal('');
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly unavailable = signal(false);
   readonly joining = signal(false);
   readonly joinError = signal<string | null>(null);
   readonly joined = signal(false);
@@ -46,6 +49,7 @@ export class Waitlist implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set(null);
+    this.unavailable.set(false);
     forkJoin({
       profile: this.api.getMyProfile(),
       waitlist: this.api.listWaitlist({ pageSize: 100 }),
@@ -73,6 +77,7 @@ export class Waitlist implements OnInit {
         },
         error: (error: unknown) => {
           this.entries.set([]);
+          this.unavailable.set(isServiceUnavailable(error));
           this.error.set(this.messageFor(error as ApiError));
         },
       });
