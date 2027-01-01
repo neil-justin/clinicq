@@ -484,28 +484,20 @@ public class PaymentCancellationRefundTests : IClassFixture<ClinicApiFactory>
         var body = JsonSerializer.SerializeToUtf8Bytes(new
         {
             id = "evt_cancel_refund_settled",
-            type = "refund.updated",
-            livemode = false,
-            data = new
-            {
-                @object = new
-                {
-                    id = refundId,
-                    payment_intent = paid.ProviderPaymentId,
-                    amount = 50000,
-                    currency = "php",
-                    status = "succeeded",
-                },
-            },
+            refundId,
+            paymentId = paid.ProviderPaymentId,
+            amountCentavos = 50000,
+            currency = "php",
+            status = "succeeded",
         });
+        var (signature, timestamp) = TestWebhookKeys.Sign(body, DateTimeOffset.UtcNow);
         using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/payments/webhooks/fake")
         {
             Content = new ByteArrayContent(body),
         };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        request.Headers.Add(
-            "Stripe-Signature",
-            GetFake().CreateWebhookSignatureHeader(body, DateTimeOffset.UtcNow));
+        request.Headers.Add("X-Maya-Webhook-Signature", signature);
+        request.Headers.Add("X-Maya-Webhook-Timestamp", timestamp);
         var webhook = await _factory.CreateClient().SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, webhook.StatusCode);
 

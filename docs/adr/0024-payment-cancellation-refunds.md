@@ -50,7 +50,7 @@ confirms settlement without duplicating the ledger row. Overdue intents export
   replay without editing money records by hand.
 - Negative: a new intent table, sequence, worker loop, replay endpoint, and configuration
   block; cancellation requests take one extra booking advisory lock shared with checkout.
-- Unresolved: provider-side explicit checkout expiry remains dependent on Stripe's session
+- Unresolved: provider-side explicit checkout expiry remains dependent on Maya's session
   API, and a payment that completes after the local checkout was already marked expired is
   surfaced as reconciliation drift rather than refunded automatically.
 

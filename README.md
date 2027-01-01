@@ -26,7 +26,7 @@ Android client and the remaining operational tooling are still being added.
 
 ![Clinicq container architecture](docs/architecture.svg)
 
-Container view: patients and staff use the web and Android apps; the API runs on Render behind a Cloudflare edge worker and uses Neon PostgreSQL, Layerbase Redis, Groq and Stripe.
+Container view: patients and staff use the web and Android apps; the API runs on Render behind a Cloudflare edge worker and uses Neon PostgreSQL, Layerbase Redis, Groq and Maya Checkout.
 
 ![Clinicq optional deployments](docs/architecture-deployments.svg)
 
@@ -42,7 +42,7 @@ Endpoint behavior notes: [docs/endpoints/README.md](docs/endpoints/README.md).
 | Data                 | PostgreSQL with pgvector, Redis                                     | Stores bookings, slots and clinic knowledge; caches slot searches and shares limits |
 | Clients              | Angular, Flutter (Dart)                                             | Web app and Android app for patients and staff                                      |
 | AI                   | Groq model with tool calling                                        | Answers booking questions in plain language                                         |
-| Payments             | Hosted checkout (Stripe test mode)                                  | Collects the deposit and handles refunds without storing card data                  |
+| Payments             | Hosted checkout (Maya Checkout sandbox)                             | Collects the deposit and handles refunds without storing card data                  |
 | Delivery             | Docker, GitHub Actions, Render, Cloudflare Workers                  | Builds, tests and ships each push; hosts the API and web app                        |
 | Monitoring           | OpenTelemetry, Grafana Cloud                                        | Traces, metrics and alerts for the running service                                  |
 | Testing              | xUnit, Testcontainers, k6                                           | Unit, integration, load and failure checks                                          |

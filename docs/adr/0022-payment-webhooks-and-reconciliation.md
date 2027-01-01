@@ -5,18 +5,18 @@
 
 ## Context
 
-ADR 0021 confirmed payments only by asking Stripe for checkout session state when a client
+ADR 0021 confirmed payments only by asking Maya for checkout session state when a client
 calls `/confirm`. That misses payments when clients never confirm, cannot receive refund
 settlement updates, and leaves no defense against forged or replayed provider callbacks.
-Stripe sends signed webhook events through a manually registered endpoint and signs the raw
-request body with HMAC-SHA256 in `Stripe-Signature` using `t` and `v1` fields.
+Maya sends signed webhook events through a manually registered endpoint and signs the raw
+request body with HMAC-SHA256 in `Maya-Signature` using `t` and `v1` fields.
 Provider payloads can contain billing names and email addresses, so storing raw bodies would
 conflict with the "identifiers and amounts only" rule.
 
 ## Decision
 
-Keep one manually registered Stripe webhook endpoint at
-`POST /v1/payments/webhooks/{provider}`. Verify the raw request body HMAC-SHA256 signature
+Keep one manually registered Maya webhook endpoint at
+`POST /v1/payments/webhooks/{provider}`. Verify the raw request body RSA-SHA256 signature
 before parsing, enforce a timestamp freshness window, allow a previous secret until its expiry
 for rotation, and reject events whose `livemode` differs from the configured
 `Payments:WebhookLivemode`.
@@ -39,7 +39,7 @@ An alert on that counter points at a runbook section.
 
 - Trust the checkout redirect or a client confirmation only: missed payments and browser
   forgery remain possible.
-- Parse JSON before verifying the signature: does not authenticate the exact bytes Stripe
+- Parse JSON before verifying the signature: does not authenticate the exact bytes Maya
   signed and allows parser work on unauthenticated input.
 - Store the raw webhook body: provider payloads can include billing PII and diverge from the
   ledger's identifiers-only retention rule.

@@ -148,17 +148,10 @@ public sealed class FakePaymentProvider(IOptions<PaymentsOptions> options) : IPa
     public ProviderWebhookEvent VerifyWebhook(
         byte[] rawBody,
         string signatureHeader,
+        string timestampHeader,
         DateTimeOffset nowUtc) =>
-        PaymentWebhookVerifier.VerifyAndParse(rawBody, signatureHeader, _options, nowUtc);
-
-    public string CreateWebhookSignatureHeader(
-        byte[] rawBody,
-        DateTimeOffset timestamp,
-        string? secret = null) =>
-        PaymentWebhookSignature.Header(
-            secret ?? _options.WebhookSecret,
-            timestamp.ToUnixTimeSeconds(),
-            rawBody);
+        PaymentWebhookVerifier.VerifyAndParse(
+            rawBody, signatureHeader, timestampHeader, _options, nowUtc);
 
     private void ThrowIfFailureRequested()
     {

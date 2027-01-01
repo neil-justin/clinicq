@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -12,23 +11,22 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ClinicApi.IntegrationTests;
 
-public class StripePaymentApiTests : IClassFixture<ClinicApiFactory>
+public class MayaPaymentApiTests : IClassFixture<ClinicApiFactory>
 {
     private readonly ClinicApiFactory _factory;
 
-    public StripePaymentApiTests(ClinicApiFactory factory) => _factory = factory;
+    public MayaPaymentApiTests(ClinicApiFactory factory) => _factory = factory;
 
     [Fact]
-    public async Task Checkout_Confirm_And_Refund_UseStripeHttpAdapter()
+    public async Task Checkout_Confirm_And_Refund_UseMayaHttpAdapter()
     {
-        var handler = new StripeStubHandler();
+        var handler = new MayaStubHandler();
         var settings = new Dictionary<string, string?>
         {
-            ["Payments:Provider"] = "stripe",
-            ["Payments:BaseUrl"] = "http://stripe.test/",
+            ["Payments:Provider"] = "maya",
+            ["Payments:BaseUrl"] = "http://maya.test/",
+            ["Payments:PublicKey"] = "pk_test_dummy",
             ["Payments:SecretKey"] = "sk_test_dummy",
-            ["Payments:WebhookSecret"] = "whsec_test_dummy",
-            ["Payments:WebhookLivemode"] = "false",
             ["Payments:SuccessUrl"] = "http://localhost/return",
             ["Payments:CancelUrl"] = "http://localhost/cancel",
             ["Payments:Webhook:Enabled"] = "false",
@@ -40,15 +38,11 @@ public class StripePaymentApiTests : IClassFixture<ClinicApiFactory>
             settings,
             services =>
             {
-                services.AddHttpClient<StripeProvider>(client =>
-                    {
-                        client.BaseAddress = new Uri("http://stripe.test/");
-                        client.DefaultRequestHeaders.Authorization =
-                            new AuthenticationHeaderValue("Bearer", "sk_test_dummy");
-                    })
+                services.AddHttpClient<MayaProvider>(client =>
+                        client.BaseAddress = new Uri("http://maya.test/"))
                     .ConfigurePrimaryHttpMessageHandler(() => handler);
                 services.AddScoped<IPaymentProvider>(
-                    provider => provider.GetRequiredService<StripeProvider>());
+                    provider => provider.GetRequiredService<MayaProvider>());
             });
 
         Guid patientId;
@@ -62,8 +56,8 @@ public class StripePaymentApiTests : IClassFixture<ClinicApiFactory>
             bookingId = ClinicId.New();
             var now = DateTime.UtcNow;
             var startsAt = now.AddDays(30);
-            db.Doctors.Add(new Doctor(doctorId, "Dr Stripe"));
-            db.Patients.Add(new Patient(patientId, "Stripe Patient", $"{patientId:N}@example.test"));
+            db.Doctors.Add(new Doctor(doctorId, "Dr Maya"));
+            db.Patients.Add(new Patient(patientId, "Maya Patient", $"{patientId:N}@example.test"));
             db.Slots.Add(new Slot(slotId, doctorId, startsAt, true));
             db.Bookings.Add(new Booking(bookingId, slotId, patientId, now, startsAt));
             await db.SaveChangesAsync();
@@ -82,9 +76,9 @@ public class StripePaymentApiTests : IClassFixture<ClinicApiFactory>
             var createdBody = await created.Content.ReadFromJsonAsync<JsonElement>();
             var paymentId = createdBody.GetProperty("id").GetGuid();
             Assert.Equal("pending", createdBody.GetProperty("status").GetString());
-            Assert.Equal("cs_test_api_1", createdBody.GetProperty("providerSessionId").GetString());
+            Assert.Equal("pay_test_api_1", createdBody.GetProperty("providerSessionId").GetString());
             Assert.Equal(
-                "https://checkout.stripe.test/cs_test_api_1",
+                "https://payments-web-sandbox.paymaya.com/v2/checkout?id=pay_test_api_1",
                 createdBody.GetProperty("checkoutUrl").GetString());
 
             var confirmed = await patient.PostAsync($"/v1/payments/{paymentId}/confirm", null);
@@ -119,38 +113,40 @@ public class StripePaymentApiTests : IClassFixture<ClinicApiFactory>
             Assert.Equal(3, handler.Requests.Count);
             var createRequest = handler.Requests[0];
             Assert.Equal("POST", createRequest.Method);
-            Assert.Equal("/v1/checkout/sessions", createRequest.Path);
-            Assert.Equal("Bearer sk_test_dummy", createRequest.Authorization);
+            Assert.Equal("/checkout/v1/checkouts", createRequest.Path);
+            Assert.Equal(Basic("pk_test_dummy"), createRequest.Authorization);
             Assert.Equal(key, createRequest.IdempotencyKey);
-            var createForm = ParseForm(createRequest.Body!);
-            Assert.Equal("50000", createForm["line_items[0][price_data][unit_amount]"]);
-            Assert.Equal("php", createForm["line_items[0][price_data][currency]"]);
-            Assert.Equal(bookingId.ToString(), createForm["metadata[bookingId]"]);
+            using (var document = JsonDocument.Parse(createRequest.Body!))
+            {
+                var root = document.RootElement;
+                Assert.Equal(500m, root.GetProperty("totalAmount").GetProperty("value").GetDecimal());
+                Assert.Equal("PHP", root.GetProperty("totalAmount").GetProperty("currency").GetString());
+                Assert.Contains(
+                    $"paymentId={paymentId}",
+                    root.GetProperty("redirectUrl").GetProperty("success").GetString());
+            }
 
             var confirmRequest = handler.Requests[1];
             Assert.Equal("GET", confirmRequest.Method);
-            Assert.Equal("/v1/checkout/sessions/cs_test_api_1", confirmRequest.Path);
+            Assert.Equal("/payments/v1/payments/pay_test_api_1", confirmRequest.Path);
+            Assert.Equal(Basic("sk_test_dummy"), confirmRequest.Authorization);
 
-            var refundRequestRecord = handler.Requests[2];
-            Assert.Equal("POST", refundRequestRecord.Method);
-            Assert.Equal("/v1/refunds", refundRequestRecord.Path);
-            Assert.Equal("Bearer sk_test_dummy", refundRequestRecord.Authorization);
-            Assert.Equal(refundKey, refundRequestRecord.IdempotencyKey);
-            var refundForm = ParseForm(refundRequestRecord.Body!);
-            Assert.Equal("pi_test_api_1", refundForm["payment_intent"]);
-            Assert.Equal("50000", refundForm["amount"]);
+            var refundRecord = handler.Requests[2];
+            Assert.Equal("POST", refundRecord.Method);
+            Assert.Equal("/checkout/v1/checkouts/pay_test_api_1/refunds", refundRecord.Path);
+            Assert.Equal(Basic("sk_test_dummy"), refundRecord.Authorization);
+            Assert.Equal(refundKey, refundRecord.IdempotencyKey);
+            using (var document = JsonDocument.Parse(refundRecord.Body!))
+            {
+                var root = document.RootElement;
+                Assert.Equal(500m, root.GetProperty("amount").GetProperty("value").GetDecimal());
+                Assert.Equal("PHP", root.GetProperty("amount").GetProperty("currency").GetString());
+            }
         }
     }
 
-    private static Dictionary<string, string> ParseForm(string body) =>
-        body.Split('&', StringSplitOptions.RemoveEmptyEntries)
-            .Select(part => part.Split('=', 2))
-            .ToDictionary(
-                pair => Decode(pair[0]),
-                pair => pair.Length > 1 ? Decode(pair[1]) : "");
-
-    private static string Decode(string value) =>
-        Uri.UnescapeDataString(value.Replace('+', ' '));
+    private static string Basic(string key) =>
+        $"Basic {Convert.ToBase64String(Encoding.UTF8.GetBytes($"{key}:"))}";
 
     private sealed record CapturedRequest(
         string Method,
@@ -159,7 +155,7 @@ public class StripePaymentApiTests : IClassFixture<ClinicApiFactory>
         string? IdempotencyKey,
         string? Body);
 
-    private sealed class StripeStubHandler : HttpMessageHandler
+    private sealed class MayaStubHandler : HttpMessageHandler
     {
         public List<CapturedRequest> Requests { get; } = [];
 
@@ -176,23 +172,26 @@ public class StripePaymentApiTests : IClassFixture<ClinicApiFactory>
                 request.Headers.Authorization?.ToString(),
                 request.Headers.TryGetValues("Idempotency-Key", out var keys)
                     ? keys.SingleOrDefault()
-                    : null,
+                    : request.Headers.TryGetValues("X-Idempotency-Key", out var mayaKeys)
+                        ? mayaKeys.SingleOrDefault()
+                        : null,
                 body));
 
             var path = request.RequestUri.AbsolutePath;
-            if (request.Method == HttpMethod.Post && path == "/v1/checkout/sessions")
+            if (request.Method == HttpMethod.Post && path == "/checkout/v1/checkouts")
             {
                 return Json(
-                    """{"id":"cs_test_api_1","url":"https://checkout.stripe.test/cs_test_api_1"}""");
+                    """{"checkoutId":"pay_test_api_1","redirectUrl":"https://payments-web-sandbox.paymaya.com/v2/checkout?id=pay_test_api_1"}""");
             }
-            if (request.Method == HttpMethod.Get && path == "/v1/checkout/sessions/cs_test_api_1")
+            if (request.Method == HttpMethod.Get && path == "/payments/v1/payments/pay_test_api_1")
             {
                 return Json(
-                    """{"id":"cs_test_api_1","status":"complete","payment_status":"paid","payment_intent":"pi_test_api_1","amount_total":50000}""");
+                    """{"id":"pay_test_api_1","isPaid":true,"status":"PAYMENT_SUCCESS","amount":"500.00","currency":"PHP"}""");
             }
-            if (request.Method == HttpMethod.Post && path == "/v1/refunds")
+            if (request.Method == HttpMethod.Post &&
+                path == "/checkout/v1/checkouts/pay_test_api_1/refunds")
             {
-                return Json("""{"id":"re_test_api_1","status":"succeeded"}""");
+                return Json("""{"refundId":"refund_test_api_1","status":"SUCCESS"}""");
             }
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }

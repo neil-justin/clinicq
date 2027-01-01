@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using ClinicApi.Payments;
 
@@ -5,36 +7,35 @@ namespace ClinicApi.Tests;
 
 public class PaymentWebhookTests
 {
-    private const string Secret = "whsec_test_secret";
+    private static readonly RSA WebhookSigner = RSA.Create(2048);
 
     [Fact]
-    public void SignedTestEvent_IsAcceptedAndParsed()
+    public void SignedPaymentSuccess_IsAcceptedAndParsed()
     {
-        var body = PaidPayload("evt_1", "cs_1", "pi_1", 50000, livemode: false);
+        var body = PaidPayload("pay_1", 500.00m, "php");
         var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
-        var header = PaymentWebhookSignature.Header(Secret, now.ToUnixTimeSeconds(), body);
+        var (signature, timestamp) = Sign(body, now);
 
-        var parsed = PaymentWebhookVerifier.VerifyAndParse(body, header, Options(), now);
+        var parsed = PaymentWebhookVerifier.VerifyAndParse(
+            body, signature, timestamp, Options(), now);
 
-        Assert.Equal("evt_1", parsed.EventId);
+        Assert.Equal("pay_1", parsed.EventId);
         Assert.Equal(ProviderWebhookEventTypes.PaymentPaid, parsed.Type);
-        Assert.False(parsed.Livemode);
-        Assert.Equal("cs_1", parsed.ProviderSessionId);
-        Assert.Equal("pi_1", parsed.ProviderPaymentId);
+        Assert.Equal("pay_1", parsed.ProviderSessionId);
+        Assert.Equal("pay_1", parsed.ProviderPaymentId);
         Assert.Equal(50000, parsed.AmountCentavos);
         Assert.Equal("PHP", parsed.Currency);
     }
 
     [Fact]
-    public void StaleSignature_IsRejected()
+    public void StaleTimestamp_IsRejected()
     {
-        var body = PaidPayload("evt_stale", "cs_1", "pi_1", 50000, livemode: false);
+        var body = PaidPayload("pay_stale", 500.00m, "php");
         var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
-        var oldTimestamp = now.AddMinutes(-10).ToUnixTimeSeconds();
-        var header = PaymentWebhookSignature.Header(Secret, oldTimestamp, body);
+        var (signature, timestamp) = Sign(body, now.AddMinutes(-10));
 
         var error = Assert.Throws<PaymentWebhookException>(() =>
-            PaymentWebhookVerifier.VerifyAndParse(body, header, Options(), now));
+            PaymentWebhookVerifier.VerifyAndParse(body, signature, timestamp, Options(), now));
 
         Assert.Equal("invalid_webhook_signature", error.Code);
     }
@@ -42,168 +43,142 @@ public class PaymentWebhookTests
     [Fact]
     public void TamperedBody_IsRejected()
     {
-        var body = PaidPayload("evt_tamper", "cs_1", "pi_1", 50000, livemode: false);
+        var body = PaidPayload("pay_tamper", 500.00m, "php");
         var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
-        var header = PaymentWebhookSignature.Header(Secret, now.ToUnixTimeSeconds(), body);
-        var tampered = PaidPayload("evt_tamper", "cs_1", "pi_1", 100, livemode: false);
+        var (signature, timestamp) = Sign(body, now);
+        var tampered = PaidPayload("pay_tamper", 1.00m, "php");
 
         var error = Assert.Throws<PaymentWebhookException>(() =>
-            PaymentWebhookVerifier.VerifyAndParse(tampered, header, Options(), now));
+            PaymentWebhookVerifier.VerifyAndParse(tampered, signature, timestamp, Options(), now));
 
         Assert.Equal("invalid_webhook_signature", error.Code);
     }
 
     [Fact]
-    public void LiveModeEvent_IsRejectedWhenServiceRunsInTestMode()
+    public void SecondPublicKey_IsAccepted()
     {
-        var body = PaidPayload("evt_live", "cs_1", "pi_1", 50000, livemode: true);
+        var body = PaidPayload("pay_rotated", 500.00m, "php");
         var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
-        var header = PaymentWebhookSignature.Header(Secret, now.ToUnixTimeSeconds(), body);
+        var (signature, timestamp) = Sign(body, now);
+        using var other = RSA.Create(2048);
+        var options = Options();
+        options.WebhookPublicKeys = [other.ExportSubjectPublicKeyInfoPem(), WebhookSigner.ExportSubjectPublicKeyInfoPem()];
 
-        var error = Assert.Throws<PaymentWebhookException>(() =>
-            PaymentWebhookVerifier.VerifyAndParse(body, header, Options(), now));
+        var parsed = PaymentWebhookVerifier.VerifyAndParse(body, signature, timestamp, options, now);
 
-        Assert.Equal("webhook_livemode_mismatch", error.Code);
+        Assert.Equal("pay_rotated", parsed.EventId);
     }
 
     [Fact]
-    public void MultipleSignatures_AnyValidV1IsAccepted()
+    public void SignatureFromDifferentKey_IsRejected()
     {
-        var body = PaidPayload("evt_multi", "cs_1", "pi_1", 50000, livemode: false);
+        var body = PaidPayload("pay_wrong_key", 500.00m, "php");
         var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
-        var timestamp = now.ToUnixTimeSeconds();
-        var signature = PaymentWebhookSignature.Sign(Secret, timestamp, body);
-        var header = $"t={timestamp},v1=deadbeef,v1={signature}";
+        using var other = RSA.Create(2048);
+        var (signature, timestamp) = Sign(body, now, other);
 
-        var parsed = PaymentWebhookVerifier.VerifyAndParse(body, header, Options(), now);
-        Assert.Equal("evt_multi", parsed.EventId);
-    }
-
-    [Fact]
-    public void PreviousSecret_IsAcceptedUntilExpiry()
-    {
-        var body = PaidPayload("evt_rotate", "cs_1", "pi_1", 50000, livemode: false);
-        var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
-        var header = PaymentWebhookSignature.Header("whsec_old", now.ToUnixTimeSeconds(), body);
-        var rotating = Options();
-        rotating.WebhookSecret = "whsec_new";
-        rotating.WebhookPreviousSecret = "whsec_old";
-        rotating.WebhookPreviousSecretExpiresAtUtc = now.AddHours(1).ToString("O");
-
-        var parsed = PaymentWebhookVerifier.VerifyAndParse(body, header, rotating, now);
-        Assert.Equal("evt_rotate", parsed.EventId);
-
-        rotating.WebhookPreviousSecretExpiresAtUtc = now.AddSeconds(-1).ToString("O");
         var error = Assert.Throws<PaymentWebhookException>(() =>
-            PaymentWebhookVerifier.VerifyAndParse(body, header, rotating, now));
+            PaymentWebhookVerifier.VerifyAndParse(body, signature, timestamp, Options(), now));
+
         Assert.Equal("invalid_webhook_signature", error.Code);
     }
 
     [Fact]
-    public void RefundEvent_IsParsed()
-    {
-        var body = RefundPayload("evt_refund", "re_1", "pi_1", 10000, "succeeded", livemode: false);
-        var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
-        var header = PaymentWebhookSignature.Header(Secret, now.ToUnixTimeSeconds(), body);
-
-        var parsed = PaymentWebhookVerifier.VerifyAndParse(body, header, Options(), now);
-
-        Assert.Equal(ProviderWebhookEventTypes.RefundUpdated, parsed.Type);
-        Assert.Equal("pi_1", parsed.ProviderPaymentId);
-        Assert.Equal("re_1", parsed.ProviderRefundId);
-        Assert.Equal(10000, parsed.AmountCentavos);
-        Assert.Equal("PHP", parsed.Currency);
-        Assert.Equal("succeeded", parsed.RefundStatus);
-    }
-
-    [Fact]
-    public void UnpaidCompletedSession_IsNotTreatedAsPaid()
+    public void NonSuccessPaymentStatus_IsNotTreatedAsPaid()
     {
         var body = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            id = "evt_unpaid",
-            type = "checkout.session.completed",
-            livemode = false,
-            data = new
-            {
-                @object = new
-                {
-                    id = "cs_unpaid",
-                    payment_status = "unpaid",
-                    payment_intent = "pi_unpaid",
-                    amount_total = 50000,
-                    currency = "php",
-                },
-            },
+            id = "pay_failed",
+            isPaid = false,
+            status = "PAYMENT_FAILED",
+            amount = "500.00",
+            currency = "PHP",
         });
         var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
-        var header = PaymentWebhookSignature.Header(Secret, now.ToUnixTimeSeconds(), body);
+        var (signature, timestamp) = Sign(body, now);
 
-        var parsed = PaymentWebhookVerifier.VerifyAndParse(body, header, Options(), now);
+        var parsed = PaymentWebhookVerifier.VerifyAndParse(body, signature, timestamp, Options(), now);
 
         Assert.NotEqual(ProviderWebhookEventTypes.PaymentPaid, parsed.Type);
         Assert.Null(parsed.ProviderSessionId);
     }
 
     [Fact]
+    public void RefundNotification_IsParsed()
+    {
+        var body = RefundPayload("evt_refund", "ref_1", "pay_1", 10000, "succeeded");
+        var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        var (signature, timestamp) = Sign(body, now);
+
+        var parsed = PaymentWebhookVerifier.VerifyAndParse(body, signature, timestamp, Options(), now);
+
+        Assert.Equal(ProviderWebhookEventTypes.RefundUpdated, parsed.Type);
+        Assert.Equal("pay_1", parsed.ProviderPaymentId);
+        Assert.Equal("ref_1", parsed.ProviderRefundId);
+        Assert.Equal(10000, parsed.AmountCentavos);
+        Assert.Equal("PHP", parsed.Currency);
+        Assert.Equal("succeeded", parsed.RefundStatus);
+    }
+
+    [Fact]
     public void MissingOrMalformedSignature_IsRejected()
     {
-        var body = PaidPayload("evt_bad", "cs_1", "pi_1", 50000, livemode: false);
+        var body = PaidPayload("pay_bad", 500.00m, "php");
         var now = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        var (_, timestamp) = Sign(body, now);
 
         Assert.Throws<PaymentWebhookException>(() =>
-            PaymentWebhookVerifier.VerifyAndParse(body, "", Options(), now));
+            PaymentWebhookVerifier.VerifyAndParse(body, "", timestamp, Options(), now));
         Assert.Throws<PaymentWebhookException>(() =>
-            PaymentWebhookVerifier.VerifyAndParse(body, "t=abc,v1=bad", Options(), now));
+            PaymentWebhookVerifier.VerifyAndParse(body, "nonce=x", timestamp, Options(), now));
         Assert.Throws<PaymentWebhookException>(() =>
-            PaymentWebhookVerifier.VerifyAndParse(body, "t=12345", Options(), now));
+            PaymentWebhookVerifier.VerifyAndParse(body, "nonce=x,v1=zz", timestamp, Options(), now));
+        Assert.Throws<PaymentWebhookException>(() =>
+            PaymentWebhookVerifier.VerifyAndParse(body, "nonce=x,v1=00", "not-a-timestamp", Options(), now));
     }
 
     private static PaymentsOptions Options() =>
         new()
         {
-            WebhookSecret = Secret,
-            WebhookLivemode = false,
+            WebhookPublicKeys = [WebhookSigner.ExportSubjectPublicKeyInfoPem()],
             WebhookTimestampToleranceSeconds = 300,
         };
 
-    private static byte[] PaidPayload(
-        string eventId, string sessionId, string paymentId, long amount, bool livemode, string currency = "php") =>
+    private static (string Signature, string Timestamp) Sign(
+        byte[] body,
+        DateTimeOffset at,
+        RSA? signer = null)
+    {
+        var nonce = "nonce_test_1";
+        var payload = PaymentWebhookSignature.BuildSignedPayload(body, nonce);
+        var signature = Convert.ToHexStringLower(
+            (signer ?? WebhookSigner).SignData(
+                Encoding.UTF8.GetBytes(payload),
+                HashAlgorithmName.SHA256,
+                RSASignaturePadding.Pkcs1));
+        return ($"nonce={nonce},v1={signature}", at.ToUnixTimeMilliseconds().ToString());
+    }
+
+    private static byte[] PaidPayload(string paymentId, decimal amount, string currency) =>
         JsonSerializer.SerializeToUtf8Bytes(new
         {
-            id = eventId,
-            type = "checkout.session.completed",
-            livemode,
-            data = new
-            {
-                @object = new
-                {
-                    id = sessionId,
-                    payment_status = "paid",
-                    payment_intent = paymentId,
-                    amount_total = amount,
-                    currency,
-                },
-            },
+            id = paymentId,
+            isPaid = true,
+            status = "PAYMENT_SUCCESS",
+            amount = amount.ToString("0.00"),
+            currency,
+            requestReferenceNumber = paymentId.Replace("-", ""),
         });
 
     private static byte[] RefundPayload(
-        string eventId, string refundId, string paymentId, long amount, string status, bool livemode) =>
+        string eventId, string refundId, string paymentId, long amountCentavos, string status) =>
         JsonSerializer.SerializeToUtf8Bytes(new
         {
             id = eventId,
-            type = "refund.updated",
-            livemode,
-            data = new
-            {
-                @object = new
-                {
-                    id = refundId,
-                    payment_intent = paymentId,
-                    amount,
-                    currency = "php",
-                    status,
-                },
-            },
+            refundId,
+            paymentId,
+            amountCentavos,
+            currency = "php",
+            status,
         });
 }
