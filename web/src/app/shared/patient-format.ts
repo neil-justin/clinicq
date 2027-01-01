@@ -90,3 +90,24 @@ export function formatMoney(centavos: number | string): string {
 export function bookingReference(bookingId: string): string {
   return `BK-${bookingId.replace(/-/g, '').slice(0, 5).toUpperCase()}`;
 }
+
+/** Formats a Retry-After wait in whole, human-readable units. */
+export function formatRetryWait(seconds: number | null | undefined): string {
+  const wait = Math.max(1, Math.ceil(seconds ?? 60));
+  if (wait < 60) return `${wait} second${wait === 1 ? '' : 's'}`;
+  const minutes = Math.ceil(wait / 60);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const hourText = `${hours} hour${hours === 1 ? '' : 's'}`;
+  return rest === 0 ? hourText : `${hourText} ${rest} minute${rest === 1 ? '' : 's'}`;
+}
+
+/** Strips common Markdown markers so assistant replies read cleanly as plain chat text. */
+export function formatAssistantReply(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\u202F/g, ' ');
+}

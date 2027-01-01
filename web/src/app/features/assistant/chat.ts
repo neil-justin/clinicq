@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ApiError, ClinicApi } from '../../core/api/clinic-api';
+import { formatAssistantReply, formatRetryWait } from '../../shared/patient-format';
 
 interface ChatMessage {
   role: 'assistant' | 'user';
@@ -27,6 +28,16 @@ export class Chat {
   readonly sendError = signal<string | null>(null);
   readonly maxLength = 2000;
   private failedMessage: string | null = null;
+  private readonly chatLog = viewChild<ElementRef<HTMLElement>>('chatLog');
+
+  constructor() {
+    effect(() => {
+      this.messages();
+      this.sending();
+      const element = this.chatLog()?.nativeElement;
+      if (element) queueMicrotask(() => (element.scrollTop = element.scrollHeight));
+    });
+  }
 
   send(text = this.draft()): void {
     const message = text.trim();
@@ -43,13 +54,16 @@ export class Chat {
         next: (response) => {
           this.messages.update((items) => [
             ...items,
-            { role: 'assistant', text: response.reply || FALLBACK, fallback: response.fallback },
+            {
+              role: 'assistant',
+              text: response.reply ? formatAssistantReply(response.reply) : FALLBACK,
+              fallback: response.fallback,
+            },
           ]);
         },
         error: (error: unknown) => {
           const apiError = error as ApiError;
           this.failedMessage = message;
-          this.messages.update((items) => [...items, { role: 'assistant', text: FALLBACK }]);
           this.sendError.set(this.messageFor(apiError));
         },
       });
@@ -59,7 +73,7 @@ export class Chat {
     if (!this.failedMessage || this.sending()) return;
     const message = this.failedMessage;
     const items = this.messages();
-    if (items.length >= 2) this.messages.set(items.slice(0, -2));
+    if (items.length > 0 && items[items.length - 1].role === 'user') this.messages.set(items.slice(0, -1));
     this.failedMessage = null;
     this.sendError.set(null);
     this.send(message);
@@ -74,7 +88,10 @@ export class Chat {
 
   private messageFor(error: ApiError): string {
     if (error?.code === 'assistant_budget_exhausted') {
-      return `The assistant has reached its limit. Try again in ${error.retryAfterSeconds ?? 60} seconds.`;
+      return `The assistant has reached its daily limit. Try again in ${formatRetryWait(error.retryAfterSeconds)}.`;
+    }
+    if (error?.code === 'assistant_rate_limited') {
+      return `Slow down a moment. Try again in ${formatRetryWait(error.retryAfterSeconds)}.`;
     }
     if (error?.code === 'message_rejected') return 'That message was blocked. Ask about services, hours or open slots.';
     if (error?.code === 'invalid_message') return 'Enter a message under 2,000 characters.';

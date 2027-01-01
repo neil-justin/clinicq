@@ -7,7 +7,7 @@ namespace ClinicApi.Assistant;
 /// <summary>Tracks each caller's assistant token spend for the current UTC day.</summary>
 public sealed class AssistantBudget(ClinicDbContext db, IConfiguration configuration, TimeProvider timeProvider)
 {
-    private readonly int _dailyTokenLimit = configuration.GetValue("Assistant:DailyTokenLimit", 5000);
+    private readonly int _dailyTokenLimit = configuration.GetValue("Assistant:DailyTokenLimit", 50000);
 
     public async Task<bool> IsExhaustedAsync(string caller, CancellationToken ct) =>
         await RemainingAsync(caller, ct) <= 0;

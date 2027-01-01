@@ -13,7 +13,7 @@
         <p>Ask about services, opening hours or open appointment dates.</p>
       </div>
     } @else {
-      <div class="chat-log" aria-live="polite">
+      <div class="chat-log" aria-live="polite" #chatLog>
         @for (message of messages(); track $index) {
           <div class="chat-bubble" [class.chat-bubble--assistant]="message.role === 'assistant'" [class.chat-bubble--user]="message.role === 'user'">
             <span class="chat-bubble__label">
