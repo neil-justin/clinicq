@@ -95,7 +95,8 @@ export class Login {
     if (code === 'account_conflict') return 'This Google account could not be linked. Try again.';
     if (code === 'invalid_body') return 'Enter your email and password.';
     if (code === 'network_error') return 'Check your connection and try again.';
-    if (code === 'upstream_unavailable') return SERVICE_UNAVAILABLE_MESSAGE;
+    if (code === 'upstream_unavailable' || code === 'service_not_ready')
+      return SERVICE_UNAVAILABLE_MESSAGE;
     return 'Sign in failed. Try again.';
   }
 }

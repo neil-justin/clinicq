@@ -5,5 +5,9 @@ export const SERVICE_UNAVAILABLE_MESSAGE =
 export function isServiceUnavailable(error: unknown): boolean {
   const candidate = error as { code?: unknown; error?: { code?: unknown } } | null;
   const code = candidate?.code ?? candidate?.error?.code;
-  return code === 'upstream_unavailable' || code === 'session_refresh_unavailable';
+  return (
+    code === 'upstream_unavailable' ||
+    code === 'session_refresh_unavailable' ||
+    code === 'service_not_ready'
+  );
 }

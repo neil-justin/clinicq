@@ -100,7 +100,9 @@ HTML error bodies as form detail. During a Render cold start, safe reads retry w
 while sign-in, token refresh and writes wait for `/health/ready` before running once. The
 Angular shell shows a waking notice after 1.5 seconds without changing route, retries safe
 page reads for up to 2.5 minutes, and then uses one shared "service is still waking up"
-alert with Try again. Page-specific errors are reserved for real API failures.
+alert with Try again. Sign-in retries for up to 4 minutes only when BFF confirms it did not
+forward credentials (`service_not_ready`). Page-specific errors are reserved for real API
+failures.
 
 ## Cloudflare Workers Static Assets and Sentry
 

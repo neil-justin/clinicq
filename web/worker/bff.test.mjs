@@ -770,6 +770,25 @@ test('refresh wakes the API first and rotates the token once', async () => {
   assert.equal(refreshCalls, 1);
 });
 
+test('login reports service_not_ready without sending credentials when readiness fails', async () => {
+  let credentialCalls = 0;
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url) => {
+      if (url === `${origin}/health/ready`) return new Response(null, { status: 404 });
+      credentialCalls++;
+      return json(tokenResponse());
+    },
+  };
+
+  const response = await handleRequest(loginRequest(), env);
+
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('Retry-After'), '4');
+  assert.equal((await response.json()).code, 'service_not_ready');
+  assert.equal(credentialCalls, 0);
+});
+
 test('missing API runtime configuration is reported without leaking details', async () => {
   const response = await handleRequest(loginRequest(), {});
 

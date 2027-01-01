@@ -94,7 +94,8 @@ export class Signup {
     if (code === 'invalid_email') return 'Enter a valid email address.';
     if (code === 'invalid_body') return 'Check your name, email and password.';
     if (code === 'network_error') return 'Check your connection and try again.';
-    if (code === 'upstream_unavailable') return SERVICE_UNAVAILABLE_MESSAGE;
+    if (code === 'upstream_unavailable' || code === 'service_not_ready')
+      return SERVICE_UNAVAILABLE_MESSAGE;
     return 'Could not create your account. Try again.';
   }
 }
