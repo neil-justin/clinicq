@@ -188,6 +188,53 @@ public class AssistantTests
     }
 
     [Fact]
+    public async Task EmptyModelReply_IsReplacedWithRetryMessage()
+    {
+        // Arrange
+        var handler = new StubHandler(PlainJson(""));
+        var assistant = CreateAssistant(handler);
+
+        // Act
+        var reply = await assistant.AskAsync(
+            "what services, open slots and doctors?",
+            _ => Task.FromResult("[]"),
+            CancellationToken.None);
+
+        // Assert
+        Assert.Equal("I could not finish that answer. Please try asking again.", reply);
+    }
+
+    [Fact]
+    public async Task CompoundQuestion_CanUseMultipleToolRoundsThenAnswer()
+    {
+        // Arrange
+        var handler = new StubHandler(
+            ToolCallJson("call_1", "list_services", "{}"),
+            ToolCallJson("call_2", "list_doctors", "{}"),
+            ToolCallJson("call_3", "search_slots", "{}"),
+            PlainJson("Services, doctors and open slots are listed."));
+        var assistant = CreateAssistant(handler);
+        var calls = new List<string>();
+
+        // Act
+        var reply = await assistant.AskAsync(
+            "what services, open slots and doctors?",
+            (name, _) =>
+            {
+                calls.Add(name);
+                return Task.FromResult(name == "search_slots"
+                    ? "[{\"id\":\"s1\"}]"
+                    : "[{\"id\":\"x1\"}]");
+            },
+            CancellationToken.None);
+
+        // Assert
+        Assert.Equal("Services, doctors and open slots are listed.", reply);
+        Assert.Equal(["list_services", "list_doctors", "search_slots"], calls);
+        Assert.Equal(4, handler.Bodies.Count);
+    }
+
+    [Fact]
     public async Task PlainReplyWithUnverifiedTime_IsReplaced()
     {
         // Arrange
@@ -287,7 +334,7 @@ public class AssistantTests
 
         // Assert
         Assert.StartsWith("I could not get a complete answer", reply);
-        Assert.Equal(3, handler.Bodies.Count);
+        Assert.Equal(5, handler.Bodies.Count);
     }
 
     [Fact]
@@ -315,7 +362,7 @@ public class AssistantTests
 
         // Assert
         Assert.Equal("Hi.", reply);
-        Assert.Contains("\"max_completion_tokens\":256", handler.Bodies[0]);
+        Assert.Contains("\"max_completion_tokens\":1024", handler.Bodies[0]);
         Assert.Equal(123, Assert.Single(usage));
     }
 

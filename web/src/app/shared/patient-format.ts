@@ -106,8 +106,11 @@ export function formatRetryWait(seconds: number | null | undefined): string {
 /** Strips common Markdown markers so assistant replies read cleanly as plain chat text. */
 export function formatAssistantReply(text: string): string {
   return text
+    .replace(/\*\*\*(.+?)\*\*\*/g, '$1')
     .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\*(.+?)\*/g, '$1')
     .replace(/__(.+?)__/g, '$1')
+    .replace(/_([^_]+)_/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\u202F/g, ' ');
 }

@@ -36,5 +36,6 @@ describe('patient format helpers', () => {
 
   it('strips markdown markers from assistant replies', () => {
     expect(formatAssistantReply('**Dr. Lim** - `30` minutes')).toBe('Dr. Lim - 30 minutes');
+    expect(formatAssistantReply('*Dr. Santos*')).toBe('Dr. Santos');
   });
 });
