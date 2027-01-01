@@ -33,7 +33,6 @@ interface SlotView {
   startsAtUtc: string;
   time: string;
   hour: number;
-  earliest: boolean;
   conflict: boolean;
 }
 
@@ -181,7 +180,7 @@ export class Discovery implements OnInit {
           this.slots.set(
             result.items
               .filter((slot) => new Date(slot.startsAtUtc).getTime() > now)
-              .map((slot, index) => {
+              .map((slot) => {
                 const doctor = doctorById.get(slot.doctorId);
                 const doctorName = doctor?.fullName ?? 'Clinic doctor';
                 return {
@@ -194,7 +193,6 @@ export class Discovery implements OnInit {
                   startsAtUtc: slot.startsAtUtc,
                   time: formatSlotTime(slot.startsAtUtc),
                   hour: Number(formatClinicTime(slot.startsAtUtc).slice(0, 2)),
-                  earliest: index === 0,
                   conflict: this.existingStarts().has(new Date(slot.startsAtUtc).getTime()),
                 };
               }),

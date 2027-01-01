@@ -3490,15 +3490,6 @@ app-loading-skeleton {
   font-size: 0.9rem;
 }
 
-.slot-day__earliest {
-  padding: 2px 8px;
-  color: var(--blue-hover);
-  background: var(--pale);
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
 .slot-day__book {
   display: inline-flex;
   align-items: center;
