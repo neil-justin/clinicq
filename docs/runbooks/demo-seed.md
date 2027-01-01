@@ -1,7 +1,8 @@
 # Demo patient seed
 
 Use this to give one existing signed-in patient the same rich local dataset: 4 doctors
-with professional profile photos, specialty, and bio; 4 services; 1200 slots; 18 bookings;
+with professional profile photos, specialty, and bio; 4 services; 1200 slots across 60
+calendar days including weekends; 18 bookings;
 3 waitlist entries; and payments covering `paid`, `pending`, `failed`, `refunded`, and
 `partially_refunded`.
 

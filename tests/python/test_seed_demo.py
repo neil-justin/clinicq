@@ -52,6 +52,7 @@ class PlanTests(unittest.TestCase):
             statuses[payment["status"]] = statuses.get(payment["status"], 0) + 1
         self.assertEqual(statuses, seed_demo.EXPECTED_PAYMENT_MIX)
         self.assertEqual(len({slot["id"] for slot in plan.slots}), 1200)
+        self.assertTrue(any(slot["starts_at"].startswith("2027-01-02T") for slot in plan.slots))
         self.assertEqual(len({booking["slot_id"] for booking in plan.bookings}), 18)
         self.assertEqual(len({row["id"] for row in plan.payments}), 13)
 

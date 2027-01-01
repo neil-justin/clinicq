@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 SEED_NAMESPACE = uuid.UUID("a7f5d0d0-4c0a-5e5e-9a1f-2b3c4d5e6f70")
 ANCHOR_DATE = date(2026, 12, 7)
-WEEKS = 12
+DAYS = 60
 CLINIC_ZONE = ZoneInfo("Asia/Manila")
 UUID_PATTERN = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+$")
@@ -174,16 +174,11 @@ def build_plan(email: str) -> DemoPlan:
         for key, name, duration in SERVICES
     ]
 
-    weekdays: list[date] = []
-    cursor = ANCHOR_DATE
-    while len(weekdays) < WEEKS * 5:
-        if cursor.weekday() < 5:
-            weekdays.append(cursor)
-        cursor += timedelta(days=1)
+    days = [ANCHOR_DATE + timedelta(days=offset) for offset in range(DAYS)]
 
     slots: list[dict] = []
     slot_index: dict[tuple[date, int, int], dict] = {}
-    for day in weekdays:
+    for day in days:
         for doctor_index, doctor in enumerate(doctors):
             for slot_offset, (hour, minute) in enumerate(DOCTOR_TIMES[doctor_index]):
                 starts = clinic_utc(day, hour, minute)
