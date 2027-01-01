@@ -10,7 +10,8 @@ calendar days including weekends; 18 bookings;
 patient through `Users.Email` for the requested email, so it never creates an account or
 invents an email subject. Every seeded row has a deterministic UUID derived from the email
 (or fixed catalog key) and uses `ON CONFLICT DO NOTHING`, so rerunning it leaves the same
-counts. The four seeded doctor rows use deterministic ids and are refreshed with their
+counts. Payment demo rows are labelled `maya` with no provider session IDs, so they never create
+fake-provider data or trigger live provider polling. The four seeded doctor rows use deterministic ids and are refreshed with their
 profile fields on rerun; the script does not update or delete any other doctor or patient
 data.
 

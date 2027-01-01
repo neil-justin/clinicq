@@ -89,6 +89,13 @@ class PlanTests(unittest.TestCase):
             self.assertIn(column, sql)
         self.assertIn('/doctors/dr-maria-santos.jpg', sql)
 
+    def test_generated_sql_uses_maya_and_no_fake_provider_sessions(self):
+        plan = seed_demo.build_plan(EMAIL)
+        sql = seed_demo.build_sql(plan, PATIENT_ID)
+        self.assertIn("'maya'", sql)
+        self.assertNotIn("'fake'", sql)
+        self.assertNotIn("seed_sess_", sql)
+
     def test_generated_sql_rejects_a_non_uuid_patient_id(self):
         plan = seed_demo.build_plan(EMAIL)
 
