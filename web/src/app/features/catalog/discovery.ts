@@ -28,7 +28,6 @@ interface SlotView {
   doctorId: string;
   doctorName: string;
   doctorSpecialty: string | null;
-  doctorBio: string | null;
   doctorPhotoUrl: string | null;
   initials: string;
   startsAtUtc: string;
@@ -190,7 +189,6 @@ export class Discovery implements OnInit {
                   doctorId: slot.doctorId,
                   doctorName,
                   doctorSpecialty: doctor?.specialty ?? null,
-                  doctorBio: doctor?.bio ?? null,
                   doctorPhotoUrl: doctor?.photoUrl ?? null,
                   initials: initialsOf(doctorName),
                   startsAtUtc: slot.startsAtUtc,

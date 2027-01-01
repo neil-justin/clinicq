@@ -3490,13 +3490,6 @@ app-loading-skeleton {
   font-size: 0.9rem;
 }
 
-.slot-day__bio {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-  line-height: 1.45;
-}
-
 .slot-day__earliest {
   padding: 2px 8px;
   color: var(--blue-hover);
