@@ -28,6 +28,9 @@ interface SlotView {
   doctorId: string;
   doctorName: string;
   doctorSpecialty: string | null;
+  doctorBio: string | null;
+  doctorPhotoUrl: string | null;
+  initials: string;
   startsAtUtc: string;
   time: string;
   hour: number;
@@ -121,16 +124,6 @@ export class Discovery implements OnInit {
     });
   }
 
-  initialsFor(name: string): string {
-    return initialsOf(name);
-  }
-
-  selectDoctor(doctorId: string): void {
-    if (this.loading()) return;
-    this.form.controls.doctorId.setValue(doctorId);
-    this.search(true);
-  }
-
   openSlot(slot: SlotView, event: MouseEvent): void {
     if (slot.conflict || (event.target as HTMLElement).closest('a')) return;
     void this.router.navigate(['/book'], {
@@ -197,6 +190,9 @@ export class Discovery implements OnInit {
                   doctorId: slot.doctorId,
                   doctorName,
                   doctorSpecialty: doctor?.specialty ?? null,
+                  doctorBio: doctor?.bio ?? null,
+                  doctorPhotoUrl: doctor?.photoUrl ?? null,
+                  initials: initialsOf(doctorName),
                   startsAtUtc: slot.startsAtUtc,
                   time: formatSlotTime(slot.startsAtUtc),
                   hour: Number(formatClinicTime(slot.startsAtUtc).slice(0, 2)),
