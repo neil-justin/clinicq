@@ -2835,12 +2835,14 @@ app-loading-skeleton {
 
 .landing-byline a {
   color: var(--blue-hover);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 .landing-byline a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--ink);
+  text-decoration-thickness: 2px;
 }
 
 .landing-hero h1 {
