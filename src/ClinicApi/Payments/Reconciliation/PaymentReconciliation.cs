@@ -29,7 +29,8 @@ public sealed class PaymentReconciliation(
         var cutoff = now.AddHours(-_windowHours);
         db.ChangeTracker.Clear();
         var candidates = await db.Payments.AsNoTracking()
-            .Where(payment => payment.ProviderSessionId != null &&
+            .Where(payment => payment.Provider == provider.Name &&
+                payment.ProviderSessionId != null &&
                 payment.Status != PaymentStatus.Pending &&
                 payment.UpdatedAtUtc >= cutoff)
             .OrderByDescending(payment => payment.UpdatedAtUtc)
