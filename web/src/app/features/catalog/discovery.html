@@ -128,6 +128,13 @@
           </section>
         }
       </div>
+      @if (totalPages() > 1) {
+        <nav class="pager" aria-label="Slot pages">
+          <button class="btn btn-secondary btn-small" type="button" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">Previous</button>
+          <span class="muted small">Page {{ page() }} of {{ totalPages() }} · {{ total() }} total</span>
+          <button class="btn btn-secondary btn-small" type="button" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">Next</button>
+        </nav>
+      }
     }
   </div>
 

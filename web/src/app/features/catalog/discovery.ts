@@ -76,6 +76,9 @@ export class Discovery implements OnInit {
   readonly searchedDate = signal<Date | null>(null);
   readonly error = signal<string | null>(null);
   readonly total = signal(0);
+  readonly page = signal(1);
+  readonly pageSize = 10;
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize)));
   readonly slotGroups = computed<SlotGroup[]>(() => {
     const groups: SlotGroup[] = [];
     for (const slot of this.slots()) {
@@ -138,6 +141,7 @@ export class Discovery implements OnInit {
     if (this.loading()) return;
     this.form.setValue({ date: addDays(clinicToday(), 1), doctorId: '' });
     this.form.markAsUntouched();
+    this.page.set(1);
     void this.router.navigate([], { queryParams: {}, replaceUrl: true });
     this.search(false);
   }
@@ -145,6 +149,7 @@ export class Discovery implements OnInit {
   submit(): void {
     this.form.markAllAsTouched();
     if (this.form.invalid || this.loading()) return;
+    this.page.set(1);
     this.search(true);
   }
 
@@ -153,6 +158,12 @@ export class Discovery implements OnInit {
   }
 
   retry(): void {
+    this.search(false);
+  }
+
+  goToPage(page: number): void {
+    if (page < 1 || page > this.totalPages() || page === this.page() || this.loading()) return;
+    this.page.set(page);
     this.search(false);
   }
 
@@ -171,7 +182,7 @@ export class Discovery implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     this.api
-      .searchSlots({ date: iso, ...(doctorId ? { doctorId } : {}), page: 1, pageSize: 100 })
+      .searchSlots({ date: iso, ...(doctorId ? { doctorId } : {}), page: this.page(), pageSize: this.pageSize })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (result) => {
