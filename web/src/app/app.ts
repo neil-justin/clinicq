@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { ClinicApi } from './core/api/clinic-api';
+import { ServiceWakeStatus } from './core/api/service-wake-status';
 import { AuthSession } from './core/auth/auth-session';
 
 @Component({
@@ -11,6 +12,7 @@ import { AuthSession } from './core/auth/auth-session';
 })
 export class App {
   readonly session = inject(AuthSession);
+  readonly wakeStatus = inject(ServiceWakeStatus);
   private readonly router = inject(Router);
   private readonly api = inject(ClinicApi);
   readonly menuOpen = signal(false);

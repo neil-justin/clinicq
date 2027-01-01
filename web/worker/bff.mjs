@@ -11,6 +11,8 @@ const BFF_ONLY_PATHS = new Set([
 ]);
 const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const REFRESH_WINDOW_MS = 30_000;
+// Render free instances take up to about a minute to boot after spin-down.
+const COLD_START_BUDGET_MS = 75_000;
 const PUBLIC_POST_PATHS = new Set([
   '/v1/auth/signup',
   '/v1/auth/verify-email',
@@ -191,6 +193,77 @@ async function callApi(env, path, init) {
   }
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Exponential backoff with jitter, capped so a booting instance is still noticed quickly.
+function retryDelay(attempt) {
+  const ceiling = Math.min(3_000, 500 * 2 ** attempt);
+  return ceiling / 2 + Math.random() * (ceiling / 2);
+}
+
+// Render returns HTML gateway errors, and a booting instance can also answer 503.
+function transientUpstreamFailure(response) {
+  return !response || response.status === 502 || response.status === 503 || response.status === 504;
+}
+
+async function cancelBody(response) {
+  await response?.body?.cancel().catch(() => {});
+}
+
+async function callApiUntil(env, path, init, deadline) {
+  const remaining = deadline - nowMs();
+  if (remaining <= 0) return null;
+  const url = requestUrl(env, path);
+  try {
+    const fetcher = env.API_FETCH ?? fetch;
+    return await fetcher(url, { ...init, signal: AbortSignal.timeout(remaining) });
+  } catch {
+    return null;
+  }
+}
+
+// Reads can be replayed, so keep asking while a spun-down instance boots.
+async function callApiWithRetry(env, path, init) {
+  const deadline = nowMs() + COLD_START_BUDGET_MS;
+  let response = null;
+  for (let attempt = 0; ; attempt++) {
+    response = await callApiUntil(env, path, init, deadline);
+    if (!transientUpstreamFailure(response)) return response;
+    const remaining = deadline - nowMs();
+    if (remaining <= 0) return response;
+    await cancelBody(response);
+    await sleep(Math.min(retryDelay(attempt), remaining));
+  }
+}
+
+// Writes and token rotation cannot be replayed. Wake the API through the
+// side-effect-free readiness endpoint, then let the caller send its request once.
+async function ensureApiReady(env) {
+  const deadline = nowMs() + COLD_START_BUDGET_MS;
+  for (let attempt = 0; ; attempt++) {
+    const response = await callApiUntil(
+      env,
+      '/health/ready',
+      { headers: { Accept: 'application/json' } },
+      deadline,
+    );
+    if (response?.ok) {
+      await cancelBody(response);
+      return true;
+    }
+    if (response && !transientUpstreamFailure(response)) {
+      await cancelBody(response);
+      return false;
+    }
+    const remaining = deadline - nowMs();
+    if (remaining <= 0) return false;
+    await cancelBody(response);
+    await sleep(Math.min(retryDelay(attempt), remaining));
+  }
+}
+
 async function readJsonBody(request) {
   try {
     const value = await request.json();
@@ -292,6 +365,13 @@ async function login(request, env) {
   )
     return problem(400, 'invalid_body', 'Body must contain email and password.', 'invalid_body');
 
+  if (!(await ensureApiReady(env)))
+    return problem(
+      502,
+      'upstream_unavailable',
+      'Sign-in service is unavailable.',
+      'upstream_unavailable',
+    );
   const upstream = await callApi(env, '/v1/auth/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -329,6 +409,13 @@ async function googleLogin(request, env) {
   if (!body || typeof body.idToken !== 'string' || !body.idToken.trim())
     return problem(400, 'invalid_body', 'Body must contain idToken.', 'invalid_body');
 
+  if (!(await ensureApiReady(env)))
+    return problem(
+      502,
+      'upstream_unavailable',
+      'Google sign-in service is unavailable.',
+      'upstream_unavailable',
+    );
   const upstream = await callApi(env, '/v1/auth/google', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -369,6 +456,7 @@ function csrfValid(request, session) {
 }
 
 async function refreshSession(env, session) {
+  if (!(await ensureApiReady(env))) return { state: 'unavailable' };
   const stub = sessionStoreStub(env, session.id);
   if (stub) {
     let response;
@@ -531,12 +619,17 @@ async function proxyOnce(request, env, url, session, body) {
   }
   if (session) headers.set('Authorization', `Bearer ${session.accessToken}`);
 
-  const upstream = await callApi(env, `${url.pathname}${url.search}`, {
+  const init = {
     method: request.method,
     headers,
     body: body && body.byteLength > 0 ? body : undefined,
     redirect: 'manual',
-  });
+  };
+  const path = `${url.pathname}${url.search}`;
+  const upstream =
+    request.method === 'GET' || request.method === 'HEAD'
+      ? await callApiWithRetry(env, path, init)
+      : await callApi(env, path, init);
   if (!upstream) return null;
 
   const responseHeaders = new Headers();
@@ -599,6 +692,9 @@ async function proxyApi(request, env, url) {
       );
     }
   }
+
+  if (STATE_CHANGING.has(request.method) && !(await ensureApiReady(env)))
+    return problem(502, 'upstream_unavailable', 'Service is unavailable.', 'upstream_unavailable');
 
   let response = await proxyOnce(request, env, url, session, readBody);
   if (!response)

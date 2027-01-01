@@ -101,6 +101,11 @@
 }
 
 <main id="main-content" tabindex="-1">
+  @if (wakeStatus.waking()) {
+    <div class="service-wake-notice" role="status" aria-live="polite">
+      The service is waking up. This can take up to a minute. Your page will continue automatically.
+    </div>
+  }
   <router-outlet />
 </main>
 } @else {

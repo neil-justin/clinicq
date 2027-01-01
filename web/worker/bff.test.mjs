@@ -22,6 +22,13 @@ function tokenResponse(overrides = {}) {
   };
 }
 
+function readyFetch(handler) {
+  return async (url, init) => {
+    if (url === `${origin}/health/ready`) return new Response(null, { status: 200 });
+    return handler(url, init);
+  };
+}
+
 function cookieFrom(response) {
   const header = response.headers.get('Set-Cookie') ?? '';
   const match = header.match(new RegExp(`${SESSION_COOKIE}=([^;]*)`));
@@ -42,11 +49,11 @@ test('login stores tokens server-side and returns only session metadata plus har
   const upstreamCalls = [];
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url, init) => {
+    API_FETCH: readyFetch(async (url, init) => {
       upstreamCalls.push({ url, init });
       assert.equal(url, `${origin}/v1/auth/token`);
       return json(tokenResponse());
-    },
+    }),
   };
 
   const response = await handleRequest(loginRequest(), env);
@@ -71,7 +78,7 @@ test('login stores tokens server-side and returns only session metadata plus har
 test('login passes through API problem responses without setting a cookie', async () => {
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async () =>
+    API_FETCH: readyFetch(async () =>
       json(
         {
           type: 'about:blank',
@@ -81,6 +88,7 @@ test('login passes through API problem responses without setting a cookie', asyn
         },
         401,
       ),
+    ),
   };
 
   const response = await handleRequest(loginRequest(), env);
@@ -95,12 +103,14 @@ test('login turns an upstream HTML 502 page into a JSON problem without leaking 
     '<!DOCTYPE html><html><head><title>502 Bad Gateway</title></head><body><h1>502 Bad Gateway</h1></body></html>';
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async () =>
-      new Response(html, {
-        status: 502,
-        statusText: 'Bad Gateway',
-        headers: { 'Content-Type': 'text/html; charset=utf-8' },
-      }),
+    API_FETCH: readyFetch(
+      async () =>
+        new Response(html, {
+          status: 502,
+          statusText: 'Bad Gateway',
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        }),
+    ),
   };
 
   const response = await handleRequest(loginRequest(), env);
@@ -118,11 +128,13 @@ test('login turns an upstream HTML 502 page into a JSON problem without leaking 
 test('login does not relay malformed JSON error bodies from the upstream', async () => {
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async () =>
-      new Response('<html>gateway timeout</html>', {
-        status: 504,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+    API_FETCH: readyFetch(
+      async () =>
+        new Response('<html>gateway timeout</html>', {
+          status: 504,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    ),
   };
 
   const response = await handleRequest(loginRequest(), env);
@@ -136,7 +148,7 @@ test('login does not relay malformed JSON error bodies from the upstream', async
 test('session lookup returns role and CSRF token from the cookie session only', async () => {
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async () => json(tokenResponse({ role: 'staff' })),
+    API_FETCH: readyFetch(async () => json(tokenResponse({ role: 'staff' }))),
   };
   const login = await handleRequest(loginRequest(), env);
   const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
@@ -160,12 +172,12 @@ test('proxy attaches the bearer token, strips browser auth headers and enforces 
   const seen = [];
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url, init) => {
+    API_FETCH: readyFetch(async (url, init) => {
       seen.push({ url, init });
       if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
       if (url.endsWith('/v1/auth/revoke')) return new Response(null, { status: 204 });
       return json({ id: 'patient-1', name: 'Ana' });
-    },
+    }),
   };
   const login = await handleRequest(loginRequest(), env);
   const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
@@ -211,10 +223,10 @@ test('public signup, verification, reset and discovery routes proxy without a se
   const seen = [];
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url, init) => {
+    API_FETCH: readyFetch(async (url, init) => {
       seen.push({ url, init });
       return json({ status: 'verification_sent' }, 202);
-    },
+    }),
   };
 
   const signup = await handleRequest(
@@ -274,12 +286,12 @@ test('logout revokes upstream, requires CSRF, deletes the session and clears the
   const seen = [];
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url, init) => {
+    API_FETCH: readyFetch(async (url, init) => {
       seen.push({ url, init });
       if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
       if (url.endsWith('/v1/auth/revoke')) return new Response(null, { status: 204 });
       return new Response(null, { status: 404 });
-    },
+    }),
   };
   const login = await handleRequest(loginRequest(), env);
   const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
@@ -317,7 +329,7 @@ test('proxy refreshes an expiring access token before forwarding', async () => {
   const calls = [];
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url, init) => {
+    API_FETCH: readyFetch(async (url, init) => {
       calls.push({ url, auth: new Headers(init.headers).get('Authorization') });
       if (url.endsWith('/v1/auth/token'))
         return json(tokenResponse({ expiresAtUtc: new Date(Date.now() + 5_000).toISOString() }));
@@ -330,7 +342,7 @@ test('proxy refreshes an expiring access token before forwarding', async () => {
           }),
         );
       return json({ ok: true });
-    },
+    }),
   };
   const login = await handleRequest(loginRequest(), env);
   const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
@@ -353,7 +365,7 @@ test('proxy retries once after a 401 using the rotated refresh token', async () 
   const calls = [];
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url, init) => {
+    API_FETCH: readyFetch(async (url, init) => {
       const auth = new Headers(init.headers).get('Authorization');
       calls.push({ url, auth, body: init.body });
       if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
@@ -362,7 +374,7 @@ test('proxy retries once after a 401 using the rotated refresh token', async () 
       if (url.endsWith('/v1/patients/me') && auth === 'Bearer new-access')
         return json({ id: 'patient-1' });
       return json({ title: 'unauthenticated', code: 'unauthenticated' }, 401);
-    },
+    }),
   };
   const login = await handleRequest(loginRequest(), env);
   const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
@@ -387,11 +399,11 @@ test('proxy retries once after a 401 using the rotated refresh token', async () 
 test('rejected refresh expires the browser session and clears the cookie', async () => {
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url) => {
+    API_FETCH: readyFetch(async (url) => {
       if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
       if (url.endsWith('/v1/auth/refresh')) return json({ code: 'invalid_refresh_token' }, 401);
       return json({ code: 'unauthenticated' }, 401);
-    },
+    }),
   };
   const login = await handleRequest(loginRequest(), env);
   const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
@@ -415,7 +427,7 @@ test('concurrent requests share one refresh rotation', async () => {
   let refreshCalls = 0;
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url) => {
+    API_FETCH: readyFetch(async (url) => {
       if (url.endsWith('/v1/auth/token'))
         return json(tokenResponse({ expiresAtUtc: new Date(Date.now() + 2_000).toISOString() }));
       if (url.endsWith('/v1/auth/refresh')) {
@@ -424,7 +436,7 @@ test('concurrent requests share one refresh rotation', async () => {
         return json(tokenResponse({ token: 'rotated-access', refreshToken: 'rotated-refresh' }));
       }
       return json({ ok: true });
-    },
+    }),
   };
   const login = await handleRequest(loginRequest(), env);
   const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
@@ -448,14 +460,14 @@ test('concurrent requests share one refresh rotation', async () => {
 test('explicit refresh requires CSRF, rotates the session and refreshes the cookie', async () => {
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url) => {
+    API_FETCH: readyFetch(async (url) => {
       if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
       if (url.endsWith('/v1/auth/refresh'))
         return json(
           tokenResponse({ token: 'next-access', refreshToken: 'next-refresh', role: 'staff' }),
         );
       return new Response(null, { status: 404 });
-    },
+    }),
   };
   const login = await handleRequest(loginRequest(), env);
   const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
@@ -490,7 +502,7 @@ test('logout rotates an expired access token before revoking all tokens', async 
   let revokeAttempts = 0;
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url, init) => {
+    API_FETCH: readyFetch(async (url, init) => {
       const auth = new Headers(init.headers).get('Authorization');
       calls.push({ url, auth });
       if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
@@ -501,7 +513,7 @@ test('logout rotates an expired access token before revoking all tokens', async 
         return new Response(null, { status: auth === 'Bearer access-token-secret' ? 401 : 204 });
       }
       return new Response(null, { status: 404 });
-    },
+    }),
   };
   const login = await handleRequest(loginRequest(), env);
   const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
@@ -532,10 +544,10 @@ test('logout rotates an expired access token before revoking all tokens', async 
 test('cross-origin state-changing requests are rejected even with a valid CSRF token', async () => {
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url) => {
+    API_FETCH: readyFetch(async (url) => {
       if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
       return json({ ok: true });
-    },
+    }),
   };
   const login = await handleRequest(loginRequest(), env);
   const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
@@ -573,11 +585,11 @@ test('Google login forwards the ID token upstream and creates a server-side sess
   const calls = [];
   const env = {
     API_ORIGIN: origin,
-    API_FETCH: async (url, init) => {
+    API_FETCH: readyFetch(async (url, init) => {
       calls.push({ url, body: init.body });
       if (url.endsWith('/v1/auth/google')) return json(tokenResponse({ role: 'patient' }));
       return json({ code: 'invalid_google_token' }, { status: 401 });
-    },
+    }),
   };
 
   const response = await handleRequest(
@@ -606,7 +618,10 @@ test('Google login forwards the ID token upstream and creates a server-side sess
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ idToken: 'bad' }),
     }),
-    { ...env, API_FETCH: async () => json({ code: 'invalid_google_token' }, 401) },
+    {
+      ...env,
+      API_FETCH: readyFetch(async () => json({ code: 'invalid_google_token' }, 401)),
+    },
   );
   assert.equal(invalid.status, 401);
   assert.equal(invalid.headers.get('Set-Cookie'), null);
@@ -624,6 +639,135 @@ test('Google login requires an idToken', async () => {
   );
   assert.equal(response.status, 400);
   assert.equal((await response.json()).code, 'invalid_body');
+});
+
+test('login waits for the API to become ready before sending credentials once', async () => {
+  let readinessChecks = 0;
+  let loginCalls = 0;
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url) => {
+      if (url === `${origin}/health/ready`) {
+        readinessChecks++;
+        return new Response(null, { status: readinessChecks === 1 ? 503 : 200 });
+      }
+      loginCalls++;
+      return json(tokenResponse());
+    },
+  };
+
+  const response = await handleRequest(loginRequest(), env);
+
+  assert.equal(response.status, 200);
+  assert.equal(readinessChecks, 2);
+  assert.equal(loginCalls, 1);
+});
+
+test('read retries a transient gateway failure after the API boots', async () => {
+  let doctorCalls = 0;
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: readyFetch(async (url) => {
+      if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
+      if (url.endsWith('/v1/doctors')) {
+        doctorCalls++;
+        return doctorCalls === 1
+          ? new Response('<html>502 Bad Gateway</html>', { status: 502 })
+          : json([{ id: 'doctor-1' }]);
+      }
+      return new Response(null, { status: 404 });
+    }),
+  };
+  const login = await handleRequest(loginRequest(), env);
+  const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
+
+  const response = await handleRequest(
+    new Request('https://web.example.test/v1/doctors', { headers: { Cookie: cookie } }),
+    env,
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(doctorCalls, 2);
+});
+
+test('write wakes the API first and is not replayed when it fails', async () => {
+  let readinessChecks = 0;
+  let writeCalls = 0;
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: readyFetch(async (url) => {
+      if (url.endsWith('/v1/auth/token')) return json(tokenResponse());
+      return new Response(null, { status: 404 });
+    }),
+  };
+  const login = await handleRequest(loginRequest(), env);
+  const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
+  const csrf = (await login.json()).csrfToken;
+
+  env.API_FETCH = async (url) => {
+    if (url === `${origin}/health/ready`) {
+      readinessChecks++;
+      return new Response(null, { status: readinessChecks === 1 ? 503 : 200 });
+    }
+    if (url.endsWith('/v1/waitlist')) {
+      writeCalls++;
+      return new Response('<html>502 Bad Gateway</html>', { status: 502 });
+    }
+    return new Response(null, { status: 404 });
+  };
+
+  const response = await handleRequest(
+    new Request('https://web.example.test/v1/waitlist', {
+      method: 'POST',
+      headers: {
+        Cookie: cookie,
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrf,
+      },
+      body: '{}',
+    }),
+    env,
+  );
+
+  assert.equal(response.status, 502);
+  assert.equal(readinessChecks, 2);
+  assert.equal(writeCalls, 1);
+});
+
+test('refresh wakes the API first and rotates the token once', async () => {
+  let readinessChecks = 0;
+  let refreshCalls = 0;
+  let refreshesReady = false;
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async (url) => {
+      if (url === `${origin}/health/ready`) {
+        if (!refreshesReady) return new Response(null, { status: 200 });
+        readinessChecks++;
+        return new Response(null, { status: readinessChecks === 1 ? 503 : 200 });
+      }
+      if (url.endsWith('/v1/auth/token'))
+        return json(tokenResponse({ expiresAtUtc: new Date(Date.now() + 5_000).toISOString() }));
+      if (url.endsWith('/v1/auth/refresh')) {
+        refreshCalls++;
+        return json(tokenResponse({ token: 'rotated-access', refreshToken: 'rotated-refresh' }));
+      }
+      if (url.endsWith('/v1/doctors')) return json([]);
+      return new Response(null, { status: 404 });
+    },
+  };
+  const login = await handleRequest(loginRequest(), env);
+  const cookie = `${SESSION_COOKIE}=${cookieFrom(login)}`;
+  refreshesReady = true;
+
+  const response = await handleRequest(
+    new Request('https://web.example.test/v1/doctors', { headers: { Cookie: cookie } }),
+    env,
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(readinessChecks, 2);
+  assert.equal(refreshCalls, 1);
 });
 
 test('missing API runtime configuration is reported without leaking details', async () => {
