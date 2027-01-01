@@ -7,6 +7,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { ApiError, ClinicApi } from '../../core/api/clinic-api';
+import { isServiceUnavailable } from '../../core/api/service-errors';
 import type {
   DoctorResponse,
   PagedResponseOfBookingListItemResponse,
@@ -22,6 +23,7 @@ import {
   minBookingDate,
   toIsoDate,
 } from '../../shared/patient-format';
+import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
 
 interface SlotView {
   id: string;
@@ -50,6 +52,7 @@ interface SlotGroup {
     MatInputModule,
     MatDatepickerModule,
     MatSelectModule,
+    ServiceUnavailableAlert,
   ],
   templateUrl: './discovery.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -75,6 +78,7 @@ export class Discovery implements OnInit {
   readonly searched = signal(false);
   readonly searchedDate = signal<Date | null>(null);
   readonly error = signal<string | null>(null);
+  readonly unavailable = signal(false);
   readonly total = signal(0);
   readonly page = signal(1);
   readonly pageSize = 10;
@@ -181,6 +185,7 @@ export class Discovery implements OnInit {
     }
     this.loading.set(true);
     this.error.set(null);
+    this.unavailable.set(false);
     this.api
       .searchSlots({ date: iso, ...(doctorId ? { doctorId } : {}), page: this.page(), pageSize: this.pageSize })
       .pipe(finalize(() => this.loading.set(false)))
@@ -217,6 +222,7 @@ export class Discovery implements OnInit {
           this.slots.set([]);
           this.searched.set(true);
           this.searchedDate.set(date);
+          this.unavailable.set(isServiceUnavailable(error));
           this.error.set(this.messageFor(apiError));
         },
       });

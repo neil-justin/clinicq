@@ -2169,6 +2169,26 @@ main {
   100% { transform: scaleX(1); }
 }
 
+.loading-skeleton {
+  display: grid;
+  gap: 16px;
+}
+
+.loading-skeleton > * {
+  opacity: 0;
+  animation: loading-skeleton-reveal 0.01ms linear 150ms forwards;
+}
+
+.loading-skeleton > .skeleton-stack {
+  gap: 14px;
+}
+
+@keyframes loading-skeleton-reveal {
+  to {
+    opacity: 1;
+  }
+}
+
 .skeleton-panel {
   display: grid;
   gap: 14px;
@@ -2213,6 +2233,24 @@ main {
 .skeleton-line {
   height: 42px;
   border-radius: 12px;
+}
+
+.skeleton-stack {
+  display: grid;
+  gap: 8px;
+  align-content: center;
+}
+
+.skeleton-stack .skeleton-line {
+  height: 14px;
+}
+
+.skeleton-stack .skeleton-line:last-child {
+  width: 62%;
+}
+
+.skeleton-line--short {
+  width: 45%;
 }
 
 @keyframes skeleton-shimmer {

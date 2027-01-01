@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, signal,
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ApiError, ClinicApi } from '../../core/api/clinic-api';
+import { SERVICE_UNAVAILABLE_MESSAGE } from '../../core/api/service-errors';
 import { formatAssistantReply, formatRetryWait } from '../../shared/patient-format';
 
 interface ChatMessage {
@@ -95,7 +96,8 @@ export class Chat {
     }
     if (error?.code === 'message_rejected') return 'That message was blocked. Ask about services, hours or open slots.';
     if (error?.code === 'invalid_message') return 'Enter a message under 2,000 characters.';
-    if (error?.kind === 'network') return 'Could not reach the assistant. Check your connection and try again.';
+    if (error?.kind === 'network') return 'Check your connection and try again.';
+    if (error?.code === 'upstream_unavailable') return SERVICE_UNAVAILABLE_MESSAGE;
     return 'The assistant is unavailable right now. Try again shortly.';
   }
 }

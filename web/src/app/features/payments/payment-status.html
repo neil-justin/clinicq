@@ -4,14 +4,29 @@
     <p class="page-intro">Track your booking deposit after returning from checkout.</p>
   </header>
 
-  @if (loading()) {
-    <p class="loading-text" role="status">Loading payment status…</p>
-  } @else if (error()) {
-    <div class="alert alert--error" role="alert">
-      <h2>Couldn't load payment status</h2>
-      <p>{{ error() }}</p>
-      <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+  @if (loading() && !payment()) {
+    <div class="loading-skeleton" role="status">
+      <span class="sr-only">Loading payment status…</span>
+      <div class="skeleton-panel" aria-hidden="true">
+        <span class="skeleton skeleton-title"></span>
+        <span class="skeleton skeleton-line skeleton-line--short"></span>
+        <div class="skeleton-stack">
+          <span class="skeleton skeleton-line"></span>
+          <span class="skeleton skeleton-line"></span>
+          <span class="skeleton skeleton-line"></span>
+        </div>
+      </div>
     </div>
+  } @else if (error()) {
+    @if (unavailable()) {
+      <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
+    } @else {
+      <div class="alert alert--error" role="alert">
+        <h2>Couldn't load payment status</h2>
+        <p>{{ error() }}</p>
+        <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+      </div>
+    }
   } @else if (missing() || !payment()) {
     <div class="empty-state">
       <p class="section-title">Deposit</p>

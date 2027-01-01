@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ClinicApi, toApiError } from '../../core/api/clinic-api';
+import { SERVICE_UNAVAILABLE_MESSAGE } from '../../core/api/service-errors';
 
 type VerificationState = 'idle' | 'verifying' | 'verified' | 'invalid';
 
@@ -43,9 +44,11 @@ export class VerifyEmail implements OnInit {
         this.verifyMessage.set(
           apiError.code === 'invalid_verification_token'
             ? 'The verification link is invalid or has expired.'
-            : apiError.code === 'network_error' || apiError.code === 'upstream_unavailable'
-              ? 'Could not reach the verification service. Try again later.'
-              : 'Could not verify this link. Request a new one below.',
+            : apiError.code === 'network_error'
+              ? 'Check your connection and try again.'
+              : apiError.code === 'upstream_unavailable'
+                ? SERVICE_UNAVAILABLE_MESSAGE
+                : 'Could not verify this link. Request a new one below.',
         );
       },
     });

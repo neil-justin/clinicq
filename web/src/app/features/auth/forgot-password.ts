@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ClinicApi, toApiError } from '../../core/api/clinic-api';
+import { SERVICE_UNAVAILABLE_MESSAGE } from '../../core/api/service-errors';
 
 @Component({
   selector: 'app-forgot-password',
@@ -41,9 +42,11 @@ export class ForgotPassword {
               ? `Too many requests. Try again in ${apiError.retryAfterSeconds ?? 900} seconds.`
               : apiError.code === 'invalid_email'
                 ? 'Enter a valid email address.'
-                : apiError.code === 'network_error' || apiError.code === 'upstream_unavailable'
-                  ? 'Could not reach the reset service. Check your connection and try again.'
-                  : 'Could not request a password reset. Try again.',
+                : apiError.code === 'network_error'
+                  ? 'Check your connection and try again.'
+                  : apiError.code === 'upstream_unavailable'
+                    ? SERVICE_UNAVAILABLE_MESSAGE
+                    : 'Could not request a password reset. Try again.',
           );
         },
       });

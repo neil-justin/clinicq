@@ -4,14 +4,32 @@
     <p class="page-intro">Review upcoming visits and cancel any appointment you no longer need.</p>
   </header>
 
-  @if (loading()) {
-    <p class="loading-text" role="status">Loading appointments…</p>
-  } @else if (error()) {
-    <div class="alert alert--error" role="alert">
-      <h2>Couldn't load appointments</h2>
-      <p>{{ error() }}</p>
-      <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+  @if (loading() && appointments().length === 0) {
+    <div class="loading-skeleton" role="status">
+      <span class="sr-only">Loading appointments…</span>
+      <div class="skeleton-panel" aria-hidden="true">
+        <span class="skeleton skeleton-title"></span>
+        @for (row of [1, 2, 3]; track row) {
+          <div class="skeleton-row">
+            <span class="skeleton skeleton-chip"></span>
+            <div class="skeleton-stack">
+              <span class="skeleton skeleton-line"></span>
+              <span class="skeleton skeleton-line"></span>
+            </div>
+          </div>
+        }
+      </div>
     </div>
+  } @else if (error()) {
+    @if (unavailable()) {
+      <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
+    } @else {
+      <div class="alert alert--error" role="alert">
+        <h2>Couldn't load appointments</h2>
+        <p>{{ error() }}</p>
+        <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+      </div>
+    }
   } @else if (appointments().length === 0) {
     <div class="empty-state">
       <span class="empty-icon" aria-hidden="true">▦</span>

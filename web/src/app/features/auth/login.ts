@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { toApiError } from '../../core/api/clinic-api';
+import { SERVICE_UNAVAILABLE_MESSAGE } from '../../core/api/service-errors';
 import { AuthSession } from '../../core/auth/auth-session';
 import { postLoginDestination } from '../../core/auth/return-url';
 import { GoogleButton } from './google-button';
@@ -93,8 +94,8 @@ export class Login {
       return 'Google sign-in is temporarily unavailable. Try again.';
     if (code === 'account_conflict') return 'This Google account could not be linked. Try again.';
     if (code === 'invalid_body') return 'Enter your email and password.';
-    if (code === 'network_error' || code === 'upstream_unavailable')
-      return 'Could not reach the sign-in service. Check your connection and try again.';
+    if (code === 'network_error') return 'Check your connection and try again.';
+    if (code === 'upstream_unavailable') return SERVICE_UNAVAILABLE_MESSAGE;
     return 'Sign in failed. Try again.';
   }
 }

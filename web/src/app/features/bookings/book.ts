@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ApiError, ClinicApi } from '../../core/api/clinic-api';
+import { isServiceUnavailable } from '../../core/api/service-errors';
 import type { PatientResponse } from '../../core/api/generated/models';
 import { formatClinicDate, formatClinicTime } from '../../shared/patient-format';
+import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
 
 @Component({
   selector: 'app-book',
-  imports: [RouterLink],
+  imports: [RouterLink, ServiceUnavailableAlert],
   templateUrl: './book.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -28,6 +30,7 @@ export class Book implements OnInit {
   readonly consent = signal(false);
   readonly loadingProfile = signal(true);
   readonly profileError = signal(false);
+  readonly profileUnavailable = signal(false);
   readonly submitting = signal(false);
   readonly error = signal<string | null>(null);
   readonly slotTaken = signal(false);
@@ -46,6 +49,7 @@ export class Book implements OnInit {
   loadProfile(): void {
     this.loadingProfile.set(true);
     this.profileError.set(false);
+    this.profileUnavailable.set(false);
     this.api.getMyProfile().subscribe({
       next: (profile) => {
         this.profile.set(profile);
@@ -60,8 +64,9 @@ export class Book implements OnInit {
             error: () => this.bookedStarts.set(new Set()),
           });
       },
-      error: () => {
+      error: (error: unknown) => {
         this.loadingProfile.set(false);
+        this.profileUnavailable.set(isServiceUnavailable(error));
         this.profileError.set(true);
       },
     });
