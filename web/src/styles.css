@@ -2856,7 +2856,6 @@ app-loading-skeleton {
 }
 
 .landing-lead {
-  max-width: 680px;
   margin: 28px 0 0;
   color: var(--muted);
   font-size: 19px;
@@ -2899,7 +2898,6 @@ app-loading-skeleton {
 }
 
 .landing-section__body > .landing-section__intro {
-  max-width: 640px;
   margin: 0 0 24px;
   color: var(--muted);
   font-size: 17px;
@@ -2911,7 +2909,6 @@ app-loading-skeleton {
 }
 
 .landing-section__body > p {
-  max-width: 760px;
   margin: 0;
   color: var(--muted);
   font-size: 17px;
@@ -2939,7 +2936,6 @@ app-loading-skeleton {
 }
 
 .landing-note p {
-  max-width: 760px;
   margin: 8px 0 0;
   color: var(--muted);
   font-size: 16px;
@@ -2979,7 +2975,6 @@ app-loading-skeleton {
 }
 
 .landing-footer__brand p {
-  max-width: 300px;
   margin: 16px 0 0;
   color: var(--muted);
   font-size: 14px;
