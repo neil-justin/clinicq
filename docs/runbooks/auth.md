@@ -108,8 +108,9 @@ Follow these steps in order. All environments send mail through the Mailjet Send
   free cold start, the BFF retries safe reads and waits on `/health/ready` (bounded to 75
   seconds) before sign-in, token refresh, or a state-changing request, then sends that
   request once; writes and refresh rotation are never replayed. The web client shows a
-  waking notice when an API request is still pending after 1.5 seconds and stays on the
-  current route. Android stores its
+  waking notice when an API request is still pending after 1.5 seconds, retries safe page
+  reads for up to 2.5 minutes, and then shows one shared "service is still waking up" alert
+  with a Try again button. Real API errors keep each page's own message. Android stores its
   refresh token in `flutter_secure_storage` and uses a serialized refresh interceptor so two
   requests do not race the same refresh token.
 - `POST /v1/auth/revoke` with the access token is logout and revoke-all: it bumps the user's

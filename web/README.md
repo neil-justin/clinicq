@@ -98,7 +98,9 @@ only structured JSON problems; non-JSON upstream pages such as a Render 502 HTML
 a sanitized `upstream_unavailable` JSON problem, and the Angular client refuses to display
 HTML error bodies as form detail. During a Render cold start, safe reads retry with backoff
 while sign-in, token refresh and writes wait for `/health/ready` before running once. The
-Angular shell shows a waking notice after 1.5 seconds without changing route.
+Angular shell shows a waking notice after 1.5 seconds without changing route, retries safe
+page reads for up to 2.5 minutes, and then uses one shared "service is still waking up"
+alert with Try again. Page-specific errors are reserved for real API failures.
 
 ## Cloudflare Workers Static Assets and Sentry
 
