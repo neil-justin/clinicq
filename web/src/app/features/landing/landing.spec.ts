@@ -31,9 +31,9 @@ describe('Landing page', () => {
     const element = await renderLanding(null);
 
     expect(element.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Clinic booking, waitlists and deposits.',
+      'Clinic appointment booking.',
     );
-    expect(element.querySelectorAll('main section')).toHaveLength(4);
+    expect(element.querySelectorAll('main section')).toHaveLength(3);
     for (const id of ['product', 'why', 'stack']) {
       expect(element.querySelector(`#${id}`)).not.toBeNull();
     }

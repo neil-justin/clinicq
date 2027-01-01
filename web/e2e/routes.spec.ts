@@ -95,7 +95,7 @@ test('root renders the public landing page', async ({ page }) => {
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Clinic booking, waitlists and deposits.',
+    'Clinic appointment booking.',
   );
   await expect(page).toHaveTitle(
     'Clinicq — Online doctor appointment booking by Neil Justin Mallari',
@@ -105,7 +105,7 @@ test('root renders the public landing page', async ({ page }) => {
   ).toHaveAttribute('href', '/find-care');
 
   await page
-    .locator('.landing-footer')
+    .locator('.landing-nav')
     .getByRole('link', { name: 'How it works', exact: true })
     .click();
   await expect(page).toHaveURL(/\/#why$/);
