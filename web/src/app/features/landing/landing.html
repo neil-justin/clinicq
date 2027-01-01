@@ -13,8 +13,9 @@
       </a>
 
       <nav class="landing-nav" aria-label="Landing">
-        <a routerLink="/" fragment="engineering">Highlights</a>
-        <a routerLink="/" fragment="project">Project</a>
+        <a routerLink="/" fragment="product">Product</a>
+        <a routerLink="/" fragment="why">How it works</a>
+        <a routerLink="/" fragment="stack">Stack</a>
       </nav>
 
       <div class="landing-header__actions">
@@ -34,30 +35,57 @@
 
   <main id="main-content" tabindex="-1">
     <section class="landing-hero" aria-labelledby="landing-hero-title">
-      <div class="landing-container landing-hero__inner">
-        <p class="landing-byline">
-          Portfolio project by
-          <a href="https://github.com/neil-justin" target="_blank" rel="noopener noreferrer"
-            >Neil Justin Mallari</a
-          >
-        </p>
-        <h1 id="landing-hero-title">Clinic booking, from first click to paid deposit.</h1>
-        <p class="landing-lead">
-          Online doctor appointment booking and waitlist for a clinic: patient scheduling, staff
-          calendars, PayMaya deposits and waitlist emails that keep moving. Built end to end with
-          Angular, .NET 10, PostgreSQL and Redis, with tests and deployment setup in one repo.
-        </p>
-        <div class="landing-actions">
-          <a class="btn btn-primary landing-btn-lg" routerLink="/find-care">Open the app</a>
-          <a
-            class="btn btn-secondary landing-btn-lg"
-            href="https://github.com/neil-justin/clinicq"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Source on GitHub</a
-          >
+      <div class="landing-container landing-hero__grid">
+        <div class="landing-hero__copy">
+          <h1 id="landing-hero-title">Clinic appointment booking.</h1>
+          <p class="landing-lead">
+            Two patients can try for the same slot, a form can be left open too long, or a
+            cancellation can free a waitlist spot. The API and database handle each case, and tests
+            cover the outcomes.
+          </p>
+          <div class="landing-actions">
+            <a class="btn btn-primary landing-btn-lg" routerLink="/find-care">Open the live app</a>
+            <a
+              class="btn btn-secondary landing-btn-lg"
+              href="https://github.com/neil-justin/clinicq"
+              target="_blank"
+              rel="noopener noreferrer"
+              >View source on GitHub</a
+            >
+          </div>
         </div>
-        <ul class="landing-tech" aria-label="Core stack" role="list">
+
+        <div class="landing-visual">
+          <div class="landing-browser">
+            <div class="landing-browser__bar" aria-hidden="true">
+              <i></i><i></i><i></i>
+              <span class="landing-browser__url">web.clinicq.workers.dev/find-care</span>
+            </div>
+            <div class="landing-shot">
+              <img
+                src="/images/landing/find-care-preview.png"
+                alt="Clinicq appointment search page with date and doctor filters, open times and a waitlist link."
+                width="820"
+                height="892"
+              />
+            </div>
+          </div>
+          <div class="landing-float landing-float--slots">
+            <span class="landing-mini-icon" aria-hidden="true">1×</span>
+            <span>Concurrent booking<small>One 201 · one 409</small></span>
+          </div>
+          <div class="landing-float landing-float--confirm">
+            <span class="landing-mini-icon" aria-hidden="true">✓</span>
+            <span>Waitlist queued<small>Retries and staff replay</small></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-strip" id="stack" aria-label="Core stack">
+      <div class="landing-container landing-strip__inner">
+        <span class="landing-strip__label">Built with</span>
+        <ul class="landing-tech" role="list">
           <li>
             <img src="/images/landing/tech/angular.svg" alt="" width="22" height="22" />
             <span>Angular</span>
@@ -90,128 +118,104 @@
       </div>
     </section>
 
-    <section class="landing-section" id="engineering" aria-labelledby="landing-engineering-title">
-      <div class="landing-container">
-        <h2 class="landing-section-title" id="landing-engineering-title">Engineering highlights</h2>
-        <div class="landing-section__body">
-          <p class="landing-section__intro">
-            A few decisions that make the product reliable where it matters.
-          </p>
-          <div class="landing-notes">
-            <article class="landing-note">
-              <h3>Only one booking can win</h3>
-              <p>
-                Two patients can try for the same slot at once, but Postgres only lets one booking
-                commit. A stale reschedule gets <code>412</code> instead of overwriting a newer
-                change.
-              </p>
-            </article>
-
-            <article class="landing-note">
-              <h3>Waitlist notifications don't get lost</h3>
-              <p>
-                When a visit is cancelled, the waitlist message is queued in the same transaction
-                that frees the slot. A worker retries failed sends and keeps undeliverable ones for
-                staff replay.
-              </p>
-            </article>
-
-            <article class="landing-note">
-              <h3>Card data stays out of the API</h3>
-              <p>
-                PayMaya hosts checkout, so card details stay out of the API. A centavo-accurate
-                ledger records every movement, signed webhooks confirm payments, and refunds are
-                capped at the amount paid.
-              </p>
-            </article>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="landing-section" id="project" aria-labelledby="landing-project-title">
-      <div class="landing-container">
-        <h2 class="landing-section-title" id="landing-project-title">About the project</h2>
-        <div class="landing-section__body">
+    <section class="landing-section" id="product" aria-labelledby="landing-product-title">
+      <div class="landing-container landing-why">
+        <div class="landing-why__copy">
+          <p class="landing-tag">How the rules work</p>
+          <h2 class="landing-why__title" id="landing-product-title">
+            Conflicts and failures are handled by the server.
+          </h2>
           <p>
-            Clinicq is a solo portfolio project by Neil Justin Mallari: a working clinic booking
-            product with a real API, Angular client, deployment workflows and test suite in one
-            repository. No clinic uses it in production yet.
+            The API and database handle race conditions, stale forms and failed notifications. The
+            browser cannot skip those rules.
           </p>
-          <p>
-            Auth and sessions, doctor and slot management, bookings and reschedules, waitlists,
-            payments and refunds, and staff scheduling are all in place. The repository holds 43 API
-            operations, 31 architecture decision records, and unit, integration, browser and load
-            tests.
-          </p>
-          <p class="landing-project-cta">
-            <a
-              class="btn btn-secondary"
-              href="https://github.com/neil-justin/clinicq"
-              target="_blank"
-              rel="noopener noreferrer"
-              >View source on GitHub</a
-            >
-          </p>
+          <a
+            class="btn btn-secondary"
+            href="https://github.com/neil-justin/clinicq/blob/main/docs/adr/README.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Read the design notes</a
+          >
         </div>
+
+        <ol class="landing-steps" id="why" role="list">
+          <li>
+            <span class="landing-step__num" aria-hidden="true">01</span>
+            <div>
+              <h3>Only one booking per slot</h3>
+              <p>
+                When two patients try for the same slot, Postgres lets one booking through. The
+                other request gets a conflict instead of a second appointment.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="landing-step__num" aria-hidden="true">02</span>
+            <div>
+              <h3>Old forms cannot overwrite newer changes</h3>
+              <p>
+                Each booking carries a version. A reschedule from a page opened earlier is rejected
+                instead of replacing the current booking.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="landing-step__num" aria-hidden="true">03</span>
+            <div>
+              <h3>Waitlist emails are retried</h3>
+              <p>
+                Cancelling a booking queues the waitlist message in the same transaction. Failed
+                sends retry, and staff can replay messages that still fail.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="landing-step__num" aria-hidden="true">04</span>
+            <div>
+              <h3>Refunds cannot exceed the deposit</h3>
+              <p>
+                Deposits go through hosted PayMaya checkout. Every payment and refund is recorded in
+                a ledger, and refunds are capped at the amount paid.
+              </p>
+            </div>
+          </li>
+        </ol>
       </div>
     </section>
   </main>
 
   <footer class="landing-footer">
     <div class="landing-container landing-footer__inner">
-      <div class="landing-footer__top">
-        <div class="landing-footer__brand">
-          <a class="brand" routerLink="/" aria-label="Clinicq home">
-            <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 190 190">
-                <rect width="190" height="190" rx="52" fill="#1273c9" />
-                <rect x="142" y="26" width="10" height="38" rx="5" fill="#e5533a" />
-                <rect x="128" y="40" width="38" height="10" rx="5" fill="#e5533a" />
-              </svg>
-              <span class="brand-monogram">CQ</span>
-            </span>
-          </a>
-          <p>
-            Clinicq: online doctor appointment booking, built end to end by Neil Justin Mallari.
-          </p>
-        </div>
+      <div class="landing-footer__bar">
+        <a class="brand" routerLink="/" aria-label="Clinicq home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 190 190">
+              <rect width="190" height="190" rx="52" fill="#1273c9" />
+              <rect x="142" y="26" width="10" height="38" rx="5" fill="#e5533a" />
+              <rect x="128" y="40" width="38" height="10" rx="5" fill="#e5533a" />
+            </svg>
+            <span class="brand-monogram">CQ</span>
+          </span>
+        </a>
 
-        <div class="landing-footer__columns">
-          <div>
-            <h2>Project</h2>
-            <ul role="list">
-              <li><a routerLink="/" fragment="engineering">Engineering highlights</a></li>
-              <li><a routerLink="/" fragment="project">Project</a></li>
-              <li>
-                <a
-                  href="https://github.com/neil-justin/clinicq"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >Source on GitHub</a
-                >
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h2>Legal</h2>
-            <ul role="list">
-              <li><a routerLink="/legal/privacy">Privacy</a></li>
-              <li><a routerLink="/legal/terms">Terms</a></li>
-              @if (session.isStaff()) {
-                <li><a routerLink="/staff/schedule">Staff console</a></li>
-              } @else if (session.authenticated()) {
-                <li><a routerLink="/find-care">Open Clinicq</a></li>
-              } @else {
-                <li><a routerLink="/login">Sign in</a></li>
-              }
-            </ul>
-          </div>
-        </div>
+        <nav class="landing-footer__links" aria-label="Footer">
+          <a href="https://github.com/neil-justin/clinicq" target="_blank" rel="noopener noreferrer"
+            >Source on GitHub</a
+          >
+          <a routerLink="/legal/privacy">Privacy</a>
+          <a routerLink="/legal/terms">Terms</a>
+          @if (session.isStaff()) {
+            <a routerLink="/staff/schedule">Staff console</a>
+          } @else if (session.authenticated()) {
+            <a routerLink="/find-care">Open Clinicq</a>
+          } @else {
+            <a routerLink="/login">Sign in</a>
+          }
+        </nav>
       </div>
 
       <div class="landing-footer__bottom">
-        <p>© 2026 Clinicq</p>
+        <p>© 2027 Clinicq</p>
       </div>
     </div>
   </footer>

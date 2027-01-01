@@ -31,13 +31,12 @@ describe('Landing page', () => {
     const element = await renderLanding(null);
 
     expect(element.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Clinic booking, from first click to paid deposit.',
+      'Clinic appointment booking.',
     );
     expect(element.querySelectorAll('main section')).toHaveLength(3);
-    for (const id of ['engineering', 'project']) {
+    for (const id of ['product', 'why', 'stack']) {
       expect(element.querySelector(`#${id}`)).not.toBeNull();
     }
-    expect(element.querySelector('#stack')).toBeNull();
     expect(element.querySelector('a[href="/find-care"]')).not.toBeNull();
     expect(element.querySelector('a[href="/login"]')).not.toBeNull();
     expect(
