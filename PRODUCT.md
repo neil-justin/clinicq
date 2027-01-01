@@ -101,6 +101,15 @@ verify email, forgot password, reset password) in the Style A palette and type.
 - Mobile (below 760px): card padding reduces to `22px 18px 20px`, radius 16px, heading
   1.7rem; layout stays single column.
 
+## Landing page
+
+The public landing page lives at `/`. Find care lives at `/find-care` after sign-in, and
+patient navigation points there. The landing page uses the Style A tokens and sections for
+hero, how it works, features, waitlist, stories, call to action and footer. Signed-in
+patients see `Open Clinicq`, signed-in staff see `Staff console`, and hidden guest
+`Sign in` actions switch to the matching app action. Photography lives in
+`web/public/images/landing`; keep the Unsplash and Pexels credit in the footer.
+
 ## Component and context rules
 
 - H1 is design DNA, not a page template. Carry the colours, type, radii, cards, spacing,
