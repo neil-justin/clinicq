@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ClinicApi.Data;
 using ClinicApi.Domain;
+using ClinicApi.Payments;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ClinicApi.IntegrationTests;
@@ -137,7 +138,7 @@ public class StaffRecoveryApiTests : IClassFixture<ClinicApiFactory>
             Id = webhookDeadLetterId,
             Provider = "fake",
             EventId = "evt_dead_1",
-            EventType = "checkout_session.payment.paid",
+            EventType = ProviderWebhookEventTypes.PaymentPaid,
             PayloadHash = "hash",
             ReceivedAtUtc = now,
             DeadLetteredAtUtc = now,

@@ -47,7 +47,7 @@ the fallback.
   ledger row, and overdue work is visible in metrics and alerts.
 - Negative: the `Payments` table grows five confirmation columns and a sequence, and the sweep
   can take several backoff intervals to notice a late payment.
-- Unresolved: provider-side checkout session expiry is still requested through PayMongo's
+- Unresolved: provider-side checkout session expiry is still requested through Maya's
   session API rather than an explicit expire call, and live-mode webhook delivery remains
   untested.
 
@@ -61,5 +61,5 @@ the fallback.
 
 ## When to revisit
 
-Revisit if payment volume makes per-payment lease columns too hot, if PayMongo adds a cheaper
+Revisit if payment volume makes per-payment lease columns too hot, if Maya adds a cheaper
 batch session lookup, or if a dedicated worker service replaces the in-process background loop.

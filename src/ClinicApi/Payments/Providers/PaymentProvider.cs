@@ -6,7 +6,8 @@ public sealed class PaymentsOptions
 {
     public string Provider { get; set; } = "fake";
     public bool FakeAutoConfirm { get; set; }
-    public string BaseUrl { get; set; } = "https://api.paymongo.com/";
+    public string BaseUrl { get; set; } = "https://pg-sandbox.paymaya.com/";
+    public string PublicKey { get; set; } = "";
     public string SecretKey { get; set; } = "";
     public long DepositCentavos { get; set; } = 50000;
     public string Currency { get; set; } = Money.Php;
@@ -15,10 +16,7 @@ public sealed class PaymentsOptions
     public int AttemptTimeoutMs { get; set; } = 3000;
     public int TotalTimeoutMs { get; set; } = 6000;
     public int MaxRetryAttempts { get; set; } = 1;
-    public string WebhookSecret { get; set; } = "";
-    public string WebhookPreviousSecret { get; set; } = "";
-    public string? WebhookPreviousSecretExpiresAtUtc { get; set; }
-    public bool WebhookLivemode { get; set; }
+    public List<string> WebhookPublicKeys { get; set; } = MayaWebhookKeys.Sandbox();
     public int WebhookTimestampToleranceSeconds { get; set; } = 300;
     public PaymentWebhookOptions Webhook { get; set; } = new();
     public PaymentReconciliationOptions Reconciliation { get; set; } = new();
@@ -83,5 +81,6 @@ public interface IPaymentProvider
     ProviderWebhookEvent VerifyWebhook(
         byte[] rawBody,
         string signatureHeader,
+        string timestampHeader,
         DateTimeOffset nowUtc);
 }

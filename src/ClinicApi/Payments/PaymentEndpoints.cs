@@ -555,8 +555,8 @@ internal static class PaymentEndpoints
     {
         if (!string.Equals(provider, paymentProvider.Name, StringComparison.OrdinalIgnoreCase))
             return Problem(404, "payment_provider_not_found", "No payment provider with that name.");
-        if (string.IsNullOrWhiteSpace(options.Value.WebhookSecret))
-            return Problem(503, "payment_webhook_unconfigured", "The payment webhook secret is not configured on this service.");
+        if (options.Value.WebhookPublicKeys.Count == 0)
+            return Problem(503, "payment_webhook_unconfigured", "The payment webhook public keys are not configured on this service.");
         if (request.ContentLength is > MaxWebhookBodyBytes)
             return Problem(413, "webhook_too_large", "The webhook body is too large.");
 
@@ -579,11 +579,13 @@ internal static class PaymentEndpoints
             return Problem(400, "invalid_webhook_body", "The webhook body could not be read.");
         }
 
-        var signature = request.Headers["Paymongo-Signature"].ToString();
+        var signature = request.Headers["X-Maya-Webhook-Signature"].ToString();
+        var timestamp = request.Headers["X-Maya-Webhook-Timestamp"].ToString();
         ProviderWebhookEvent webhookEvent;
         try
         {
-            webhookEvent = paymentProvider.VerifyWebhook(rawBody, signature, clinicTime.UtcNowOffset);
+            webhookEvent = paymentProvider.VerifyWebhook(
+                rawBody, signature, timestamp, clinicTime.UtcNowOffset);
         }
         catch (PaymentWebhookException ex)
         {

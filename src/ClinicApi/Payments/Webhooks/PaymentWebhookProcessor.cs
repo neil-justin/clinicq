@@ -38,8 +38,8 @@ public sealed class PaymentWebhookProcessor(
 
     private static readonly HashSet<string> SupportedTypes = new(StringComparer.Ordinal)
     {
-        "checkout_session.payment.paid",
-        "payment.refund.updated",
+        ProviderWebhookEventTypes.PaymentPaid,
+        ProviderWebhookEventTypes.RefundUpdated,
     };
 
     public static bool IsSupportedType(string type) => SupportedTypes.Contains(type);
@@ -190,7 +190,7 @@ public sealed class PaymentWebhookProcessor(
                 record.Attempts += 1;
                 record.NextAttemptAtUtc = null;
                 record.LastError = null;
-                if (record.EventType == "checkout_session.payment.paid")
+                if (record.EventType == ProviderWebhookEventTypes.PaymentPaid)
                     paidProviderPaymentId = record.ProviderPaymentId;
             }
             else if (application.Outcome == WebhookEventOutcome.Deferred)
@@ -237,7 +237,7 @@ public sealed class PaymentWebhookProcessor(
             .Where(record => record.ProcessedAtUtc == null
                 && record.DeadLetteredAtUtc == null
                 && record.ProviderPaymentId == providerPaymentId
-                && record.EventType == "payment.refund.updated")
+                && record.EventType == ProviderWebhookEventTypes.RefundUpdated)
             .OrderBy(record => record.ReceivedAtUtc)
             .Select(record => record.Id)
             .Take(_batchSize)
@@ -253,7 +253,7 @@ public sealed class PaymentWebhookProcessor(
         HttpRequest? request,
         CancellationToken ct)
     {
-        if (record.EventType == "checkout_session.payment.paid")
+        if (record.EventType == ProviderWebhookEventTypes.PaymentPaid)
             return await ApplyPaidAsync(record, now, request, ct);
         return await ApplyRefundAsync(record, now, request, ct);
     }

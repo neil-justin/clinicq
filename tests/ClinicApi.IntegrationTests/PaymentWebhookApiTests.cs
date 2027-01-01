@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -24,7 +25,7 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
     public async Task SignedTestEvent_IsAccepted_DuplicateIgnored_AndOneLedgerRow()
     {
         var payment = await CreatePendingPaymentAsync();
-        var body = PaidPayload("evt_paid_1", payment.SessionId, "pay_test_123", 50000);
+        var body = PaidPayload(payment.SessionId, 50000);
 
         var first = await PostWebhookAsync(_factory.CreateClient(), body);
 
@@ -34,7 +35,7 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
             var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
             var stored = await db.Payments.AsNoTracking().SingleAsync(candidate => candidate.Id == payment.PaymentId);
             Assert.Equal(PaymentStatus.Paid, stored.Status);
-            Assert.Equal("pay_test_123", stored.ProviderPaymentId);
+            Assert.Equal(payment.SessionId, stored.ProviderPaymentId);
             Assert.NotNull(stored.PaidAtUtc);
             var ledger = await db.PaymentLedgerEntries.AsNoTracking()
                 .Where(entry => entry.PaymentId == payment.PaymentId)
@@ -54,7 +55,7 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
         using (var scope = _factory.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
-            Assert.Equal(1, await db.PaymentWebhookEvents.CountAsync(record => record.EventId == "evt_paid_1"));
+            Assert.Equal(1, await db.PaymentWebhookEvents.CountAsync(record => record.EventId == payment.SessionId));
             Assert.Equal(1, await db.PaymentLedgerEntries.CountAsync(entry => entry.PaymentId == payment.PaymentId));
             Assert.Equal(1, await db.AuditLogs.CountAsync(entry =>
                 entry.ResourceId == payment.PaymentId && entry.Action == "payment.paid"));
@@ -62,26 +63,30 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
     }
 
     [Fact]
-    public async Task StaleBadOrLivemodeMismatchedSignature_IsRejected()
+    public async Task StaleTamperedOrMissingSignature_IsRejected()
     {
         var payment = await CreatePendingPaymentAsync();
-        var body = PaidPayload("evt_rejected", payment.SessionId, "pay_test_rejected", 50000);
+        var body = PaidPayload(payment.SessionId, 50000);
 
         var stale = await PostWebhookAsync(
             _factory.CreateClient(), body, timestamp: DateTimeOffset.UtcNow.AddMinutes(-10));
         Assert.Equal(HttpStatusCode.Unauthorized, stale.StatusCode);
         Assert.Equal("invalid_webhook_signature", await ProblemCode(stale));
 
-        var tampered = PaidPayload("evt_rejected", payment.SessionId, "pay_test_rejected", 1);
+        var tampered = PaidPayload(payment.SessionId, 100);
         var tamperedResponse = await PostWebhookAsync(
             _factory.CreateClient(), tampered, signatureBody: body);
         Assert.Equal(HttpStatusCode.Unauthorized, tamperedResponse.StatusCode);
         Assert.Equal("invalid_webhook_signature", await ProblemCode(tamperedResponse));
 
-        var liveBody = PaidPayload("evt_live", payment.SessionId, "pay_test_live", 50000, livemode: true);
-        var live = await PostWebhookAsync(_factory.CreateClient(), liveBody);
-        Assert.Equal(HttpStatusCode.BadRequest, live.StatusCode);
-        Assert.Equal("webhook_livemode_mismatch", await ProblemCode(live));
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/payments/webhooks/fake")
+        {
+            Content = new ByteArrayContent(body),
+        };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        var missing = await _factory.CreateClient().SendAsync(request);
+        Assert.Equal(HttpStatusCode.Unauthorized, missing.StatusCode);
+        Assert.Equal("invalid_webhook_signature", await ProblemCode(missing));
 
         using var scope = _factory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
@@ -89,8 +94,7 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
             PaymentStatus.Pending,
             (await db.Payments.AsNoTracking().SingleAsync(candidate => candidate.Id == payment.PaymentId)).Status);
         Assert.False(await db.PaymentLedgerEntries.AnyAsync(entry => entry.PaymentId == payment.PaymentId));
-        Assert.False(await db.PaymentWebhookEvents.AnyAsync(record =>
-            record.EventId == "evt_rejected" || record.EventId == "evt_live"));
+        Assert.False(await db.PaymentWebhookEvents.AnyAsync(record => record.EventId == payment.SessionId));
     }
 
     [Fact]
@@ -99,18 +103,11 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
         var payment = await CreatePendingPaymentAsync();
         var body = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            data = new
-            {
-                id = "evt_unknown_1",
-                type = "event",
-                attributes = new
-                {
-                    type = "some.unknown.event",
-                    livemode = false,
-                    created_at = 1700000000,
-                    data = new { },
-                },
-            },
+            id = "pay_unknown_1",
+            isPaid = false,
+            status = "SOME_UNKNOWN_STATUS",
+            amount = "500.00",
+            currency = "PHP",
         });
 
         var response = await PostWebhookAsync(_factory.CreateClient(), body);
@@ -118,7 +115,7 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var scope = _factory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
-        Assert.False(await db.PaymentWebhookEvents.AnyAsync(record => record.EventId == "evt_unknown_1"));
+        Assert.False(await db.PaymentWebhookEvents.AnyAsync(record => record.EventId == "pay_unknown_1"));
         Assert.Equal(
             PaymentStatus.Pending,
             (await db.Payments.AsNoTracking().SingleAsync(candidate => candidate.Id == payment.PaymentId)).Status);
@@ -128,8 +125,8 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
     public async Task OutOfOrderPartialRefund_IsAppliedAfterPaidAndNotDuplicated()
     {
         var payment = await CreatePendingPaymentAsync();
-        var refund = RefundPayload("evt_refund_1", "ref_1", "pay_test_out_of_order", 10000, "succeeded");
-        var paid = PaidPayload("evt_paid_ooo", payment.SessionId, "pay_test_out_of_order", 50000);
+        var refund = RefundPayload("evt_refund_1", "ref_1", payment.SessionId, 10000, "succeeded");
+        var paid = PaidPayload(payment.SessionId, 50000);
 
         var earlyRefund = await PostWebhookAsync(_factory.CreateClient(), refund);
 
@@ -168,7 +165,7 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
         }
 
         var replayedRefund = RefundPayload(
-            "evt_refund_duplicate_ref", "ref_1", "pay_test_out_of_order", 10000, "succeeded");
+            "evt_refund_duplicate_ref", "ref_1", payment.SessionId, 10000, "succeeded");
         var duplicateRefund = await PostWebhookAsync(_factory.CreateClient(), replayedRefund);
 
         Assert.Equal(HttpStatusCode.OK, duplicateRefund.StatusCode);
@@ -186,7 +183,7 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
     public async Task DeadLetter_IsParkedAndCanBeReplayedByStaff()
     {
         var payment = await CreatePendingPaymentAsync();
-        var refund = RefundPayload("evt_refund_dl", "ref_dl_1", "pay_test_deadletter", 10000, "succeeded");
+        var refund = RefundPayload("evt_refund_dl", "ref_dl_1", payment.SessionId, 10000, "succeeded");
 
         var earlyRefund = await PostWebhookAsync(_factory.CreateClient(), refund);
         Assert.Equal(HttpStatusCode.OK, earlyRefund.StatusCode);
@@ -224,7 +221,7 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
             deadLetterId = dead.Id;
         }
 
-        var paid = PaidPayload("evt_paid_after_dl", payment.SessionId, "pay_test_deadletter", 50000);
+        var paid = PaidPayload(payment.SessionId, 50000);
         Assert.Equal(HttpStatusCode.OK, (await PostWebhookAsync(_factory.CreateClient(), paid)).StatusCode);
         using (var scope = _factory.CreateScope())
         {
@@ -331,24 +328,17 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
         byte[] body,
         string provider = "fake",
         DateTimeOffset? timestamp = null,
-        byte[]? signatureBody = null,
-        string? secret = null)
+        byte[]? signatureBody = null)
     {
-        string webhookSecret;
-        using (var scope = _factory.CreateScope())
-            webhookSecret = scope.ServiceProvider.GetRequiredService<IOptions<PaymentsOptions>>().Value.WebhookSecret;
-
         var ts = timestamp ?? DateTimeOffset.UtcNow;
-        var header = PaymentWebhookSignature.Header(
-            secret ?? webhookSecret,
-            ts.ToUnixTimeSeconds(),
-            signatureBody ?? body);
+        var (signature, timestampHeader) = TestWebhookKeys.Sign(signatureBody ?? body, ts);
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/v1/payments/webhooks/{provider}")
         {
             Content = new ByteArrayContent(body),
         };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        request.Headers.Add("Paymongo-Signature", header);
+        request.Headers.Add("X-Maya-Webhook-Signature", signature);
+        request.Headers.Add("X-Maya-Webhook-Timestamp", timestampHeader);
         return await client.SendAsync(request);
     }
 
@@ -388,76 +378,33 @@ public class PaymentWebhookApiTests : IClassFixture<ClinicApiFactory>
     }
 
     private static byte[] PaidPayload(
-        string eventId,
-        string sessionId,
         string paymentId,
-        long amount,
-        bool livemode = false,
+        long amountCentavos,
         string currency = "PHP") =>
         JsonSerializer.SerializeToUtf8Bytes(new
         {
-            data = new
-            {
-                id = eventId,
-                type = "event",
-                attributes = new
-                {
-                    type = "checkout_session.payment.paid",
-                    livemode,
-                    created_at = 1700000000,
-                    data = new
-                    {
-                        id = sessionId,
-                        type = "checkout_session",
-                        attributes = new
-                        {
-                            payments = new object[]
-                            {
-                                new
-                                {
-                                    id = paymentId,
-                                    type = "payment",
-                                    attributes = new { amount, currency, status = "paid" },
-                                },
-                            },
-                        },
-                    },
-                },
-            },
+            id = paymentId,
+            isPaid = true,
+            status = "PAYMENT_SUCCESS",
+            amount = (amountCentavos / 100m).ToString("0.00", CultureInfo.InvariantCulture),
+            currency,
+            requestReferenceNumber = paymentId.Replace("-", ""),
         });
 
     private static byte[] RefundPayload(
         string eventId,
         string refundId,
         string paymentId,
-        long amount,
-        string status,
-        bool livemode = false) =>
+        long amountCentavos,
+        string status) =>
         JsonSerializer.SerializeToUtf8Bytes(new
         {
-            data = new
-            {
-                id = eventId,
-                type = "event",
-                attributes = new
-                {
-                    type = "payment.refund.updated",
-                    livemode,
-                    created_at = 1700000000,
-                    data = new
-                    {
-                        id = refundId,
-                        type = "refund",
-                        attributes = new
-                        {
-                            payment_id = paymentId,
-                            amount,
-                            currency = "PHP",
-                            status,
-                        },
-                    },
-                },
-            },
+            id = eventId,
+            refundId,
+            paymentId,
+            amountCentavos,
+            currency = "php",
+            status,
         });
 
     private static async Task<string?> ProblemCode(HttpResponseMessage response)

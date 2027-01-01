@@ -113,8 +113,8 @@ that disagrees with the provider, or an event was parked in webhook dead-letter 
 4. Replay a dead-lettered event by id with a staff token:
    `POST /v1/payments/webhooks/dead-letters/{id}/replay` returns `204` and applies it through
    the payment state machine, or parks it again if the conflict is still present.
-5. For a state or amount mismatch between `Payments` and the provider, compare the PayMongo
-   test-mode dashboard for the reported payment and refund references. Do not update
+5. For a state or amount mismatch between `Payments` and the provider, compare the Maya
+   Checkout sandbox records for the reported payment and refund references. Do not update
    `Payments` or the append-only `PaymentLedgerEntries` by hand; record the drift, decide
    whether a provider correction or a follow-up fix is needed, and keep money-affecting
    decisions in a change record.

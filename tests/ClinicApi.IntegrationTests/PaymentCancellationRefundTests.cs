@@ -483,38 +483,21 @@ public class PaymentCancellationRefundTests : IClassFixture<ClinicApiFactory>
 
         var body = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            data = new
-            {
-                id = "evt_cancel_refund_settled",
-                type = "event",
-                attributes = new
-                {
-                    type = "payment.refund.updated",
-                    livemode = false,
-                    created_at = 1700000000,
-                    data = new
-                    {
-                        id = refundId,
-                        type = "refund",
-                        attributes = new
-                        {
-                            payment_id = paid.ProviderPaymentId,
-                            amount = 50000,
-                            currency = "PHP",
-                            status = "succeeded",
-                        },
-                    },
-                },
-            },
+            id = "evt_cancel_refund_settled",
+            refundId,
+            paymentId = paid.ProviderPaymentId,
+            amountCentavos = 50000,
+            currency = "php",
+            status = "succeeded",
         });
+        var (signature, timestamp) = TestWebhookKeys.Sign(body, DateTimeOffset.UtcNow);
         using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/payments/webhooks/fake")
         {
             Content = new ByteArrayContent(body),
         };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        request.Headers.Add(
-            "Paymongo-Signature",
-            GetFake().CreateWebhookSignatureHeader(body, DateTimeOffset.UtcNow));
+        request.Headers.Add("X-Maya-Webhook-Signature", signature);
+        request.Headers.Add("X-Maya-Webhook-Timestamp", timestamp);
         var webhook = await _factory.CreateClient().SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, webhook.StatusCode);
 

@@ -45,6 +45,7 @@ public sealed class ClinicApiFactory : IDisposable
                     ["Payments:Webhook:Enabled"] = "false",
                     ["Payments:Reconciliation:Enabled"] = "false",
                     ["Payments:Cancellation:Enabled"] = "false",
+                    ["Payments:WebhookPublicKeys:0"] = TestWebhookKeys.PublicKeyPem,
                     ["Auth:SigningKey"] = TestAuth.SigningKey,
                 }));
         });
