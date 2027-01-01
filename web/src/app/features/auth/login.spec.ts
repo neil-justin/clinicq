@@ -7,6 +7,7 @@ import { Login } from './login';
 
 const testRoutes = [
   { path: '', component: Login },
+  { path: 'find-care', component: Login },
   { path: 'staff/schedule', component: Login },
   { path: 'signup', component: Login },
   { path: 'forgot-password', component: Login },
@@ -91,7 +92,7 @@ describe('Login page', () => {
     });
     await fixture.whenStable();
 
-    expect(router.url).toBe('/');
+    expect(router.url).toBe('/find-care');
   });
 
   it('exchanges a Google credential through the BFF and lands by role', async () => {

@@ -101,6 +101,18 @@ verify email, forgot password, reset password) in the Style A palette and type.
 - Mobile (below 760px): card padding reduces to `22px 18px 20px`, radius 16px, heading
   1.7rem; layout stays single column.
 
+## Landing page
+
+The public landing page lives at `/`. Find care lives at `/find-care` after sign-in, and
+patient navigation points there. The landing page uses the Style A tokens and a short
+structure: hero, how it works, waitlist and an about section that names the stack, project
+status and repository links for recruiter and technical readers. Signed-in patients see
+`Open Clinicq`, signed-in staff see `Staff console`, and hidden guest `Sign in` actions
+switch to the matching app action. Photography lives in `web/public/images/landing`; keep
+the Unsplash and Pexels credit in the footer. Example UI cards are labelled as examples,
+and the copy stays plain and specific: no slogan headings, no invented testimonials, and
+no claims for clients that are not in the repository yet.
+
 ## Component and context rules
 
 - H1 is design DNA, not a page template. Carry the colours, type, radii, cards, spacing,
@@ -117,7 +129,9 @@ verify email, forgot password, reset password) in the Style A palette and type.
 
 - All UI copy is customer-facing. Do not expose internal roles, access splits or system
   terms (for example "patient access" / "staff access" labels, role names, BFF, Durable
-  Object, tokens) unless the user needs that distinction.
+  Object, tokens) unless the user needs that distinction. The landing about section is
+  the one place that names the stack, project status and repository links for technical
+  readers.
 - Concise, plain, neutral: labels, short hints, specific errors and links. No marketing
   lead paragraphs under auth headings and no exclamation marks.
 - Error messages say what happened and what to do next, without leaking stack traces,

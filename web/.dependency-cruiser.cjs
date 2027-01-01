@@ -4,6 +4,7 @@ const slices = [
   'bookings',
   'catalog',
   'errors',
+  'landing',
   'legal',
   'patients',
   'payments',

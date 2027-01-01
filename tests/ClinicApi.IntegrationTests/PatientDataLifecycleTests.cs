@@ -239,6 +239,7 @@ public class PatientDataLifecycleTests : IClassFixture<ClinicApiFactory>
             db.Slots.Add(new Slot(slotId, doctorId, now.AddDays(-1), true));
             db.Bookings.Add(new Booking(bookingId, slotId, patientId, now.AddDays(-2), now.AddDays(-1)));
             db.Payments.Add(NewPayment(paymentId, bookingId, patientId, PaymentStatus.Paid, now.AddDays(-2)));
+            await BookingPartitions.EnsureMonthAsync(db, now.AddDays(-1));
             await db.SaveChangesAsync();
         }
 
