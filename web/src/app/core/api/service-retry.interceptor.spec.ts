@@ -51,6 +51,35 @@ describe('service retry interceptor', () => {
     http.expectNone('/v1/waitlist');
   });
 
+  it('retries sign-in when BFF confirms credentials were not sent', async () => {
+    const result = firstValueFrom(
+      client.post('/bff/auth/login', { email: 'ana@example.test', password: 'secret' }),
+    );
+    http
+      .expectOne('/bff/auth/login')
+      .flush({ code: 'service_not_ready' }, { status: 503, statusText: 'Service Unavailable' });
+
+    await vi.advanceTimersByTimeAsync(4_000);
+    http.expectOne('/bff/auth/login').flush({ authenticated: true, role: 'patient' });
+
+    await expect(result).resolves.toEqual({ authenticated: true, role: 'patient' });
+  });
+
+  it('does not retry sign-in after an ambiguous upstream failure', async () => {
+    const result = firstValueFrom(
+      client.post('/bff/auth/login', { email: 'ana@example.test', password: 'secret' }),
+    ).catch((error) => error);
+    http
+      .expectOne('/bff/auth/login')
+      .flush({ code: 'upstream_unavailable' }, { status: 502, statusText: 'Bad Gateway' });
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    const error = await result;
+
+    expect((error as HttpErrorResponse).status).toBe(502);
+    http.expectNone('/bff/auth/login');
+  });
+
   it('does not retry a real API rejection', async () => {
     const result = firstValueFrom(client.get('/v1/doctors')).catch((error) => error);
     http

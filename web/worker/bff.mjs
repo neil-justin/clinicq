@@ -367,10 +367,11 @@ async function login(request, env) {
 
   if (!(await ensureApiReady(env)))
     return problem(
-      502,
-      'upstream_unavailable',
-      'Sign-in service is unavailable.',
-      'upstream_unavailable',
+      503,
+      'service_not_ready',
+      'Sign-in service is still waking up.',
+      'service_not_ready',
+      { 'Retry-After': '4' },
     );
   const upstream = await callApi(env, '/v1/auth/token', {
     method: 'POST',
@@ -411,10 +412,11 @@ async function googleLogin(request, env) {
 
   if (!(await ensureApiReady(env)))
     return problem(
-      502,
-      'upstream_unavailable',
-      'Google sign-in service is unavailable.',
-      'upstream_unavailable',
+      503,
+      'service_not_ready',
+      'Google sign-in service is still waking up.',
+      'service_not_ready',
+      { 'Retry-After': '4' },
     );
   const upstream = await callApi(env, '/v1/auth/google', {
     method: 'POST',

@@ -2,20 +2,35 @@ import { HttpEvent, HttpInterceptorFn } from '@angular/common/http';
 import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
 import { isServiceUnavailable } from './service-errors';
 
-const RETRY_WINDOW_MS = 150_000;
+const READ_RETRY_WINDOW_MS = 150_000;
+const SIGN_IN_RETRY_WINDOW_MS = 240_000;
 const RETRY_DELAY_MS = 4_000;
+const SIGN_IN_PATHS = new Set(['/bff/auth/login', '/bff/auth/google']);
 
-/** Retries safe reads while the free-hosted API wakes; never replays writes. */
+function errorCode(error: unknown): unknown {
+  const candidate = error as { code?: unknown; error?: { code?: unknown } } | null;
+  return candidate?.code ?? candidate?.error?.code;
+}
+
+/** Retries safe reads, and sign-in only when BFF confirms credentials were not sent. */
 export const serviceRetryInterceptor: HttpInterceptorFn = (request, next) => {
-  if (request.method !== 'GET' || !request.url.startsWith('/v1/')) return next(request);
+  const path = request.url.split('?', 1)[0];
+  const isRead = request.method === 'GET' && request.url.startsWith('/v1/');
+  const isSignIn = request.method === 'POST' && SIGN_IN_PATHS.has(path);
+  if (!isRead && !isSignIn) return next(request);
+
+  const windowMs = isSignIn ? SIGN_IN_RETRY_WINDOW_MS : READ_RETRY_WINDOW_MS;
+  const retryable = isSignIn
+    ? (error: unknown) => errorCode(error) === 'service_not_ready'
+    : isServiceUnavailable;
   const startedAt = Date.now();
 
   const attempt = (): Observable<HttpEvent<unknown>> =>
     next(request).pipe(
       catchError((error: unknown) => {
         if (
-          !isServiceUnavailable(error) ||
-          Date.now() - startedAt + RETRY_DELAY_MS >= RETRY_WINDOW_MS
+          !retryable(error) ||
+          Date.now() - startedAt + RETRY_DELAY_MS >= windowMs
         ) {
           return throwError(() => error);
         }
