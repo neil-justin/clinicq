@@ -127,6 +127,6 @@ export class PaymentStatus implements OnInit {
 
   private messageFor(error: ApiError): string {
     if (error?.kind === 'network') return 'Check your connection and try again.';
-    return "Couldn't load payment status. Try again.";
+    return 'The payment service did not respond. Try again in a moment.';
   }
 }

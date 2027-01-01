@@ -422,6 +422,10 @@ main {
   text-decoration-color: var(--blue-hover);
 }
 
+a.button-primary {
+  text-decoration: none;
+}
+
 .button-primary {
   display: inline-flex;
   align-items: center;
@@ -530,10 +534,13 @@ main {
 }
 
 .form-error {
-  padding: 12px 14px;
-  background: var(--pale);
-  border-left: 4px solid var(--coral);
-  border-radius: 12px;
+  padding: 0;
+  color: var(--error-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
 }
 
 .form-error p {
@@ -542,7 +549,11 @@ main {
 
 .form-error__detail {
   margin-top: 4px;
-  font-size: 0.9rem;
+  font-size: 0.86rem;
+}
+
+.form-error + .auth-actions {
+  margin-top: 14px;
 }
 
 .auth-divider {
@@ -594,6 +605,10 @@ main {
 
 .auth-status p {
   margin: 0;
+}
+
+.auth-form + .auth-status {
+  margin-top: 14px;
 }
 
 .auth-footer {
@@ -738,10 +753,11 @@ main {
   border-radius: 2px;
 }
 
-.menu-close {
+.menu-toggle .menu-close {
   position: relative;
   width: 22px;
   height: 22px;
+  background: transparent;
 }
 
 .menu-close::before,
@@ -781,12 +797,19 @@ main {
 .back-link {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   min-height: 44px;
   margin-bottom: 4px;
   color: var(--blue-ink);
   font-size: 0.82rem;
   font-weight: 500;
   text-decoration: none;
+}
+
+.back-link__icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
 }
 
 .back-link:hover {
@@ -975,6 +998,7 @@ main {
   border-left-color: var(--coral);
 }
 
+.alert h1,
 .alert h2,
 .alert h3 {
   margin: 0 0 4px;
@@ -1012,6 +1036,11 @@ main {
 .pill--paid {
   color: var(--ink);
   background: var(--soft);
+}
+
+.pill--failed {
+  color: var(--error-ink);
+  background: #fbeae6;
 }
 
 .checkbox-row {
@@ -1152,6 +1181,7 @@ main {
   border-radius: 16px;
 }
 
+.empty-state h1,
 .empty-state h2 {
   margin: 0 0 8px;
   font-family: var(--font-display);
@@ -1840,9 +1870,25 @@ main {
 }
 
 .confirmation-page {
-  max-width: 640px;
+  max-width: 480px;
   padding-top: 28px;
   padding-bottom: 40px;
+}
+
+.confirmation-page .stack--sm {
+  width: 100%;
+  max-width: 300px;
+  margin-inline: auto;
+}
+
+.confirmation-page .btn-full {
+  width: 100%;
+}
+
+@media (max-width: 480px) {
+  .confirmation-page .btn-full {
+    width: 100%;
+  }
 }
 
 .confirmation-page .page-head {
@@ -1877,6 +1923,36 @@ main {
 
 .booking-title h3 {
   margin: 0;
+}
+
+.booking-notice {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.booking-notice h3 {
+  margin: 0;
+  color: var(--error-ink);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.booking-notice p {
+  margin: 0;
+}
+
+.confirmation-actions .btn {
+  flex: 1 1 150px;
+}
+
+@media (max-width: 480px) {
+  .confirmation-actions .btn {
+    flex-basis: 100%;
+  }
 }
 
 .booking-item:first-of-type {
@@ -1981,23 +2057,21 @@ main {
   }
 }
 
-/* Quiet inline status: no nested callout box or left highlight. */
-.alert {
+/* Non-error status text stays inline; errors and notes keep the pale surface. */
+.alert:not(.alert--error):not([role='note']) {
   padding: 0;
   background: transparent;
   border: 0;
   border-radius: 0;
 }
 
-.alert--error {
-  border-left: 0;
-}
-
+.alert--error h1,
 .alert--error h2,
 .alert--error h3 {
   color: var(--error-ink);
 }
 
+.alert h1,
 .alert h2,
 .alert h3 {
   margin-bottom: 4px;
@@ -2367,7 +2441,7 @@ dialog::backdrop {
 }
 
 .chat-send {
-  min-width: 168px;
+  min-width: 88px;
 }
 
 .payment-refresh {
@@ -3329,7 +3403,8 @@ app-loading-skeleton {
   align-items: center;
   justify-content: center;
   color: var(--blue-hover);
-  background: var(--pale);
+  background: var(--white);
+  border: 1px solid var(--border);
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -3386,8 +3461,10 @@ app-loading-skeleton {
 }
 
 .slot-day__conflict {
-  color: var(--muted);
+  justify-self: end;
+  color: var(--error-ink);
   font-size: 0.85rem;
+  font-weight: 600;
   text-align: right;
 }
 
@@ -3412,6 +3489,12 @@ app-loading-skeleton {
     grid-row: 2;
   }
 
+  .slot-day__line {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
   .slot-day__book {
     grid-column: 2;
     grid-row: 1 / span 2;
@@ -3420,6 +3503,510 @@ app-loading-skeleton {
   .slot-day__conflict {
     grid-column: 1 / -1;
     grid-row: 3;
+    justify-self: start;
     text-align: left;
   }
+}
+
+
+/* Patient UI polish after sync with main. */
+.checkout-notice {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.checkout-notice h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.checkout-notice p {
+  margin: 0;
+}
+
+.checkout-notice--error p {
+  color: var(--error-ink);
+}
+
+.chat-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.chat-error p {
+  margin: 0;
+  color: var(--error-ink);
+  font-size: 0.86rem;
+}
+
+.chat-page .empty-state {
+  padding: 12px 0 24px;
+  background: transparent;
+  border: 0;
+}
+
+/* Mobile menu overlays the page below the sticky header instead of pushing content down. */
+.mobile-menu-layer {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .app-header {
+    position: sticky;
+    top: 0;
+    z-index: 70;
+  }
+
+  .booking-title h3 {
+    flex-basis: 100%;
+  }
+
+  .mobile-menu-layer {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+  }
+
+  .mobile-menu-layer.is-open {
+    pointer-events: auto;
+  }
+
+  .mobile-menu-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(30, 42, 42, 0.22);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    transition: opacity var(--motion-base) var(--motion-ease);
+  }
+
+  .mobile-menu-layer.is-open .mobile-menu-backdrop {
+    opacity: 1;
+  }
+
+  .mobile-menu-layer .mobile-menu {
+    position: absolute;
+    top: 69px;
+    right: 0;
+    left: 0;
+    border-radius: 0 0 16px 16px;
+    box-shadow: 0 18px 40px rgba(30, 42, 42, 0.12);
+    opacity: 0;
+    transform: translateY(-8px);
+    animation: none;
+    transition:
+      opacity var(--motion-base) var(--motion-ease),
+      transform var(--motion-base) var(--motion-ease);
+  }
+
+  .mobile-menu-layer.is-open .mobile-menu {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .patient-page.chat-page {
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    height: calc(100vh - 69px);
+    height: calc(100dvh - 69px);
+    padding: 0;
+  }
+
+  .chat-page .page-head {
+    margin: 0;
+    padding: 12px 16px 10px;
+    background: var(--white);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .chat-page .page-head h1 {
+    margin: 0;
+    font-size: 1.45rem;
+    line-height: 1.15;
+  }
+
+  .chat-page > .panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .chat-page .chat-log {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    margin-bottom: 0;
+    padding: 16px;
+    overflow-y: auto;
+  }
+
+  .chat-page .chat-bubble {
+    max-width: 88%;
+  }
+
+  .chat-page .empty-state {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    margin-bottom: 0;
+    padding: 24px 16px;
+  }
+
+  .chat-page .chat-error {
+    margin: 0 16px 12px;
+  }
+
+  .chat-page .chat-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+    margin-top: auto;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--white);
+    border-top: 1px solid var(--line);
+  }
+
+  .chat-page .chat-form .field-label,
+  .chat-page .chat-form .field-hint {
+    display: none;
+  }
+
+  .chat-page .chat-form textarea {
+    grid-column: 1;
+    height: 48px;
+    min-height: 48px;
+    max-height: 48px;
+    padding: 11px 12px;
+    border-radius: 14px;
+    font-size: 0.92rem;
+  }
+
+  .chat-page .chat-form .row {
+    grid-column: 2;
+    display: block;
+    margin: 0;
+  }
+
+  .chat-page .chat-send {
+    min-height: 48px;
+    height: 48px;
+    padding: 0 18px;
+    border-radius: 14px;
+  }
+}
+
+
+/* Confirmation, checkout, payment status and past appointment polish. */
+.payment-status-page {
+  max-width: 560px;
+}
+
+.checkout-page {
+  max-width: 920px;
+}
+
+.checkout-page .btn-full {
+  width: auto;
+  min-width: 240px;
+}
+
+.sandbox-card-note {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.sandbox-card-note > p {
+  margin: 0;
+}
+
+.maya-card {
+  display: grid;
+  width: min(320px, 100%);
+  gap: 14px;
+  padding: 18px;
+  color: var(--white);
+  background: #101820;
+  border-radius: 18px;
+  box-shadow: 0 12px 28px rgba(16, 24, 32, 0.16);
+}
+
+.maya-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.maya-card__brand {
+  font-family: var(--font-money);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.maya-card__tag {
+  padding: 2px 8px;
+  color: #9ff5dc;
+  border: 1px solid rgba(159, 245, 220, 0.45);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.maya-card__chip {
+  width: 38px;
+  height: 28px;
+  background: #d7b56d;
+  border-radius: 6px;
+}
+
+.maya-card__number {
+  margin: 0;
+  font-family: var(--font-money);
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.maya-card__meta {
+  display: flex;
+  gap: 22px;
+}
+
+.maya-card__meta span {
+  display: block;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.maya-card__meta strong {
+  font-family: var(--font-money);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.booking-item--past {
+  opacity: 0.58;
+}
+
+@media (max-width: 760px) {
+  .checkout-page .btn-full {
+    width: 100%;
+  }
+
+  .confirmation-page .stack--sm {
+    max-width: none;
+  }
+}
+
+/* Stack desktop sections and keep patient routes compact. */
+.patient-page {
+  max-width: 720px;
+}
+
+.patient-page--narrow {
+  max-width: 640px;
+}
+
+.patient-page.confirmation-page {
+  max-width: 480px;
+}
+
+.patient-page.payment-status-page {
+  max-width: 520px;
+}
+
+.patient-page.checkout-page {
+  max-width: 640px;
+}
+
+.two-col {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.checkout-page .two-col {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+
+/* Compact widths and non-stretching actions for focused form/status routes. */
+.patient-page.book-page,
+.patient-page.waitlist-page,
+.patient-page.account-page,
+.patient-page.checkout-page {
+  max-width: 480px;
+}
+
+@media (min-width: 481px) {
+  .confirmation-page .stack--sm {
+    max-width: none;
+    justify-items: center;
+  }
+
+  .confirmation-page .btn-full {
+    width: auto;
+    min-width: 200px;
+  }
+
+  .confirmation-page .confirmation-actions {
+    justify-content: center;
+  }
+
+  .confirmation-page .confirmation-actions .btn {
+    flex: 0 1 auto;
+  }
+}
+
+.account-page .profile-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 761px) {
+  .waitlist-page .btn-full {
+    width: auto;
+    min-width: 220px;
+    justify-self: start;
+  }
+}
+
+/* Compact two-column desktop layouts for form/account routes. */
+@media (min-width: 901px) {
+  .patient-page.book-page,
+  .patient-page.waitlist-page,
+  .patient-page.account-page,
+  .patient-page.checkout-page {
+    max-width: 760px;
+  }
+
+  .two-col,
+  .checkout-page .two-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+
+.book-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.book-actions .btn {
+  width: 100%;
+}
+
+.checkout-page .btn-full {
+  min-width: 180px;
+  padding-right: 24px;
+  padding-left: 24px;
+}
+
+/* One-column compact desktop layout. */
+@media (min-width: 901px) {
+  .patient-page.book-page,
+  .patient-page.waitlist-page,
+  .patient-page.account-page,
+  .patient-page.checkout-page {
+    max-width: 480px;
+  }
+
+  .two-col,
+  .checkout-page .two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Action buttons shrink to their content width. */
+.btn-full,
+.confirmation-page .btn-full,
+.checkout-page .btn-full,
+.waitlist-page .btn-full,
+.book-actions .btn {
+  width: fit-content;
+  min-width: 0;
+  justify-content: center;
+}
+
+.confirmation-page .confirmation-actions .btn {
+  flex: 0 0 auto;
+}
+
+
+.confirmation-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.confirmation-actions .btn {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 480px) {
+  .confirmation-actions {
+    gap: 8px;
+  }
+
+  .confirmation-actions .btn {
+    flex: 0 0 auto;
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+}
+
+@media (min-width: 901px) {
+  .patient-page.checkout-page {
+    max-width: 420px;
+  }
+}
+
+.maya-card {
+  width: 100%;
+}
+
+
+.patient-page.discovery-page {
+  max-width: 900px;
+}
+
+.checkout-notice .row {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.checkout-notice .btn {
+  padding-right: 12px;
+  padding-left: 12px;
+  white-space: nowrap;
 }

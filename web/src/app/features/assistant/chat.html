@@ -1,16 +1,12 @@
-<section class="patient-page patient-page--narrow" aria-labelledby="chat-heading">
+<section class="patient-page patient-page--narrow chat-page" aria-labelledby="chat-heading">
   <header class="page-head">
     <h1 id="chat-heading">Ask Clinicq</h1>
-    <p class="page-intro">Ask about clinic services, opening hours or open appointment dates.</p>
   </header>
 
   <section class="panel" aria-label="Conversation">
     @if (messages().length === 0) {
-      <div class="empty-state" style="border: 0; padding: 12px 0 24px">
-        <span class="empty-icon" aria-hidden="true">✉</span>
-        <p class="section-title">Start a conversation</p>
+      <div class="empty-state">
         <h2>What can we help with?</h2>
-        <p>Ask about services, opening hours or open appointment dates.</p>
       </div>
     } @else {
       <div class="chat-log" aria-live="polite" #chatLog>
@@ -35,7 +31,7 @@
     }
 
     @if (sendError()) {
-      <div class="alert alert--error" role="alert" style="margin-bottom: 14px">
+      <div class="chat-error" role="alert">
         <p>{{ sendError() }}</p>
         <button class="btn btn-secondary btn-small" type="button" (click)="retry()" [disabled]="sending()">Try again</button>
       </div>
@@ -50,7 +46,7 @@
         (ngModelChange)="draft.set($event)"
         [maxlength]="maxLength"
         [disabled]="sending()"
-        placeholder="Ask about services, hours or open slots"
+        placeholder="Ask a question"
         (keydown)="onKeydown($event)"
         [attr.aria-invalid]="draft().length > maxLength"
         [attr.aria-describedby]="'chat-hint'"
@@ -58,7 +54,7 @@
       <div class="row row--between">
         <span id="chat-hint" class="field-hint" style="margin: 0">Up to 2,000 characters. {{ draft().length }} used.</span>
         <button class="btn btn-primary chat-send" type="submit" [disabled]="!draft().trim() || sending()">
-          {{ sending() ? 'Sending…' : 'Send message' }} <span class="arrow" aria-hidden="true">→</span>
+          {{ sending() ? 'Sending…' : 'Send' }}
         </button>
       </div>
     </form>

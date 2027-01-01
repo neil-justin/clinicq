@@ -1,6 +1,6 @@
 <section class="auth-page" aria-labelledby="verify-heading">
   <div class="auth-card">
-    <h1 id="verify-heading">Check your inbox</h1>
+    <h1 id="verify-heading">{{ state() === 'verified' ? 'Email verified' : 'Check your inbox' }}</h1>
 
     @if (state() === 'verifying') {
       <p class="auth-status" role="status">Verifying your email…</p>
@@ -75,9 +75,11 @@
       }
     }
 
-    <p class="auth-switch">
-      Already verified? <a class="text-link" routerLink="/login">Sign in</a>
-    </p>
+    @if (state() !== 'verified') {
+      <p class="auth-switch">
+        Already verified? <a class="text-link" routerLink="/login">Sign in</a>
+      </p>
+    }
   </div>
 
   <footer class="auth-footer">

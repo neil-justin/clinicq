@@ -174,7 +174,7 @@ export class Appointments implements OnInit {
   private messageFor(error: ApiError): string {
     if (error?.kind === 'network') return 'Check your connection and try again.';
     if (error?.status === 429) return 'Too many requests. Wait a moment and try again.';
-    return "Couldn't load appointments. Try again.";
+    return 'The schedule did not respond. Try again in a moment.';
   }
 }
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { ClinicApi } from './core/api/clinic-api';
 import { ServiceWakeStatus } from './core/api/service-wake-status';
@@ -30,6 +30,8 @@ export class App {
     return '';
   });
   readonly initials = signal('AC');
+  private readonly menuToggle = viewChild<ElementRef<HTMLButtonElement>>('menuToggle');
+  private readonly mobileMenu = viewChild<ElementRef<HTMLElement>>('mobileMenu');
   private loadedFor = '';
 
   constructor() {
@@ -48,12 +50,20 @@ export class App {
         error: () => this.initials.set('AC'),
       });
     });
+    effect(() => {
+      const open = this.menuOpen();
+      if (typeof document === 'undefined') return;
+      document.body.style.overflow = open ? 'hidden' : '';
+      if (open) setTimeout(() => this.mobileMenu()?.nativeElement.querySelector<HTMLElement>('a, button')?.focus());
+    });
   }
 
   @HostListener('document:keydown.escape')
   closeMenus(): void {
+    const wasOpen = this.menuOpen();
     this.menuOpen.set(false);
     this.profileOpen.set(false);
+    if (wasOpen) this.menuToggle()?.nativeElement.focus();
   }
 
   @HostListener('document:click')
@@ -62,7 +72,9 @@ export class App {
   }
 
   toggleMenu(): void {
-    this.menuOpen.update((open) => !open);
+    const next = !this.menuOpen();
+    this.menuOpen.set(next);
+    if (!next) this.menuToggle()?.nativeElement.focus();
   }
 
   toggleProfile(event: Event): void {
@@ -70,8 +82,9 @@ export class App {
     this.profileOpen.update((open) => !open);
   }
 
-  closeMenu(): void {
+  closeMenu(restoreFocus = false): void {
     this.menuOpen.set(false);
+    if (restoreFocus) this.menuToggle()?.nativeElement.focus();
   }
 
   logout(): void {

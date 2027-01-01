@@ -1,6 +1,6 @@
 <section class="auth-page" aria-labelledby="signup-heading">
   <div class="auth-card">
-    <h1 id="signup-heading">Create your Clinicq account</h1>
+    <h1 id="signup-heading">{{ success() ? 'Check your inbox' : 'Create your Clinicq account' }}</h1>
 
     @if (success()) {
       <div class="auth-status" role="status">
@@ -163,9 +163,6 @@
         @if (errorMessage()) {
           <div class="form-error" role="alert">
             <p>{{ errorMessage() }}</p>
-            @if (errorCode() === 'email_taken') {
-              <a class="text-link" routerLink="/login">Sign in instead</a>
-            }
           </div>
         }
 
@@ -178,9 +175,11 @@
       <app-google-button (credential)="googleSignUp($event)" />
     }
 
-    <p class="auth-switch">
-      Already have an account? <a class="text-link" routerLink="/login">Sign in</a>
-    </p>
+    @if (!success()) {
+      <p class="auth-switch">
+        Already have an account? <a class="text-link" routerLink="/login">Sign in</a>
+      </p>
+    }
   </div>
 
   <footer class="auth-footer">

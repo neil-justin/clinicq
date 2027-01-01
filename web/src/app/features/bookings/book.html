@@ -1,19 +1,24 @@
-<section class="patient-page" aria-labelledby="book-heading">
+<section class="patient-page book-page" aria-labelledby="book-heading">
   <header class="page-head">
-    <a class="back-link" routerLink="/find-care">← Back to Find care</a>
+    <a class="back-link" routerLink="/find-care">
+      <svg class="back-link__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M19 12H5" />
+        <path d="m12 19-7-7 7-7" />
+      </svg>
+      Back to Find care
+    </a>
     <h1 id="book-heading">Confirm your booking</h1>
-    <p class="page-intro">Review the slot and confirm. Pay any deposit after you book.</p>
   </header>
 
   @if (!slotId() || !startsAt()) {
-    <div class="alert alert--error" role="alert">
+    <div class="empty-state" role="alert">
       <h2>Choose a slot first</h2>
       <p>Pick an open time on Find care so we can hold it for you.</p>
       <a class="btn btn-primary btn-small" routerLink="/find-care">Find a slot</a>
     </div>
   } @else {
     @if (slotTaken()) {
-      <div class="alert alert--error" role="alert">
+      <div class="empty-state" role="alert">
         <h2>That time was just taken</h2>
         <p>
           Another patient booked {{ formatClinicDate(startsAt()) }} · {{ formatClinicTime(startsAt()) }}.
@@ -22,7 +27,7 @@
         <a class="btn btn-primary btn-small" routerLink="/find-care">Choose another time</a>
       </div>
     } @else if (error()) {
-      <div class="alert alert--error" role="alert">
+      <div class="empty-state" role="alert">
         <h2>Booking not confirmed</h2>
         <p>{{ error() }}</p>
         <button class="btn btn-secondary btn-small" type="button" (click)="submit()" [disabled]="submitting()">Try again</button>
@@ -58,16 +63,16 @@
             @if (profileUnavailable()) {
               <app-service-unavailable-alert (retry)="loadProfile()" [busy]="loadingProfile()" />
             } @else {
-              <div class="alert alert--error" role="alert">
-                <h2>Couldn't load your details</h2>
-                <p>Check your connection and try again.</p>
+              <div class="booking-notice" role="alert">
+                <h3>Couldn't load your details</h3>
+                <p class="muted small">Check your connection and try again.</p>
                 <button class="btn btn-secondary btn-small" type="button" (click)="loadProfile()">Try again</button>
               </div>
             }
           } @else if (timeConflict()) {
-            <div class="alert alert--error" role="alert">
-              <h2>You already have an appointment at this time</h2>
-              <p>Choose another slot to continue.</p>
+            <div class="booking-notice" role="alert">
+              <h3>You already have an appointment at this time</h3>
+              <p class="muted small">Choose a different time to continue.</p>
               <a class="btn btn-secondary btn-small" routerLink="/find-care">Choose another slot</a>
             </div>
           } @else if (profile(); as patient) {
@@ -85,32 +90,21 @@
                 before the appointment starts refunds any eligible deposit.
               </span>
             </label>
-            <div class="row" style="margin-top: 18px">
+            <div class="book-actions">
               <button
                 class="btn btn-primary book-confirm"
                 type="button"
                 [disabled]="!consent() || submitting()"
                 (click)="submit()"
               >
-                {{ submitting() ? 'Confirming…' : 'Confirm booking' }} <span class="arrow" aria-hidden="true">→</span>
+                {{ submitting() ? 'Confirming…' : 'Confirm booking' }}
               </button>
               <a class="btn btn-secondary" routerLink="/find-care">Choose another slot</a>
             </div>
-            @if (!consent()) {
-              <p class="field-hint">Tick the consent box to confirm your booking.</p>
-            } @else {
-              <p class="field-hint">Deposit payment is handled on the clinic's secure checkout page after booking.</p>
-            }
           }
         </section>
       </div>
 
-      <div class="panel panel--pale" style="margin-top: 24px">
-        <p class="section-title">After you confirm</p>
-        <p class="small">
-          If a deposit is required, you'll pay it on the clinic's secure checkout page. You can also pay later from Appointments.
-        </p>
-      </div>
     }
   }
 </section>

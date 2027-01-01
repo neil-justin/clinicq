@@ -1,7 +1,6 @@
-<section class="patient-page patient-page--narrow" aria-labelledby="status-heading">
+<section class="patient-page patient-page--narrow payment-status-page" aria-labelledby="status-heading">
   <header class="page-head">
     <h1 id="status-heading">Payment status</h1>
-    <p class="page-intro">Track your booking deposit after returning from checkout.</p>
   </header>
 
   @if (loading() && !payment()) {
@@ -21,17 +20,17 @@
     @if (unavailable()) {
       <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
     } @else {
-      <div class="alert alert--error" role="alert">
+      <div class="empty-state" role="alert">
         <h2>Couldn't load payment status</h2>
         <p>{{ error() }}</p>
-        <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+        <button class="btn btn-primary" type="button" (click)="load()">Try again</button>
       </div>
     }
   } @else if (missing() || !payment()) {
     <div class="empty-state">
       <p class="section-title">Deposit</p>
       <h2>No payment started yet</h2>
-      <p>Start a deposit from your booking or pay later from Appointments.</p>
+      <p>Pay from your booking or Appointments.</p>
       <a class="btn btn-primary" routerLink="/appointments">View appointments</a>
     </div>
   } @else if (payment(); as item) {
@@ -40,7 +39,7 @@
       <p class="section-title" id="deposit-summary-heading">Deposit</p>
       <div class="row row--between">
         <span class="money" style="font-size: 1.5rem">{{ formatMoney(item.amountCentavos) }}</span>
-        <span class="pill" [class.pill--paid]="status === 'paid' || status === 'partially_refunded'">
+        <span class="pill" [class.pill--paid]="status === 'paid' || status === 'partially_refunded'" [class.pill--failed]="status === 'failed' || status === 'expired'">
           {{ status === 'paid' || status === 'partially_refunded' ? 'Paid' : status === 'pending' ? 'Pending' : status === 'failed' || status === 'expired' ? 'Failed' : status === 'refunded' ? 'Refunded' : status }}
         </span>
       </div>
@@ -62,21 +61,17 @@
     <div style="margin-top: 20px">
       @if (status === 'paid' || status === 'partially_refunded') {
         <div class="alert" role="status">
-          <h2>Your deposit is paid</h2>
-          <p>Your appointment is confirmed.</p>
-          <p class="small" style="margin-top: 4px">
-            If you cancel before the appointment starts, any eligible deposit is refunded automatically.
-            Refunds can take a few days to appear.
-          </p>
+          <h2>Deposit paid</h2>
+          <p>Appointment confirmed. Cancel before it starts for an automatic refund.</p>
         </div>
         <div class="row" style="margin-top: 18px">
-          <a class="btn btn-primary" routerLink="/appointments">View appointments <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="btn btn-primary" routerLink="/appointments">View appointments</a>
           <a class="btn btn-secondary" routerLink="/find-care">Back to Find care</a>
         </div>
       } @else if (status === 'pending') {
         <div class="alert" role="status">
-          <h2>We're confirming your payment</h2>
-          <p>Your payment hasn't been confirmed yet. Your slot stays held; check again shortly.</p>
+          <h2>Confirming payment</h2>
+          <p>Checking with the payment provider. Your slot is held.</p>
         </div>
         @if (refreshError()) {
           <p class="field-error" role="alert" style="margin-top: 12px">{{ refreshError() }}</p>
@@ -88,24 +83,23 @@
           <a class="btn btn-secondary" routerLink="/appointments">Back to appointments</a>
         </div>
       } @else if (status === 'failed' || status === 'expired') {
-        <div class="alert alert--error" role="alert">
+        <div class="empty-state" role="alert">
           <h2>Payment didn't go through</h2>
-          <p>No charge was made. Try payment again, or pay later from Appointments.</p>
-        </div>
-        <div class="row" style="margin-top: 18px">
-          <button class="btn btn-primary" type="button" (click)="retryPayment()">Try payment again</button>
-          <a class="btn btn-secondary" routerLink="/appointments">Back to appointments</a>
+          <p>No charge was made. Try again or pay later.</p>
+          <div class="row" style="justify-content: center">
+            <button class="btn btn-primary" type="button" (click)="retryPayment()">Try payment again</button>
+            <a class="btn btn-secondary" routerLink="/appointments">Back to appointments</a>
+          </div>
         </div>
       } @else {
         <div class="alert" role="status">
-          <h2>Payment refunded</h2>
-          <p>This deposit has been refunded.</p>
+          <h2>Deposit refunded</h2>
+          <p>Refunded to your original payment method.</p>
         </div>
         <div class="row" style="margin-top: 18px">
           <a class="btn btn-primary" routerLink="/appointments">View appointments</a>
         </div>
       }
     </div>
-    <p style="margin-top: 18px"><a class="back-link" style="margin: 0" routerLink="/appointments">← Back to appointments</a></p>
   }
 </section>

@@ -117,7 +117,7 @@ export class Account implements OnInit {
       });
   }
 
-  private messageFor(error: ApiError, fallback = "Couldn't load your account. Try again."): string {
+  private messageFor(error: ApiError, fallback = 'Your account details did not load. Try again in a moment.'): string {
     if (error?.kind === 'network') return 'Check your connection and try again.';
     if (error?.code === 'patient_not_found') return 'Your profile could not be found. Sign in again.';
     return fallback;
