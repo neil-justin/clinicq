@@ -94,18 +94,20 @@ test('authenticated staff reach staff deep links and patients are sent to forbid
 test('root renders the public landing page', async ({ page }) => {
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('A calmer way to book care.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Appointment booking and waitlist for one clinic.',
+  );
   await expect(page).toHaveTitle('Clinicq — Appointment booking and waitlist for one clinic');
   await expect(
-    page.locator('.landing-hero').getByRole('link', { name: 'Book an appointment' }),
+    page.locator('.landing-hero').getByRole('link', { name: 'Book a visit', exact: true }),
   ).toHaveAttribute('href', '/find-care');
 
   await page
     .locator('.landing-footer')
-    .getByRole('link', { name: 'Features', exact: true })
+    .getByRole('link', { name: 'How it works', exact: true })
     .click();
-  await expect(page).toHaveURL(/\/#features$/);
-  await expect(page.locator('#features')).toBeInViewport();
+  await expect(page).toHaveURL(/\/#how-it-works$/);
+  await expect(page.locator('#how-it-works')).toBeInViewport();
 });
 
 test('authenticated patients reach patient deep links and are sent to forbidden on staff routes', async ({

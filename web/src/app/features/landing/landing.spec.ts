@@ -31,18 +31,19 @@ describe('Landing page', () => {
     const element = await renderLanding(null);
 
     expect(element.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'A calmer way to book care.',
+      'Appointment booking and waitlist for one clinic.',
     );
-    expect(element.querySelectorAll('main section')).toHaveLength(6);
-    for (const id of ['how-it-works', 'features', 'waitlist', 'stories']) {
+    expect(element.querySelectorAll('main section')).toHaveLength(4);
+    for (const id of ['how-it-works', 'waitlist', 'about']) {
       expect(element.querySelector(`#${id}`)).not.toBeNull();
     }
     expect(element.querySelector('a[href="/find-care"]')).not.toBeNull();
     expect(element.querySelector('a[href="/waitlist"]')).not.toBeNull();
     expect(element.querySelector('a[href="/login"]')).not.toBeNull();
+    expect(element.querySelector('a[href="https://github.com/neil-justin/clinicq"]')).not.toBeNull();
 
     const images = Array.from(element.querySelectorAll('img'));
-    expect(images).toHaveLength(3);
+    expect(images).toHaveLength(1);
     for (const image of images) {
       expect(image.getAttribute('src')).toMatch(/^\/images\/landing\//);
       expect(image.getAttribute('alt')?.length).toBeGreaterThan(10);

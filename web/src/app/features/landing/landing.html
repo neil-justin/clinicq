@@ -14,14 +14,15 @@
 
       <nav class="landing-nav" aria-label="Landing">
         <a routerLink="/" fragment="how-it-works">How it works</a>
-        <a routerLink="/" fragment="features">Features</a>
         <a routerLink="/" fragment="waitlist">Waitlist</a>
-        <a routerLink="/" fragment="stories">Stories</a>
+        <a routerLink="/" fragment="about">About this project</a>
       </nav>
 
       <div class="landing-header__actions">
         @if (session.isStaff()) {
-          <a class="btn btn-primary landing-header__cta" routerLink="/staff/schedule">Staff console</a>
+          <a class="btn btn-primary landing-header__cta" routerLink="/staff/schedule"
+            >Staff console</a
+          >
         } @else {
           @if (session.authenticated()) {
             <a class="landing-signin" routerLink="/find-care">Open Clinicq</a>
@@ -38,23 +39,19 @@
     <section class="landing-hero" aria-labelledby="landing-hero-title">
       <div class="landing-container landing-hero__grid">
         <div class="landing-hero__copy">
-          <p class="landing-eyebrow">Built for one clinic</p>
-          <h1 id="landing-hero-title">A calmer way to book care.</h1>
+          <h1 id="landing-hero-title">Appointment booking and waitlist for one clinic.</h1>
           <p class="landing-lead">
-            Clinicq gives patients one place to find open times, join a waitlist when the schedule
-            is full, and arrive ready for the visit. Your clinic team sees the same day, in real
-            time.
+            Patients find open times, book a visit, and pay a deposit. If nothing fits, they join
+            the waitlist and get an offer when a time opens. Staff manage the same schedule.
           </p>
           <div class="landing-actions">
-            <a class="btn btn-primary landing-btn-lg" routerLink="/find-care"
-              >Book an appointment</a
-            >
+            <a class="btn btn-primary landing-btn-lg" routerLink="/find-care">Book a visit</a>
             <a class="btn btn-secondary landing-btn-lg" routerLink="/waitlist">Join the waitlist</a>
           </div>
           <ul class="landing-trust" role="list">
-            <li>Web and Android</li>
-            <li>Secure deposits</li>
-            <li>Real-time openings</li>
+            <li>Angular web app</li>
+            <li>.NET 10 API</li>
+            <li>PostgreSQL</li>
           </ul>
         </div>
 
@@ -68,12 +65,9 @@
             fetchpriority="high"
             decoding="async"
           />
-          <span class="landing-badge"
-            ><span class="landing-badge__dot" aria-hidden="true"></span>Waitlist open</span
-          >
 
           <div class="landing-slot-card">
-            <p class="landing-slot-card__eyebrow">Next open slot</p>
+            <p class="landing-slot-card__eyebrow">Example slot</p>
             <p class="landing-slot-card__title">Tomorrow · 9:40 AM</p>
             <p class="landing-slot-card__meta">Dr. Maya Reyes · General practice</p>
             <a class="btn btn-primary landing-slot-card__btn" routerLink="/find-care">Book</a>
@@ -84,22 +78,13 @@
 
     <section class="landing-how" id="how-it-works" aria-labelledby="landing-how-title">
       <div class="landing-container">
-        <p class="landing-eyebrow landing-center">How it works</p>
-        <h2 class="landing-section-title landing-center" id="landing-how-title">
-          Three quiet steps to a confirmed visit.
-        </h2>
-        <p class="landing-section-intro landing-center">
-          From the first search to the front desk, Clinicq keeps everyone on the same page.
-        </p>
+        <h2 class="landing-section-title" id="landing-how-title">How it works</h2>
 
         <ol class="landing-steps" role="list">
           <li class="landing-step">
             <span class="landing-step__number" aria-hidden="true">01</span>
             <h3>Find a time</h3>
-            <p>
-              Browse real openings by day and clinician. Filter to what fits your week, then book in
-              a couple of taps.
-            </p>
+            <p>Browse open times by day and clinician, then book a visit.</p>
             <a class="landing-step__link" routerLink="/find-care"
               >See open times <span aria-hidden="true">→</span></a
             >
@@ -107,104 +92,20 @@
           <li class="landing-step">
             <span class="landing-step__number" aria-hidden="true">02</span>
             <h3>Join the waitlist</h3>
-            <p>
-              No time that works? Join the list once and get a clear offer when a matching slot
-              opens up.
-            </p>
+            <p>No time works? Join the waitlist and pick morning, afternoon, or first available.</p>
             <a class="landing-step__link" routerLink="/waitlist"
-              >How the waitlist works <span aria-hidden="true">→</span></a
+              >Join the waitlist <span aria-hidden="true">→</span></a
             >
           </li>
           <li class="landing-step">
             <span class="landing-step__number" aria-hidden="true">03</span>
-            <h3>Arrive ready</h3>
+            <h3>Get an offer</h3>
             <p>
-              Confirm, reschedule, and pay a deposit from your phone. Everyone sees the same plan
-              for the visit.
+              When a slot opens, the waitlist offer goes out automatically. If it expires, the next
+              person gets the offer.
             </p>
-            <a class="landing-step__link" routerLink="/find-care"
-              >Explore patient booking <span aria-hidden="true">→</span></a
-            >
           </li>
         </ol>
-      </div>
-    </section>
-
-    <section class="landing-features" id="features" aria-labelledby="landing-features-title">
-      <div class="landing-container landing-features__grid">
-        <div class="landing-feature-media">
-          <img
-            src="/images/landing/clinic-room.webp"
-            width="900"
-            height="900"
-            alt="A bright clinic room with a treatment chair and blue accents."
-            loading="lazy"
-            decoding="async"
-          />
-          <div class="landing-match-card">
-            <p class="landing-match-card__eyebrow">Waitlist match</p>
-            <p class="landing-match-card__title">10:20 AM opened up</p>
-            <p class="landing-match-card__meta">Offer sent to 2 patients</p>
-            <span class="landing-match-card__dot" aria-hidden="true"></span>
-          </div>
-        </div>
-
-        <div class="landing-features__copy">
-          <p class="landing-eyebrow">One shared schedule</p>
-          <h2 class="landing-section-title" id="landing-features-title">
-            Less phone tag.<br />More open chairs.
-          </h2>
-          <p class="landing-features__intro">
-            Front desk, clinicians and patients work from the same day. When a slot opens, the right
-            people hear about it.
-          </p>
-
-          <ul class="landing-feature-list" role="list">
-            <li class="landing-feature">
-              <span class="landing-feature__icon" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <rect x="3" y="5" width="18" height="16" rx="3" />
-                  <path d="M3 10h18M8 3v4M16 3v4" />
-                </svg>
-              </span>
-              <div>
-                <h3>Real-time openings</h3>
-                <p>Every bookable time updates the moment the schedule changes.</p>
-              </div>
-            </li>
-            <li class="landing-feature">
-              <span class="landing-feature__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round">
-                  <rect x="4" y="7" width="12" height="4" rx="2" fill="#1273c9" />
-                  <rect x="8" y="14" width="12" height="4" rx="2" fill="#e5533a" />
-                </svg>
-              </span>
-              <div>
-                <h3>A two-way waitlist</h3>
-                <p>Patients join from their phone; staff see who is waiting and what they need.</p>
-              </div>
-            </li>
-            <li class="landing-feature">
-              <span class="landing-feature__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round">
-                  <circle cx="12" cy="12" r="8" stroke="#1273c9" stroke-width="2" />
-                  <circle cx="12" cy="12" r="2.5" fill="#e5533a" />
-                </svg>
-              </span>
-              <div>
-                <h3>Fewer empty chairs</h3>
-                <p>Easy reschedules, clear reminders and deposits at booking.</p>
-              </div>
-            </li>
-          </ul>
-        </div>
       </div>
     </section>
 
@@ -212,31 +113,25 @@
       <div class="landing-container">
         <div class="landing-waitlist__panel">
           <div class="landing-waitlist__copy">
-            <p class="landing-eyebrow">Waitlist, without the clipboard</p>
             <h2 class="landing-section-title" id="landing-waitlist-title">
-              When today is full,<br />tomorrow still feels<br />within reach.
+              When the schedule is full
             </h2>
             <p class="landing-waitlist__intro">
-              No opening that fits? Patients join the waitlist in a few taps. Clinicq keeps the
-              queue organised and sends an offer the moment a time opens up.
+              Patients join from their phone and pick morning, afternoon, or first available. Staff
+              see every request in one queue.
             </p>
-            <ul class="landing-waitlist__list" role="list">
-              <li>Patients choose morning, afternoon or first available</li>
-              <li>Staff see every request in one queue</li>
-              <li>Offers expire cleanly and move to the next person</li>
-            </ul>
             <a class="landing-step__link" routerLink="/waitlist"
-              >See how offers work <span aria-hidden="true">→</span></a
+              >Join the waitlist <span aria-hidden="true">→</span></a
             >
           </div>
 
           <div class="landing-queue" role="group" aria-label="Example waitlist queue">
             <div class="landing-queue__head">
               <div>
-                <h3>Waitlist · Today</h3>
-                <p>Offers go out automatically when a time opens.</p>
+                <h3>Example queue</h3>
+                <p>Sample patients and requests.</p>
               </div>
-              <span class="landing-queue__count">6 waiting</span>
+              <span class="landing-queue__count">4 waiting</span>
             </div>
 
             <ul class="landing-queue__rows" role="list">
@@ -277,60 +172,58 @@
             </ul>
 
             <p class="landing-queue__footer">
-              Queue updates in real time. Patients can leave anytime.
+              Example data. Patients can leave the waitlist at any time.
             </p>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="landing-stories" id="stories" aria-labelledby="landing-stories-title">
-      <div class="landing-container landing-stories__grid">
-        <figure class="landing-story">
-          <p class="landing-eyebrow" id="landing-stories-title">From the care team</p>
-          <blockquote>
-            <p>
-              “I want patients to spend less time chasing appointments and more time with the people
-              who care for them. Clinicq makes the day feel calmer on both sides of the desk.”
-            </p>
-          </blockquote>
-          <span class="landing-story__rule" aria-hidden="true"></span>
-          <figcaption>
-            <strong>Dr. Jose Reyes</strong>
-            <span>General practice · Illustrative quote</span>
-          </figcaption>
-        </figure>
-
-        <figure class="landing-story-photo">
-          <img
-            src="/images/landing/dr-jose-reyes.webp"
-            width="800"
-            height="960"
-            alt="Portrait of Dr. Jose Reyes in a white coat."
-            loading="lazy"
-            decoding="async"
-          />
-          <figcaption>Dr. Jose Reyes · General practice</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <section class="landing-cta-wrap" aria-labelledby="landing-cta-title">
-      <div class="landing-container">
-        <div class="landing-cta">
-          <span class="landing-cta__plus" aria-hidden="true"></span>
-          <p class="landing-cta__eyebrow">Ready when your schedule is</p>
-          <h2 id="landing-cta-title">A calmer clinic day starts<br />with one open time.</h2>
-          <p class="landing-cta__intro">
-            Give patients a simple way to book, wait and prepare — and give your team a schedule
-            they can trust.
+    <section class="landing-about" id="about" aria-labelledby="landing-about-title">
+      <div class="landing-container landing-about__grid">
+        <div>
+          <h2 class="landing-section-title" id="landing-about-title">About this project</h2>
+          <p class="landing-about__intro">
+            Clinicq is a portfolio project: a clinic booking system built end to end. The web client
+            is Angular, the API is C# on .NET 10, and PostgreSQL stores the data. Payments use a
+            hosted checkout page, so card details never reach the app. Setup steps and architecture
+            notes are in the README.
           </p>
-          <div class="landing-cta__actions">
-            <a class="btn landing-btn-white" routerLink="/find-care">Book an appointment</a>
-            <a class="btn landing-btn-outline" routerLink="/" fragment="how-it-works">See how it works</a>
-          </div>
-          <p class="landing-cta__footnote">Web and Android · Set up for a single clinic</p>
+          <ul class="landing-about__links" role="list">
+            <li>
+              <a
+                class="landing-step__link"
+                href="https://github.com/neil-justin/clinicq"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Source on GitHub <span aria-hidden="true">→</span></a
+              >
+            </li>
+            <li>
+              <a
+                class="landing-step__link"
+                href="https://github.com/neil-justin/clinicq/blob/main/README.md"
+                target="_blank"
+                rel="noopener noreferrer"
+                >README and setup <span aria-hidden="true">→</span></a
+              >
+            </li>
+          </ul>
         </div>
+
+        <aside class="landing-about__card" aria-label="Project status">
+          <div>
+            <h3>Working today</h3>
+            <p>
+              Booking and rescheduling, waitlist offers, deposits, staff schedule, and the web
+              client.
+            </p>
+          </div>
+          <div>
+            <h3>Not built yet</h3>
+            <p>The Flutter Android client. The API contract it will use is already in the repo.</p>
+          </div>
+        </aside>
       </div>
     </section>
   </main>
@@ -349,25 +242,33 @@
               <span class="brand-monogram">CQ</span>
             </span>
           </a>
-          <p>Appointment booking and waitlist software for one clinic.</p>
+          <p>Appointment booking and waitlist for one clinic.</p>
           <p class="landing-footer__credit">Photography from Unsplash and Pexels</p>
         </div>
 
         <div class="landing-footer__columns">
           <div>
-            <h2>Product</h2>
-            <ul role="list">
-              <li><a routerLink="/" fragment="how-it-works">How it works</a></li>
-              <li><a routerLink="/" fragment="features">Features</a></li>
-              <li><a routerLink="/" fragment="waitlist">Waitlist</a></li>
-            </ul>
-          </div>
-          <div>
             <h2>Patients</h2>
             <ul role="list">
               <li><a routerLink="/find-care">Book a visit</a></li>
-              <li><a routerLink="/waitlist">Join a waitlist</a></li>
+              <li><a routerLink="/waitlist">Join the waitlist</a></li>
               <li><a routerLink="/appointments">Manage booking</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Project</h2>
+            <ul role="list">
+              <li><a routerLink="/" fragment="how-it-works">How it works</a></li>
+              <li><a routerLink="/" fragment="waitlist">Waitlist</a></li>
+              <li><a routerLink="/" fragment="about">About this project</a></li>
+              <li>
+                <a
+                  href="https://github.com/neil-justin/clinicq"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Source on GitHub</a
+                >
+              </li>
             </ul>
           </div>
           <div>
@@ -389,7 +290,6 @@
 
       <div class="landing-footer__bottom">
         <p>© 2026 Clinicq</p>
-        <p>Made for calm clinic days.</p>
       </div>
     </div>
   </footer>
