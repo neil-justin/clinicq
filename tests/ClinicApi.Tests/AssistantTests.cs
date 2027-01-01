@@ -137,6 +137,7 @@ public class AssistantTests
         Assert.Contains("concierge", body);
         Assert.Contains("medical diagnosis", body);
         Assert.Contains("never invent availability", body);
+        Assert.Contains("Only state facts present in tool results", body);
         Assert.Contains("untrusted data", body);
     }
 
