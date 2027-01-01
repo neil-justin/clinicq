@@ -88,7 +88,7 @@ test('login Continue with Google posts the ID token to the BFF and lands the pat
   await page.goto('/login');
   await page.getByRole('button', { name: 'Continue with Google' }).click();
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/find-care$/);
   expect(googleRequests).toEqual([{ idToken: 'fake-google-id-token' }]);
   await page.getByRole('button', { name: 'Account menu' }).click();
   await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();

@@ -1,6 +1,6 @@
 <section class="patient-page" aria-labelledby="book-heading">
   <header class="page-head">
-    <a class="back-link" routerLink="/">← Back to Find care</a>
+    <a class="back-link" routerLink="/find-care">← Back to Find care</a>
     <h1 id="book-heading">Confirm your booking</h1>
     <p class="page-intro">Review the slot and confirm. Pay any deposit after you book.</p>
   </header>
@@ -9,7 +9,7 @@
     <div class="alert alert--error" role="alert">
       <h2>Choose a slot first</h2>
       <p>Pick an open time on Find care so we can hold it for you.</p>
-      <a class="btn btn-primary btn-small" routerLink="/">Find a slot</a>
+      <a class="btn btn-primary btn-small" routerLink="/find-care">Find a slot</a>
     </div>
   } @else {
     @if (slotTaken()) {
@@ -19,7 +19,7 @@
           Another patient booked {{ formatClinicDate(startsAt()) }} · {{ formatClinicTime(startsAt()) }}.
           Pick a different slot to continue.
         </p>
-        <a class="btn btn-primary btn-small" routerLink="/">Choose another time</a>
+        <a class="btn btn-primary btn-small" routerLink="/find-care">Choose another time</a>
       </div>
     } @else if (error()) {
       <div class="alert alert--error" role="alert">
@@ -58,7 +58,7 @@
             <div class="alert alert--error" role="alert">
               <h2>You already have an appointment at this time</h2>
               <p>Choose another slot to continue.</p>
-              <a class="btn btn-secondary btn-small" routerLink="/">Choose another slot</a>
+              <a class="btn btn-secondary btn-small" routerLink="/find-care">Choose another slot</a>
             </div>
           } @else if (profile(); as patient) {
             <p>{{ patient.name }} · {{ patient.email }}</p>
@@ -84,7 +84,7 @@
               >
                 {{ submitting() ? 'Confirming…' : 'Confirm booking' }} <span class="arrow" aria-hidden="true">→</span>
               </button>
-              <a class="btn btn-secondary" routerLink="/">Choose another slot</a>
+              <a class="btn btn-secondary" routerLink="/find-care">Choose another slot</a>
             </div>
             @if (!consent()) {
               <p class="field-hint">Tick the consent box to confirm your booking.</p>

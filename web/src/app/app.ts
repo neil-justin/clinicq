@@ -16,9 +16,10 @@ export class App {
   readonly menuOpen = signal(false);
   readonly profileOpen = signal(false);
   readonly currentPath = signal(this.router.url.split(/[?#]/, 1)[0] || '/');
+  readonly showAppHeader = computed(() => this.currentPath() !== '/');
   readonly activeSection = computed(() => {
     const path = this.currentPath();
-    if (path === '/' || path.startsWith('/book')) return 'care';
+    if (path === '/find-care' || path.startsWith('/book')) return 'care';
     if (path.startsWith('/appointments') || path.startsWith('/checkout') || path.startsWith('/payments'))
       return 'appointments';
     if (path.startsWith('/waitlist')) return 'waitlist';

@@ -187,8 +187,8 @@ describe('safe return URLs', () => {
 
   it('falls back to the role landing page', () => {
     expect(postLoginDestination('/staff/bookings', 'staff')).toBe('/staff/bookings');
-    expect(postLoginDestination('/staff/bookings', 'patient')).toBe('/');
+    expect(postLoginDestination('/staff/bookings', 'patient')).toBe('/find-care');
     expect(postLoginDestination(null, 'staff')).toBe('/staff/schedule');
-    expect(postLoginDestination('//evil.example', 'patient')).toBe('/');
+    expect(postLoginDestination('//evil.example', 'patient')).toBe('/find-care');
   });
 });

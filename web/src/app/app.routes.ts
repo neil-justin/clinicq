@@ -1,7 +1,9 @@
 import { Routes } from '@angular/router';
 import { staffGuard } from './core/auth/auth.guards';
+import { LANDING_ROUTES } from './features/landing/landing.routes';
 
 export const routes: Routes = [
+  ...LANDING_ROUTES,
   {
     path: '',
     loadChildren: () => import('./features/catalog/catalog.routes').then((m) => m.CATALOG_ROUTES),
