@@ -201,10 +201,25 @@ internal static class PaymentEndpoints
                         : Problem(409, "idempotency_conflict", "This key was used for a different request.");
                 }
 
+                await db.Payments
+                    .Where(payment => payment.BookingId == body.BookingId
+                        && payment.Status == PaymentStatus.Pending
+                        && (payment.ProviderSessionId == null || payment.ProviderSessionId == ""))
+                    .ExecuteUpdateAsync(
+                        setters => setters
+                            .SetProperty(payment => payment.Status, PaymentStatus.Expired)
+                            .SetProperty(payment => payment.UpdatedAtUtc, now)
+                            .SetProperty(payment => payment.Version, payment => payment.Version + 1),
+                        ct)
+                    .WaitAsync(ct);
+
                 var active = await db.Payments.AsNoTracking()
                     .AnyAsync(payment => payment.BookingId == body.BookingId
                         && payment.Status != PaymentStatus.Failed
-                        && payment.Status != PaymentStatus.Expired, ct)
+                        && payment.Status != PaymentStatus.Expired
+                        && !(payment.Status == PaymentStatus.Pending
+                            && (payment.ProviderSessionId == null
+                                || payment.ProviderSessionId == "")), ct)
                     .WaitAsync(ct);
                 if (active)
                 {

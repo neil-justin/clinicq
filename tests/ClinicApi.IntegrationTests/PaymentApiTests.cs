@@ -78,6 +78,44 @@ public class PaymentApiTests : IClassFixture<ClinicApiFactory>
     }
 
     [Fact]
+    public async Task Checkout_IgnoresOrphanPendingPaymentWithoutProviderSession()
+    {
+        var seeded = await SeedBookingAsync();
+        using (var scope = _factory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+            var now = DateTime.UtcNow;
+            db.Payments.Add(new Payment
+            {
+                Id = ClinicId.New(),
+                BookingId = seeded.BookingId,
+                PatientId = seeded.PatientId,
+                Provider = "fake",
+                Status = PaymentStatus.Pending,
+                AmountCentavos = 50000,
+                Currency = "PHP",
+                IdempotencyKey = $"seed-orphan-{Guid.NewGuid():N}",
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var patient = _factory.CreatePatientClient(seeded.PatientId);
+        var created = await PostCheckoutAsync(patient, seeded.BookingId, Guid.NewGuid().ToString());
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var verify = _factory.CreateScope();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<ClinicDbContext>();
+        var payments = await verifyDb.Payments.AsNoTracking()
+            .Where(payment => payment.BookingId == seeded.BookingId)
+            .ToListAsync();
+        Assert.Equal(2, payments.Count);
+        Assert.Contains(payments, payment => payment.Status == PaymentStatus.Expired && payment.ProviderSessionId == null);
+        Assert.Contains(payments, payment => payment.Status == PaymentStatus.Pending && payment.ProviderSessionId != null);
+    }
+
+    [Fact]
     public async Task Checkout_ReplaysSamePaymentForSameKey()
     {
         var seeded = await SeedBookingAsync();

@@ -83,11 +83,13 @@ public sealed class PaymentConfirmationSweep(
                 )::double precision AS "Value"
                 FROM "Payments"
                 WHERE "Status" = 'pending'
+                  AND "Provider" = {1}
                   AND "ProviderSessionId" IS NOT NULL
                   AND ("ConfirmationNextAttemptAtUtc" IS NULL OR "ConfirmationNextAttemptAtUtc" <= {0})
                   AND ("ConfirmationLeaseUntilUtc" IS NULL OR "ConfirmationLeaseUntilUtc" <= {0})
                 """,
-                now)
+                now,
+                provider.Name)
             .SingleAsync(ct)
             .WaitAsync(ct);
     }
@@ -101,6 +103,7 @@ public sealed class PaymentConfirmationSweep(
                 WITH claimed AS (
                     SELECT "Id" FROM "Payments"
                     WHERE "Status" = {0}
+                      AND "Provider" = {5}
                       AND "ProviderSessionId" IS NOT NULL
                       AND ("ConfirmationNextAttemptAtUtc" IS NULL OR "ConfirmationNextAttemptAtUtc" <= {1})
                       AND ("ConfirmationLeaseUntilUtc" IS NULL OR "ConfirmationLeaseUntilUtc" <= {1})
@@ -120,7 +123,8 @@ public sealed class PaymentConfirmationSweep(
                 now,
                 _batchSize,
                 owner,
-                _leaseSeconds)
+                _leaseSeconds,
+                provider.Name)
             .AsNoTracking()
             .ToListAsync(ct)
             .WaitAsync(ct);
