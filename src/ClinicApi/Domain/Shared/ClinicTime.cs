@@ -36,8 +36,10 @@ public sealed class ClinicTime
         }
     }
 
-    public DateOnly LocalDate(DateTime utc) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZone));
+    public DateTime ToLocalTime(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZone);
+
+    public DateOnly LocalDate(DateTime utc) => DateOnly.FromDateTime(ToLocalTime(utc));
 
     public (DateTime StartUtc, DateTime EndUtc) DayRangeUtc(DateOnly date) =>
         (StartOfLocalDayUtc(date), StartOfLocalDayUtc(date.AddDays(1)));

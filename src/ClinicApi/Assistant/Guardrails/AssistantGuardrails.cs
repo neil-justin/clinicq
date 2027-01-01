@@ -15,7 +15,7 @@ public static class AssistantGuardrails
     private static readonly Regex ClockTime = new(@"\b\d{1,2}:\d{2}\b", RegexOptions.Compiled);
 
     public const string InjectionRefusal =
-        "The assistant only answers questions about clinic appointments.";
+        "The assistant only helps with clinic appointments, services, waitlist, payments and clinic information.";
 
     public const string UngroundedReply =
         "I could not verify any appointment times. Please ask about a specific date.";

@@ -34,6 +34,7 @@ per-subject rate limit.
 | `Assistant:RateLimit:Enabled` | false turns off the assistant rate limit |
 | `Assistant:RateLimit:PermitLimit` | assistant requests per window per caller (default 10) |
 | `Assistant:RateLimit:WindowSeconds` | assistant window length in seconds (default 60) |
+| `Assistant:DailyTokenLimit` | per-caller daily assistant token budget before `429 assistant_budget_exhausted` (default 50000) |
 | `Traffic:Concurrency:Enabled` | false turns off the in-flight limit and wait queue |
 | `Traffic:Concurrency:PermitLimit` | live in-flight leases across the service (default 64) |
 | `Traffic:Concurrency:QueueLimit` | waiters allowed per replica before `503` (default 16) |

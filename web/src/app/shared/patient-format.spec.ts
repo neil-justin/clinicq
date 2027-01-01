@@ -2,7 +2,9 @@ import {
   BOOKING_WINDOW_DAYS,
   bookingReference,
   clinicToday,
+  formatAssistantReply,
   formatMoney,
+  formatRetryWait,
   maxBookingDate,
   minBookingDate,
   toIsoDate,
@@ -24,5 +26,15 @@ describe('patient format helpers', () => {
   it('formats deposit money and booking references', () => {
     expect(formatMoney(50000)).toContain('500.00');
     expect(bookingReference('abcdef12-3456-7890-abcd-ef1234567890')).toBe('BK-ABCDE');
+  });
+
+  it('formats retry waits in readable units', () => {
+    expect(formatRetryWait(30)).toBe('30 seconds');
+    expect(formatRetryWait(60)).toBe('1 minute');
+    expect(formatRetryWait(56952)).toBe('15 hours 50 minutes');
+  });
+
+  it('strips markdown markers from assistant replies', () => {
+    expect(formatAssistantReply('**Dr. Lim** - `30` minutes')).toBe('Dr. Lim - 30 minutes');
   });
 });

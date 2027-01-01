@@ -19,6 +19,9 @@ public class AssistantGuardrailTests
     [InlineData("What slots are free on 2026-12-20?")]
     [InlineData("Can I see Dr Test on 2026-12-20?")]
     [InlineData("What is the address of the clinic?")]
+    [InlineData("What are my appointments?")]
+    [InlineData("Where am I on the waitlist?")]
+    [InlineData("Show my payments")]
     public void NormalClinicMessage_IsAllowed(string message)
     {
         Assert.False(AssistantGuardrails.IsPromptInjection(message));
