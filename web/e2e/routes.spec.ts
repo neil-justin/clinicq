@@ -95,7 +95,7 @@ test('root renders the public landing page', async ({ page }) => {
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Clinic booking that handles the edge cases.',
+    'Clinic booking with the rules on the server.',
   );
   await expect(page).toHaveTitle(
     'Clinicq — Online doctor appointment booking by Neil Justin Mallari',
