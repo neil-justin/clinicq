@@ -2830,13 +2830,6 @@ app-loading-skeleton {
   margin-top: 28px;
 }
 
-.landing-fine {
-  margin: 16px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .landing-visual {
   position: relative;
   padding: 22px 8px 26px 22px;
@@ -3076,68 +3069,48 @@ app-loading-skeleton {
 }
 
 .landing-footer {
-  padding: 0 0 40px;
+  padding: 0 0 32px;
 }
 
 .landing-footer__inner {
-  padding-top: 44px;
+  padding-top: 28px;
   border-top: 1px solid var(--border);
 }
 
-.landing-footer__top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 48px;
-  align-items: start;
+.landing-footer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 28px;
 }
 
-.landing-footer__brand p {
-  margin: 16px 0 0;
+.landing-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
   color: var(--muted);
   font-size: 14px;
-  line-height: 1.55;
 }
 
-.landing-footer__columns {
-  display: grid;
-  grid-template-columns: auto;
-  gap: 32px;
-}
-
-.landing-footer__columns h2 {
-  margin: 2px 0 0;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.landing-footer__columns ul {
-  display: grid;
-  gap: 16px;
-  margin: 22px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.landing-footer__columns a {
+.landing-footer__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--muted);
-  font-size: 14px;
   text-decoration: none;
 }
 
-.landing-footer__columns a:hover {
+.landing-footer__links a:hover {
   color: var(--blue-hover);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .landing-footer__bottom {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 48px;
-  padding-top: 22px;
+  margin-top: 16px;
+  padding-top: 16px;
   color: var(--muted);
   font-size: 12px;
   border-top: 1px solid var(--border);
@@ -3166,10 +3139,6 @@ app-loading-skeleton {
     padding: 48px 0 44px;
   }
 
-  .landing-footer__top {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 36px;
-  }
 }
 
 @media (max-width: 760px) {
@@ -3276,9 +3245,6 @@ app-loading-skeleton {
     padding-top: 32px;
   }
 
-  .landing-footer__columns {
-    gap: 28px 24px;
-  }
 
   .landing-footer__bottom {
     margin-top: 36px;

@@ -107,8 +107,9 @@ The public landing page lives at `/`. Find care lives at `/find-care` after sign
 patient navigation points there. The landing page uses the Style A tokens and targets
 technical recruiters only, presenting the project as owned portfolio work while keeping the
 live app one click away. It uses a split product layout: hero copy beside a framed app
-screenshot, a core stack logo strip and a numbered list of bookkeeping rules. The footer keeps
-only the brand mark, legal links and session action. Signed-in patients see `Open Clinicq`,
+screenshot, a core stack logo strip and a numbered list of bookkeeping rules. The footer is a
+compact bar with the brand mark, source link, legal links and session action. Signed-in
+patients see `Open Clinicq`,
 signed-in staff see `Staff console`, and hidden guest `Sign in` actions switch to the matching
 app action. Copy talks about outcomes and ownership without first-person phrasing or absolute
 claims, and stays plain and specific: no slogan headings, no invented testimonials, and no
