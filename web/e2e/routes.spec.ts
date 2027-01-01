@@ -95,21 +95,21 @@ test('root renders the public landing page', async ({ page }) => {
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Clinic booking, from first click to paid deposit.',
+    'Clinic booking that holds up on busy days.',
   );
   await expect(page).toHaveTitle(
     'Clinicq — Online doctor appointment booking by Neil Justin Mallari',
   );
   await expect(
-    page.locator('.landing-hero').getByRole('link', { name: 'Open the app', exact: true }),
+    page.locator('.landing-hero').getByRole('link', { name: 'Open the live app', exact: true }),
   ).toHaveAttribute('href', '/find-care');
 
   await page
     .locator('.landing-footer')
-    .getByRole('link', { name: 'Engineering highlights', exact: true })
+    .getByRole('link', { name: 'Why Clinicq', exact: true })
     .click();
-  await expect(page).toHaveURL(/\/#engineering$/);
-  await expect(page.locator('#engineering')).toBeInViewport();
+  await expect(page).toHaveURL(/\/#why$/);
+  await expect(page.locator('#why')).toBeInViewport();
 });
 
 test('authenticated patients reach patient deep links and are sent to forbidden on staff routes', async ({
