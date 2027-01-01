@@ -32,8 +32,7 @@ services:
       - key: Groq__ApiKey
         sync: false
       - key: Payments__Provider
-        # keep fake until Maya Checkout keys are configured
-        value: fake
+        value: maya
       - key: Payments__PublicKey
         sync: false
       - key: Payments__SecretKey
