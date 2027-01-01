@@ -11,6 +11,7 @@ const config = {
   googleClientId: process.env.WEB_GOOGLE_CLIENT_ID ?? '',
   sentryDsn: process.env.WEB_SENTRY_DSN ?? '',
   environment: process.env.WEB_ENVIRONMENT ?? process.env.NODE_ENV ?? 'production',
+  paymentsSandbox: (process.env.WEB_PAYMENTS_SANDBOX ?? 'true').toLowerCase() !== 'false',
 };
 
 mkdirSync(dirname(target), { recursive: true });
