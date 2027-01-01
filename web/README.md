@@ -96,7 +96,9 @@ owner Google Cloud setup). `API_ORIGIN` is the upstream API origin (a Worker var
 workflow sets it from `WEB_API_ORIGIN`). Login and Google-login error responses pass through
 only structured JSON problems; non-JSON upstream pages such as a Render 502 HTML page become
 a sanitized `upstream_unavailable` JSON problem, and the Angular client refuses to display
-HTML error bodies as form detail.
+HTML error bodies as form detail. During a Render cold start, safe reads retry with backoff
+while sign-in, token refresh and writes wait for `/health/ready` before running once. The
+Angular shell shows a waking notice after 1.5 seconds without changing route.
 
 ## Cloudflare Workers Static Assets and Sentry
 
