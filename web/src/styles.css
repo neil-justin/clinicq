@@ -3445,9 +3445,11 @@ app-loading-skeleton {
 
 .slot-day__doctor {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
   gap: 12px;
   min-width: 0;
+  text-align: center;
 }
 
 .slot-day__avatar {
@@ -3476,6 +3478,7 @@ app-loading-skeleton {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: center;
   gap: 2px 10px;
 }
 
