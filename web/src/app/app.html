@@ -1,5 +1,16 @@
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
+@if (wakeStatus.visible()) {
+  <div
+    class="service-wake-notice"
+    [class.is-leaving]="wakeStatus.leaving()"
+    role="status"
+    aria-live="polite"
+  >
+    The service is waking up. This can take up to a minute. Your page will continue automatically.
+  </div>
+}
+
 @if (showAppHeader()) {
 @if (session.isPatient()) {
   <header class="app-header">

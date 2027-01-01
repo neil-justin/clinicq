@@ -104,7 +104,12 @@ Follow these steps in order. All environments send mail through the Mailjet Send
   (login/session/logout) and `m16l8` (renewal/rotation). Login and Google-login only relay
   structured JSON problems from the API; an HTML or malformed upstream error (for example a
   Render 502 page while the API is cold or restarting) becomes a JSON
-  `upstream_unavailable` problem without forwarding the upstream body. Android stores its
+  `upstream_unavailable` problem without forwarding the upstream body. To survive a Render
+  free cold start, the BFF retries safe reads and waits on `/health/ready` (bounded to 75
+  seconds) before sign-in, token refresh, or a state-changing request, then sends that
+  request once; writes and refresh rotation are never replayed. The web client shows a
+  waking notice when an API request is still pending after 1.5 seconds and stays on the
+  current route. Android stores its
   refresh token in `flutter_secure_storage` and uses a serialized refresh interceptor so two
   requests do not race the same refresh token.
 - `POST /v1/auth/revoke` with the access token is logout and revoke-all: it bumps the user's
