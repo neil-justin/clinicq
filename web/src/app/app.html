@@ -42,20 +42,8 @@
         >{{ initials() }}</button>
         @if (profileOpen()) {
           <div id="profile-menu" class="profile-menu" role="menu" aria-label="Account">
-            <a role="menuitem" routerLink="/account" [class.is-active]="activeSection() === 'account'" [attr.aria-current]="activeSection() === 'account' ? 'page' : null" (click)="closeMenus()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="8" r="3.5" />
-                <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
-              </svg>
-              Account
-            </a>
-            <button role="menuitem" type="button" (click)="logout()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4" />
-                <path d="M15 8l4 4-4 4M19 12H9" />
-              </svg>
-              Sign out
-            </button>
+            <a role="menuitem" routerLink="/account" [class.is-active]="activeSection() === 'account'" [attr.aria-current]="activeSection() === 'account' ? 'page' : null" (click)="closeMenus()">Account</a>
+            <button role="menuitem" type="button" (click)="logout()">Sign out</button>
           </div>
         }
       </div>
@@ -64,6 +52,7 @@
     <button
       type="button"
       class="menu-toggle"
+      #menuToggle
       [attr.aria-expanded]="menuOpen()"
       aria-controls="patient-mobile-menu"
       [attr.aria-label]="menuOpen() ? 'Close menu' : 'Open menu'"
@@ -77,8 +66,14 @@
     </button>
   </header>
 
-  @if (menuOpen()) {
-    <nav id="patient-mobile-menu" class="mobile-menu" aria-label="Menu">
+  <div
+    class="mobile-menu-layer"
+    [class.is-open]="menuOpen()"
+    [attr.inert]="menuOpen() ? null : ''"
+    [attr.aria-hidden]="menuOpen() ? null : 'true'"
+  >
+    <div class="mobile-menu-backdrop" aria-hidden="true" (click)="closeMenu(true)"></div>
+    <nav #mobileMenu id="patient-mobile-menu" class="mobile-menu" aria-label="Menu">
       <a routerLink="/find-care" [class.is-active]="activeSection() === 'care'" [attr.aria-current]="activeSection() === 'care' ? 'page' : null" (click)="closeMenu()">Find care</a>
       <a routerLink="/appointments" [class.is-active]="activeSection() === 'appointments'" [attr.aria-current]="activeSection() === 'appointments' ? 'page' : null" (click)="closeMenu()">Appointments</a>
       <a routerLink="/waitlist" [class.is-active]="activeSection() === 'waitlist'" [attr.aria-current]="activeSection() === 'waitlist' ? 'page' : null" (click)="closeMenu()">Waitlist</a>
@@ -87,7 +82,7 @@
       <a routerLink="/account" [class.is-active]="activeSection() === 'account'" [attr.aria-current]="activeSection() === 'account' ? 'page' : null" (click)="closeMenu()">Account</a>
       <button type="button" (click)="logout()">Sign out</button>
     </nav>
-  }
+  </div>
 } @else {
   <header class="site-header">
     <a class="brand" routerLink="/" aria-label="Clinicq home">

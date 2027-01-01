@@ -1,24 +1,22 @@
-<section class="patient-page" aria-labelledby="waitlist-heading">
+<section class="patient-page waitlist-page" aria-labelledby="waitlist-heading">
   <header class="page-head">
     <h1 id="waitlist-heading">Waitlist requests</h1>
-    <p class="page-intro">Join a doctor's waitlist and we will email you when an appointment opens.</p>
   </header>
 
   @if (error()) {
     @if (unavailable()) {
       <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
     } @else {
-      <div class="alert alert--error" role="alert">
+      <div class="empty-state" role="alert">
         <h2>Couldn't load the waitlist</h2>
         <p>{{ error() }}</p>
-        <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+        <button class="btn btn-primary" type="button" (click)="load()">Try again</button>
       </div>
     }
   } @else {
     <div class="two-col">
       <section class="panel" aria-labelledby="requests-heading">
         <h2 id="requests-heading">Your requests</h2>
-        <p class="muted small">Status shows open requests. Position follows the order you joined, oldest first.</p>
         <div class="divider"></div>
 
         @if (loading() && entries().length === 0) {
@@ -40,7 +38,7 @@
           <div style="padding: 8px 0 4px">
             <p class="section-title">No requests</p>
             <h3>You're not on any waitlists</h3>
-            <p class="muted small" style="margin-bottom: 14px">Join a doctor's waitlist and we'll email you when an appointment opens.</p>
+            <p class="muted small" style="margin-bottom: 14px">Pick a doctor to get notified when a slot opens.</p>
             <a class="btn btn-secondary btn-small" routerLink="/find-care">Find care</a>
           </div>
         } @else {
@@ -51,7 +49,6 @@
                 <p>Requested {{ formatClinicDate(entry.createdAtUtc) }}</p>
               </div>
               <div class="row" style="gap: 8px; justify-content: flex-end">
-                <span class="pill">On waitlist</span>
                 <span class="pill pill--muted">Position #{{ entry.position }}</span>
               </div>
             </article>
@@ -85,13 +82,12 @@
               }
             </div>
             <button class="btn btn-primary btn-full" type="submit" [disabled]="!selectedDoctor() || joining()">
-              {{ joining() ? 'Joining…' : 'Join waitlist' }} <span class="arrow" aria-hidden="true">→</span>
+              {{ joining() ? 'Joining…' : 'Join waitlist' }}
             </button>
             <p class="muted small">We'll email you when an appointment opens.</p>
           </form>
         } @else {
           <div class="quiet-state" role="status">
-            <span class="quiet-state__icon" aria-hidden="true">✓</span>
             <div>
               <strong>You're on every waitlist</strong>
               <p class="muted small">You're already on the waitlist for every doctor. We'll email you when an appointment opens.</p>
@@ -102,13 +98,10 @@
         @if (joined()) {
           <div class="alert" role="status" style="margin-top: 14px">
             <h3>You're on the waitlist</h3>
-            <p>We'll email you when a matching slot opens.</p>
           </div>
         }
         @if (joinError()) {
-          <div class="alert alert--error" role="alert" style="margin-top: 14px">
-            <p>{{ joinError() }}</p>
-          </div>
+          <p class="form-error" role="alert" style="margin-top: 14px">{{ joinError() }}</p>
         }
       </section>
     </div>

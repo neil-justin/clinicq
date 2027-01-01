@@ -234,7 +234,7 @@ export class Discovery implements OnInit {
     }
     if (error?.kind === 'network') return 'Check your connection and try again.';
     if (error?.status === 429) return 'Too many searches. Wait a moment and try again.';
-    return "Couldn't load slots. Try again.";
+    return 'The schedule did not respond. Try again in a moment.';
   }
 }
 

@@ -123,6 +123,6 @@ export class Waitlist implements OnInit {
 
   private messageFor(error: ApiError): string {
     if (error?.kind === 'network') return 'Check your connection and try again.';
-    return "Couldn't load the waitlist. Try again.";
+    return 'Your waitlist requests did not load. Try again in a moment.';
   }
 }

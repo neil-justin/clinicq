@@ -1,7 +1,6 @@
 <section class="patient-page" aria-labelledby="appointments-heading">
   <header class="page-head">
     <h1 id="appointments-heading">Your appointments</h1>
-    <p class="page-intro">Review upcoming visits and cancel any appointment you no longer need.</p>
   </header>
 
   @if (loading() && appointments().length === 0) {
@@ -24,24 +23,23 @@
     @if (unavailable()) {
       <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
     } @else {
-      <div class="alert alert--error" role="alert">
+      <div class="empty-state" role="alert">
         <h2>Couldn't load appointments</h2>
         <p>{{ error() }}</p>
-        <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+        <button class="btn btn-primary" type="button" (click)="load()">Try again</button>
       </div>
     }
   } @else if (appointments().length === 0) {
     <div class="empty-state">
-      <span class="empty-icon" aria-hidden="true">▦</span>
       <p class="section-title">Nothing booked</p>
       <h2>No appointments yet</h2>
-      <p>When you book a visit, it will appear here with its reference and deposit status.</p>
+      <p>Book a visit to see it here.</p>
       <a class="btn btn-primary" routerLink="/find-care">Find care</a>
     </div>
   } @else {
     <section class="panel" aria-label="Appointments">
       @for (item of appointments(); track item.booking.id) {
-        <article class="booking-item">
+        <article class="booking-item" [class.booking-item--past]="!item.upcoming">
           <div>
             <div class="booking-title">
               <h3>{{ formatClinicDate(item.booking.slotStartsAtUtc) }} · {{ formatClinicTime(item.booking.slotStartsAtUtc) }}</h3>
@@ -51,8 +49,7 @@
               }
             </div>
             <p>
-              Booked {{ formatClinicDate(item.booking.createdAtUtc) }} · Ref
-              <span class="reference">{{ item.reference }}</span>
+              Ref <span class="reference">{{ item.reference }}</span>
               @if (item.depositDue) {
                 · Deposit {{ deposit }} due
               }
@@ -107,13 +104,11 @@
     Refunds can take a few days to appear.
   </p>
   @if (cancelError()) {
-    <div class="alert alert--error" role="alert" style="margin-top: 12px">
-      <p>{{ cancelError() }}</p>
-    </div>
+    <p class="form-error" role="alert" style="margin-top: 12px">{{ cancelError() }}</p>
   }
   <div class="dialog-actions">
     <button class="btn btn-secondary" type="button" (click)="closeCancel()" [disabled]="cancelling()">Keep appointment</button>
-    <button class="btn btn-danger" type="button" (click)="confirmCancel()" [disabled]="cancelling()">
+    <button class="btn btn-danger" type="button" (click)="confirmCancel()" [disabled]="cancelling() || !!cancelError()">
       {{ cancelling() ? 'Cancelling…' : 'Cancel appointment' }}
     </button>
   </div>

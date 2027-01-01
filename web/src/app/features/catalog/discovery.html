@@ -1,7 +1,6 @@
-<section class="patient-page patient-page--narrow" aria-labelledby="discovery-heading">
+<section class="patient-page patient-page--narrow discovery-page" aria-labelledby="discovery-heading">
   <header class="page-head">
     <h1 id="discovery-heading">Find care and book a visit</h1>
-    <p class="page-intro">Choose a doctor, pick an open slot and confirm your booking.</p>
   </header>
 
   <form class="panel search-panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -39,7 +38,7 @@
       </div>
 
       <button class="btn btn-primary" type="submit" [disabled]="loading()" [attr.aria-busy]="loading()">
-        Search <span class="arrow" aria-hidden="true">→</span>
+        Search
       </button>
     </div>
     <div class="search-meta-row">
@@ -67,10 +66,10 @@
       @if (unavailable()) {
         <app-service-unavailable-alert (retry)="retry()" [busy]="loading()" />
       } @else {
-        <div class="alert alert--error" role="alert">
-          <h2>Couldn't load slots</h2>
+        <div class="empty-state" role="alert">
+          <h2>Couldn't load open times</h2>
           <p>{{ error() }}</p>
-          <button class="btn btn-secondary btn-small" type="button" (click)="retry()">Try again</button>
+          <button class="btn btn-primary" type="button" (click)="retry()">Try again</button>
         </div>
       }
     } @else if (loading() && !searched()) {
@@ -91,9 +90,8 @@
       </div>
     } @else if (searched() && slots().length === 0) {
       <div class="empty-state">
-        <span class="empty-icon" aria-hidden="true">▦</span>
         <h2>No open slots on {{ searchedDate() ? formatDateOnly(searchedDate()!) : '' }}</h2>
-        <p>Try another date or join the waitlist. We'll email you when a slot opens.</p>
+        <p>Try another date or join the waitlist.</p>
       </div>
     } @else if (searched()) {
       <div class="list-head">
@@ -137,7 +135,7 @@
                         start: slot.startsAtUtc
                       }"
                     >
-                      Book <span aria-hidden="true">→</span>
+                      Book
                     </a>
                   }
                 </li>
@@ -160,7 +158,7 @@
     <div class="waitlist-cta">
       <div>
         <p><strong>Can't find a time?</strong></p>
-        <p class="muted small">Join the waitlist and we'll email you when a slot opens.</p>
+        <p class="muted small">Join the waitlist.</p>
       </div>
       <a class="btn btn-secondary btn-small" routerLink="/waitlist">Join waitlist</a>
     </div>

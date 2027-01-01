@@ -1,7 +1,6 @@
-<section class="patient-page" aria-labelledby="account-heading">
+<section class="patient-page account-page" aria-labelledby="account-heading">
   <header class="page-head">
     <h1 id="account-heading">Account and data</h1>
-    <p class="page-intro">Review your details and control your data.</p>
   </header>
 
   @if (loading() && !profile()) {
@@ -34,34 +33,35 @@
     @if (unavailable()) {
       <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
     } @else {
-      <div class="alert alert--error" role="alert">
+      <div class="empty-state" role="alert">
         <h2>Couldn't load your account</h2>
         <p>{{ error() }}</p>
-        <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+        <button class="btn btn-primary" type="button" (click)="load()">Try again</button>
       </div>
     }
   } @else if (profile(); as patient) {
-    <section class="panel" aria-labelledby="profile-heading">
-      <h2 id="profile-heading">Profile</h2>
-      <div class="divider"></div>
-      <div class="profile-row">
-        <div>
-          <span class="label">Name</span>
-          <strong>{{ patient.name }}</strong>
+    <div class="two-col account-layout">
+      <section class="panel" aria-labelledby="profile-heading">
+        <h2 id="profile-heading">Profile</h2>
+        <div class="divider"></div>
+        <div class="profile-row">
+          <div>
+            <span class="label">Name</span>
+            <strong>{{ patient.name }}</strong>
+          </div>
+          <div>
+            <span class="label">Email</span>
+            <span>{{ patient.email }}</span>
+          </div>
+          <span class="account-avatar" aria-hidden="true">{{ initials }}</span>
         </div>
-        <div>
-          <span class="label">Email</span>
-          <span>{{ patient.email }}</span>
-        </div>
-        <span class="account-avatar" aria-hidden="true">{{ initials }}</span>
-      </div>
-    </section>
+      </section>
 
-    <div class="two-col" style="margin-top: 20px">
+      <div class="stack">
       <section class="panel" aria-labelledby="export-heading">
         <h2 id="export-heading">Download your data</h2>
         <p class="muted small">
-          Get a copy of your profile, appointments, waitlist requests and payment records.
+          Profile, appointments, waitlist and payment records.
         </p>
         <div style="margin-top: 18px">
           <button class="btn btn-secondary account-export" type="button" (click)="exportData()" [disabled]="exporting()">
@@ -69,7 +69,7 @@
           </button>
         </div>
         @if (exported()) {
-          <p class="field-hint" role="status">Your download has started.</p>
+          <p class="field-hint" role="status" style="margin-top: 8px">Your download has started.</p>
         }
         @if (exportError()) {
           <p class="field-error" role="alert">{{ exportError() }}</p>
@@ -86,6 +86,7 @@
           <button class="btn btn-danger" type="button" (click)="openDelete()">Delete my account</button>
         </div>
       </section>
+      </div>
     </div>
   }
 </section>
@@ -109,9 +110,7 @@
     <p class="field-hint">Delete my account stays disabled until this is checked.</p>
   }
   @if (deleteError()) {
-    <div class="alert alert--error" role="alert" style="margin-top: 12px">
-      <p>{{ deleteError() }}</p>
-    </div>
+    <p class="form-error" role="alert" style="margin-top: 12px">{{ deleteError() }}</p>
   }
   <div class="dialog-actions">
     <button class="btn btn-secondary" type="button" (click)="closeDelete()" [disabled]="deleting()">Keep my account</button>

@@ -119,7 +119,7 @@
         <div class="form-error" role="alert">
           <p>{{ errorMessage() }}</p>
           @if (errorCode() === 'email_not_verified') {
-            <a class="text-link" routerLink="/verify-email">Verify your email or resend the link</a>
+            <a class="text-link" routerLink="/verify-email">Resend verification email</a>
           }
           @if (errorDetail() && errorCode() !== 'invalid_credentials') {
             <p class="form-error__detail">{{ errorDetail() }}</p>

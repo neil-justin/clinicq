@@ -55,7 +55,7 @@ export class BookingConfirmation implements OnInit {
         if ((error as ApiError)?.code === 'booking_not_found') this.bookingMissing.set(true);
         else {
           this.unavailable.set(isServiceUnavailable(error));
-          this.error.set('Could not load this booking. Check your connection and try again.');
+          this.error.set('Check your connection and try again.');
         }
       },
     });
