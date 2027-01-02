@@ -18,6 +18,7 @@ public static class ClinicApiEndpoints
         var v1 = app.MapGroup("/v1");
         v1.MapAuthEndpoints();
         v1.MapAccountEndpoints();
+        v1.MapStaffInvitationEndpoints();
         v1.MapCatalogEndpoints();
         v1.MapSlotEndpoints();
         v1.MapBookingEndpoints();

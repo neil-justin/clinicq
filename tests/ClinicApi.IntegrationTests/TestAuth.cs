@@ -12,11 +12,12 @@ public static class TestAuth
         string role,
         Guid? patientId = null,
         int lifetimeMinutes = 60,
-        string signingKey = SigningKey)
+        string signingKey = SigningKey,
+        Guid? userId = null)
     {
         var issuer = new AuthTokenIssuer(
             signingKey, "clinic-api", "clinic-clients", lifetimeMinutes, TimeProvider.System);
-        var user = new ClinicUser(Guid.NewGuid(), $"{role}@example.test", role, patientId, "");
+        var user = new ClinicUser(userId ?? Guid.NewGuid(), $"{role}@example.test", role, patientId, "");
         return issuer.Issue(user, includeVersion: false).Token;
     }
 
@@ -34,10 +35,10 @@ public static class TestAuth
         return client;
     }
 
-    public static HttpClient AsAdmin(this HttpClient client)
+    public static HttpClient AsAdmin(this HttpClient client, Guid? userId = null)
     {
         client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", Token(ClinicAuth.AdminRole));
+            new AuthenticationHeaderValue("Bearer", Token(ClinicAuth.AdminRole, userId: userId));
         return client;
     }
 

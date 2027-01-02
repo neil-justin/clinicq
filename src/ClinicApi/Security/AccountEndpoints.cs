@@ -79,6 +79,13 @@ internal static class AccountEndpoints
             return Problem(409, "email_taken", "An account with that email already exists.");
 
         var now = clinicTime.UtcNow;
+        if (await db.StaffInvitations.AnyAsync(
+                invitation => invitation.Email == email &&
+                    invitation.ConsumedAtUtc == null &&
+                    invitation.RevokedAtUtc == null &&
+                    invitation.ExpiresAtUtc > now, ct)
+            .WaitAsync(ct))
+            return Problem(409, "email_taken", "An account with that email already exists.");
         var patientId = ClinicId.New();
         var userId = ClinicId.New();
         var (rawToken, tokenHash) = AccountTokens.Create();
@@ -425,7 +432,7 @@ internal static class AccountEndpoints
         return Results.NoContent();
     }
 
-    private static bool TryNormalizeEmail(string? input, out string email)
+    internal static bool TryNormalizeEmail(string? input, out string email)
     {
         email = "";
         var trimmed = input?.Trim().ToLowerInvariant();
@@ -437,7 +444,7 @@ internal static class AccountEndpoints
         return true;
     }
 
-    private static IResult? ValidatePassword(string? password)
+    internal static IResult? ValidatePassword(string? password)
     {
         if (string.IsNullOrWhiteSpace(password) ||
             password.Length < MinimumPasswordLength ||
@@ -448,7 +455,7 @@ internal static class AccountEndpoints
         return null;
     }
 
-    private static string Link(IConfiguration configuration, string path, string token)
+    internal static string Link(IConfiguration configuration, string path, string token)
     {
         var baseUrl = (configuration["Auth:PublicBaseUrl"] ?? "http://localhost:4200").TrimEnd('/');
         return $"{baseUrl}/{path}?token={Uri.EscapeDataString(token)}";

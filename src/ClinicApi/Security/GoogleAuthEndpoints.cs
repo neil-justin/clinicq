@@ -107,6 +107,16 @@ internal static class GoogleAuthEndpoints
                 }
                 else
                 {
+                    if (await db.StaffInvitations.AnyAsync(
+                            invitation => invitation.Email == identity.Email &&
+                                invitation.ConsumedAtUtc == null &&
+                                invitation.RevokedAtUtc == null &&
+                                invitation.ExpiresAtUtc > now, ct)
+                        .WaitAsync(ct))
+                    {
+                        await transaction.RollbackAsync(ct).WaitAsync(ct);
+                        return Problem(409, "email_taken", "An account with that email already exists.");
+                    }
                     isNewPatient = true;
                     var patientId = ClinicId.New();
                     var userId = ClinicId.New();
