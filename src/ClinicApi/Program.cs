@@ -18,6 +18,9 @@ using Pgvector.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using StackExchange.Redis;
 
+if (AdminBootstrap.IsCommand(args))
+    return await AdminBootstrap.RunAsync(args, Console.In, Console.Out, Console.Error);
+
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 builder.Services.AddProblemDetails();
@@ -192,6 +195,7 @@ app.MapHealthEndpoints(version);
 app.MapClinicApi();
 
 app.Run();
+return 0;
 
 static void ConfigureClinicDatabase(
     IServiceProvider services, DbContextOptionsBuilder options, string name, string pool)

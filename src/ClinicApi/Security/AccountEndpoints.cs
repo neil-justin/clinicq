@@ -15,8 +15,8 @@ namespace ClinicApi.Security;
 
 internal static class AccountEndpoints
 {
-    private const int MinimumPasswordLength = 12;
-    private const int MaximumPasswordLength = 256;
+    internal const int MinimumPasswordLength = 12;
+    internal const int MaximumPasswordLength = 256;
 
     public static RouteGroupBuilder MapAccountEndpoints(this RouteGroupBuilder v1)
     {
