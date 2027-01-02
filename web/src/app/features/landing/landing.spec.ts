@@ -48,6 +48,9 @@ describe('Landing page', () => {
     for (const logo of logos) {
       expect(logo.getAttribute('src')).toMatch(/^\/images\/landing\/tech\//);
     }
+    expect(element.querySelector('.landing-footer__bottom p')?.textContent?.trim()).toBe(
+      `© ${new Date().getFullYear()} Clinicq`,
+    );
   });
 
   it('replaces guest actions with Open Clinicq for signed-in patients', async () => {
