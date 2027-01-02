@@ -13,12 +13,6 @@ on:
       - "web/**"
       - "docs/openapi/v1.json"
       - ".github/workflows/web.yml"
-  workflow_dispatch:
-    inputs:
-      sha:
-        description: "Commit SHA already deployed to staging"
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -29,7 +23,6 @@ concurrency:
 
 jobs:
   verify:
-    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -137,69 +130,3 @@ jobs:
           test "$root" = "200" || { echo "staging root returned $root"; exit 1; }
           session=$(curl -sS --retry 5 --retry-delay 3 -o /dev/null -w '%{http_code}' "$base/bff/session")
           test "$session" = "401" || { echo "staging /bff/session returned $session"; exit 1; }
-
-  deploy:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: production
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Check the requested commit is on main
-        env:
-          TARGET_SHA: ${{ inputs.sha }}
-        run: |
-          [[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "not a commit SHA: $TARGET_SHA"; exit 1; }
-          git merge-base --is-ancestor "$TARGET_SHA" HEAD || { echo "$TARGET_SHA is not on main"; exit 1; }
-          git checkout --detach "$TARGET_SHA"
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 24.24.0
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Install web dependencies
-        working-directory: web
-        run: npm ci
-
-      - name: Build worker output
-        working-directory: web
-        env:
-          WEB_GOOGLE_CLIENT_ID: ${{ vars.WEB_GOOGLE_CLIENT_ID }}
-          WEB_SENTRY_DSN: ${{ vars.WEB_SENTRY_DSN }}
-          WEB_API_ORIGIN: ${{ vars.WEB_API_ORIGIN }}
-          WEB_ENVIRONMENT: production
-        run: |
-          test -n "$WEB_API_ORIGIN" || { echo "set WEB_API_ORIGIN"; exit 1; }
-          npm run build:web
-
-      - name: Upload Sentry source maps
-        working-directory: web
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
-          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
-        run: |
-          test -n "$SENTRY_AUTH_TOKEN" || { echo "set SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT"; exit 1; }
-          npx sentry-cli sourcemaps upload "$SENTRY_ORG/$SENTRY_PROJECT" dist/web/browser
-          find dist/web/browser -name '*.map' -delete
-
-      - name: Deploy to Cloudflare Workers
-        working-directory: web
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WEB_API_ORIGIN: ${{ vars.WEB_API_ORIGIN }}
-        run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
-          test -n "$WEB_API_ORIGIN" || { echo "set WEB_API_ORIGIN"; exit 1; }
-          npx wrangler deploy --var API_ORIGIN:"$WEB_API_ORIGIN"

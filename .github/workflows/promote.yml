@@ -1,0 +1,163 @@
+name: Promote production
+
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: "Component to promote from staging to production"
+        required: true
+        type: choice
+        options:
+          - all
+          - api
+          - web
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+# Keep the package path stable if the repository is renamed to clinicq.
+env:
+  GHCR_IMAGE: ghcr.io/neil-justin/clinic-booking
+
+jobs:
+  api:
+    if: inputs.component != 'web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve the staging-verified API commit
+        id: resolve
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+        run: |
+          test -n "$STAGING_URL" || { echo "set STAGING_URL repository or production environment variable"; exit 1; }
+          body=$(curl -fsS --connect-timeout 5 --max-time 30 "${STAGING_URL%/}/health/ready")
+          staging_version=$(printf '%s' "$body" | jq -r '.version // empty')
+          [[ "$staging_version" =~ ^[0-9a-f]{40}$ ]] || { echo "staging readiness did not report a commit version: ${staging_version:-none}"; exit 1; }
+          git merge-base --is-ancestor "$staging_version" HEAD || { echo "$staging_version is not on main"; exit 1; }
+          docker manifest inspect "${GHCR_IMAGE}:${staging_version}" > /dev/null
+          echo "sha=$staging_version" >> "$GITHUB_OUTPUT"
+
+      - name: Capture the live production version
+        id: previous
+        env:
+          BASE_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          test -n "$BASE_URL" || { echo "set PRODUCTION_URL repository or production environment variable"; exit 1; }
+          body=$(curl -fsS --connect-timeout 5 --max-time 10 "${BASE_URL%/}/health/ready")
+          version=$(printf '%s' "$body" | jq -r '.version // empty')
+          [[ "$version" =~ ^[0-9a-f]{40}$ ]] || { echo "production readiness did not report a commit version: ${version:-none}"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Redeploy the image staging served
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          NEW_VERSION: ${{ steps.resolve.outputs.sha }}
+        run: |
+          image="${GHCR_IMAGE}:${NEW_VERSION}"
+          curl --fail-with-body --silent --show-error --retry 3 "$DEPLOY_HOOK&imgURL=${image}"
+
+      - name: Verify smoke and roll back on failure
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          NEW_VERSION: ${{ steps.resolve.outputs.sha }}
+          PREVIOUS_VERSION: ${{ steps.previous.outputs.version }}
+        run: |
+          python3 scripts/deploy_check.py verify \
+            --base-url "$PRODUCTION_URL" \
+            --new-version "$NEW_VERSION" \
+            --previous-version "$PREVIOUS_VERSION" \
+            --image-repository "$GHCR_IMAGE" \
+            --timeout 600
+
+  web:
+    if: inputs.component != 'api'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve the last staging-deployed web commit
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/web.yml/runs?branch=main&event=push&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // empty')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "no successful staging Web deploy found on main"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Check the requested commit is on main
+        env:
+          TARGET_SHA: ${{ steps.resolve.outputs.sha }}
+        run: |
+          [[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "not a commit SHA: $TARGET_SHA"; exit 1; }
+          git merge-base --is-ancestor "$TARGET_SHA" HEAD || { echo "$TARGET_SHA is not on main"; exit 1; }
+          git checkout --detach "$TARGET_SHA"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build worker output
+        working-directory: web
+        env:
+          WEB_GOOGLE_CLIENT_ID: ${{ vars.WEB_GOOGLE_CLIENT_ID }}
+          WEB_SENTRY_DSN: ${{ vars.WEB_SENTRY_DSN }}
+          WEB_API_ORIGIN: ${{ vars.WEB_API_ORIGIN }}
+          WEB_ENVIRONMENT: production
+        run: |
+          test -n "$WEB_API_ORIGIN" || { echo "set WEB_API_ORIGIN"; exit 1; }
+          npm run build:web
+
+      - name: Upload Sentry source maps
+        working-directory: web
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: |
+          test -n "$SENTRY_AUTH_TOKEN" || { echo "set SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT"; exit 1; }
+          npx sentry-cli sourcemaps upload "$SENTRY_ORG/$SENTRY_PROJECT" dist/web/browser
+          find dist/web/browser -name '*.map' -delete
+
+      - name: Deploy to Cloudflare Workers
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WEB_API_ORIGIN: ${{ vars.WEB_API_ORIGIN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$WEB_API_ORIGIN" || { echo "set WEB_API_ORIGIN"; exit 1; }
+          npx wrangler deploy --var API_ORIGIN:"$WEB_API_ORIGIN"

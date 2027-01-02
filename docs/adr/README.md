@@ -36,10 +36,11 @@ record before changing a choice it covers.
 29. [Recovery objectives from a live restore](0028-recovery-objectives-rto-rpo.md)
 30. [Angular client feature-slice layout](0029-angular-feature-slices.md)
 31. [Deploy the web client with Cloudflare Workers Static Assets](0030-web-worker-static-assets.md)
-32. [Manual production deploys from staging-verified commits](0031-manual-production-deploys.md)
+32. [Manual production deploys from staging-verified commits](0031-manual-production-deploys.md) (superseded by 35)
 33. [Admin role, capabilities, and first-admin bootstrap](0032-admin-role-and-capabilities.md)
 34. [Staff invitations](0033-staff-invitations.md)
 35. [Staff account lifecycle](0034-staff-account-lifecycle.md)
+36. [Single production promotion workflow](0035-combined-production-promotion.md)
 
 ## Adding a record
 

@@ -537,7 +537,18 @@ class RestoreDatabaseTests(unittest.TestCase):
         )
         for _ in range(60):
             ready = subprocess.run(
-                ["docker", "exec", cls.container, "pg_isready", "-U", "clinic", "-d", "source"],
+                [
+                    "docker",
+                    "exec",
+                    cls.container,
+                    "pg_isready",
+                    "-h",
+                    "127.0.0.1",
+                    "-U",
+                    "clinic",
+                    "-d",
+                    "source",
+                ],
                 capture_output=True,
                 check=False,
             )
