@@ -15,7 +15,7 @@ needs to be checked from a shell. Alert-specific procedures live in
 | Cache, limits | Redis URL in `ConnectionStrings__Redis` | Slot-search cache, version, rate and concurrency leases; a missing Redis degrades to per-replica memory |
 | Edge | Cloudflare Workers `clinicq-api-edge` (production) and `clinicq-api-edge-staging` (staging) | Caches public `GET`/`HEAD /v1/slots` for 5 seconds; everything else is `no-store` |
 | Observability | Grafana Cloud folder `clinic-booking` | Dashboard `clinic-booking-api`, alert rules in `observability/alerts.json`, external check `clinic-booking-api-uptime`, local stack in `observability/selfhosted/` |
-| Delivery and drills | GitHub Actions | `deploy.yml` builds the image and deploys staging on merge to `main`; `promote.yml` promotes the `all`, `api` or `web` component from its staging-verified commit to production on manual dispatch, waiting for the API version, running post-deploy smoke, and redeploying the previous image when smoke fails; `web.yml` deploys the staging Worker on merge; `rollback.yml` redeploys an earlier tag to `production` or `staging` and waits for `/health/ready`; `nightly.yml` runs e2e, soak/spike load, mutation report, scans and a Terraform drift plan, files a `nightly-failure` issue when any job fails, and closes it on the next passing run; `backup.yml` dumps, verifies and encrypts the production database and files a `backup-failure` issue when the backup fails; `restore.yml` opens a monthly `restore-drill` reminder issue; `chaos.yml` runs the weekly drills; `observability.yml` applies Grafana config from the observability files on `main` |
+| Delivery and drills | GitHub Actions | `deploy.yml` builds the image and deploys staging on merge to `main`; `promote.yml` promotes the `all`, `api` or `web` component from its staging-verified commit to production on manual dispatch, waiting for the API version, running post-deploy smoke, and redeploying the previous image when smoke fails; `web.yml` deploys the staging Worker on merge; `rollback.yml` redeploys an earlier tag to `production` or `staging` and waits for `/health/ready`; `nightly.yml` runs e2e, soak/spike load, mutation report, scans and a Terraform drift plan, files a `nightly-failure` issue when any job fails, and closes it on the next passing run; `backup.yml` dumps, verifies and encrypts the production database and files a `backup-failure` issue when the backup fails; `restore.yml` opens a monthly `restore-drill` reminder issue; controlled failure drills run on demand using [chaos-calendar.md](chaos-calendar.md); `observability.yml` applies Grafana config from the observability files on `main` |
 
 Service names, hosts, and placeholders are already in the repo. Keep secrets out of the repo;
 read them from Render, GitHub secrets, or `.env.local` for Compose.
@@ -165,7 +165,7 @@ Next drill due: 2027-03-25.
 | Check the injected clinic clock or DST behaviour | [clinic-time.md](clinic-time.md) |
 | Explain a `409` or `412` on a booking update | [booking-concurrency.md](booking-concurrency.md) |
 | Review or change alert rules and their runbook links | [alert-hygiene.md](alert-hygiene.md) |
-| Run or schedule a controlled failure drill | [chaos-calendar.md](chaos-calendar.md) |
+| Run a controlled failure drill | [chaos-calendar.md](chaos-calendar.md) |
 
 ## Scripted runbook steps
 
@@ -194,9 +194,9 @@ history.
   [secret-rotation.md](secret-rotation.md).
 - One API process owns its own breaker and in-process concurrency queue; shared state lives in
   Postgres and Redis. See [replicas.md](replicas.md) and [traffic-limits.md](traffic-limits.md).
-- Review alert hygiene quarterly and whenever an alert, SLO, or linked runbook heading changes;
-  the weekly chaos workflow is in `.github/workflows/chaos.yml`. Both are detailed in
-  [alert-hygiene.md](alert-hygiene.md) and [chaos-calendar.md](chaos-calendar.md).
+- Review alert hygiene quarterly and whenever an alert, SLO, or linked runbook heading changes.
+  Controlled failure drills run on demand using [chaos-calendar.md](chaos-calendar.md). Both are
+  detailed in [alert-hygiene.md](alert-hygiene.md) and [chaos-calendar.md](chaos-calendar.md).
 - Run the restore drill monthly; `.github/workflows/restore.yml` opens a `restore-drill` issue
   when none is open, and the result table, RTO/RPO targets, and next due date live in
   [backups.md#monthly-restore-drill](backups.md#monthly-restore-drill) and
