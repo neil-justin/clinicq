@@ -27,15 +27,15 @@ internal static class WaitlistEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(ClinicAuth.PatientPolicy);
+            .RequireAuthorization(ClinicAuth.PatientSelfPolicy);
         v1.MapGet("/outbox/dead-letters", ListDeadLettersAsync)
             .Produces<PagedResponse<DeadLetterResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapPost("/outbox/dead-letters/{id:guid}/replay", ReplayDeadLetterAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         return v1;
     }
 
@@ -48,7 +48,7 @@ internal static class WaitlistEndpoints
         if (!TryParsePagination(request, out var page, out var pageSize))
             return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
         var query = db.Waitlist.AsNoTracking();
-        if (!IsStaff(user))
+        if (!CanAccessClinicOperations(user))
         {
             if (PatientId(user) is not { } patientId)
                 return Problem(403, "forbidden", "Only the patient or staff can list waitlist entries.");

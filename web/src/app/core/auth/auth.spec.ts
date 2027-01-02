@@ -68,6 +68,16 @@ describe('AuthSession and auth interceptor', () => {
     expect(session.authenticated()).toBe(false);
   });
 
+  it('restores an admin session as staff-area access', async () => {
+    const loaded = session.ensureLoaded();
+    http.expectOne('/bff/session').flush({ ...patientSession, role: 'admin' });
+    await loaded;
+
+    expect(session.role()).toBe('admin');
+    expect(session.isStaff()).toBe(true);
+    expect(session.isPatient()).toBe(false);
+  });
+
   it('clears the session and returns to login with returnUrl on a 401 from the API', async () => {
     const loaded = session.ensureLoaded();
     http.expectOne('/bff/session').flush(patientSession);
@@ -180,15 +190,19 @@ describe('safe return URLs', () => {
     expect(safeReturnUrl('/\\evil.example', 'patient')).toBeNull();
     expect(safeReturnUrl('/staff/bookings', 'patient')).toBeNull();
     expect(safeReturnUrl('/account', 'staff')).toBeNull();
+    expect(safeReturnUrl('/account', 'admin')).toBeNull();
     expect(safeReturnUrl('/login', 'patient')).toBeNull();
     expect(safeReturnUrl('/account?tab=export', 'patient')).toBe('/account?tab=export');
     expect(safeReturnUrl('/staff/bookings?page=2', 'staff')).toBe('/staff/bookings?page=2');
+    expect(safeReturnUrl('/staff/team', 'admin')).toBe('/staff/team');
   });
 
   it('falls back to the role landing page', () => {
     expect(postLoginDestination('/staff/bookings', 'staff')).toBe('/staff/bookings');
+    expect(postLoginDestination('/staff/team', 'admin')).toBe('/staff/team');
     expect(postLoginDestination('/staff/bookings', 'patient')).toBe('/find-care');
     expect(postLoginDestination(null, 'staff')).toBe('/staff/schedule');
+    expect(postLoginDestination(null, 'admin')).toBe('/staff/schedule');
     expect(postLoginDestination('//evil.example', 'patient')).toBe('/find-care');
   });
 });

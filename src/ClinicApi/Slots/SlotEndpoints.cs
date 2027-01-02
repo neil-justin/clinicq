@@ -22,18 +22,18 @@ internal static class SlotEndpoints
         v1.MapGet("/staff/slots", ListStaffSlotsAsync)
             .Produces<PagedResponse<SlotListItemResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapPost("/slots", CreateSlotAsync)
             .Accepts<SlotRequest>("application/json")
             .Produces<SlotResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapDelete("/slots/{id:guid}", DeleteSlotAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         return v1;
     }
 

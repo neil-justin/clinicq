@@ -34,6 +34,13 @@ public static class TestAuth
         return client;
     }
 
+    public static HttpClient AsAdmin(this HttpClient client)
+    {
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", Token(ClinicAuth.AdminRole));
+        return client;
+    }
+
     public static HttpRequestMessage WithPatient(this HttpRequestMessage request, Guid patientId)
     {
         request.Headers.Authorization =

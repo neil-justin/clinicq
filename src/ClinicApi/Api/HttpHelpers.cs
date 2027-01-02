@@ -19,7 +19,8 @@ internal static class HttpHelpers
     internal static Guid? PatientId(ClaimsPrincipal user) =>
         Guid.TryParse(user.FindFirst(ClinicAuth.PatientIdClaim)?.Value, out var id) ? id : null;
 
-    internal static bool IsStaff(ClaimsPrincipal user) => user.IsInRole(ClinicAuth.StaffRole);
+    internal static bool CanAccessClinicOperations(ClaimsPrincipal user) =>
+        ClinicAuth.HasCapability(user, ClinicAuth.ClinicOperationsPolicy);
 
     internal static bool TryParseDate(string value, out DateOnly date) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);

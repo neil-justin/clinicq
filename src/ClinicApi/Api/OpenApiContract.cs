@@ -32,7 +32,7 @@ public static class OpenApiContract
                     Type = SecuritySchemeType.Http,
                     Scheme = "bearer",
                     BearerFormat = "JWT",
-                    Description = "Patient or staff token from POST /v1/auth/token.",
+                    Description = "Patient, staff, or admin token from POST /v1/auth/token.",
                 };
                 if (document.Components.Schemas is { } schemas &&
                     schemas.TryGetValue("ProblemDetails", out var problemSchema) &&

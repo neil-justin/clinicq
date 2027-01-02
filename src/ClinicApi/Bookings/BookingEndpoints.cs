@@ -32,7 +32,7 @@ internal static class BookingEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
-            .RequireAuthorization(ClinicAuth.PatientPolicy);
+            .RequireAuthorization(ClinicAuth.PatientSelfPolicy);
         v1.MapGet("/bookings", ListBookingsAsync)
             .Produces<PagedResponse<BookingListItemResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -59,15 +59,15 @@ internal static class BookingEndpoints
             .RequireAuthorization();
         v1.MapPost("/bookings/archive", StartBookingArchiveAsync)
             .Produces<BookingArchiveStartResponse>(StatusCodes.Status202Accepted)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapGet("/bookings/archive/jobs", ListBookingArchiveJobsAsync)
             .Produces<PagedResponse<BookingArchiveJobResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapGet("/bookings/archive/jobs/{id:guid}", GetBookingArchiveJobAsync)
             .Produces<BookingArchiveJobResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         return v1;
     }
 
@@ -81,7 +81,7 @@ internal static class BookingEndpoints
         if (!TryParsePagination(request, out var page, out var pageSize))
             return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
         var query = db.Bookings.AsNoTracking();
-        if (!IsStaff(user))
+        if (!CanAccessClinicOperations(user))
         {
             if (PatientId(user) is not { } patientId)
                 return Problem(403, "forbidden", "Only the patient or staff can list bookings.");
@@ -120,7 +120,7 @@ internal static class BookingEndpoints
         var booking = await db.Bookings.AsNoTracking()
             .SingleOrDefaultAsync(booking => booking.Id == id, ct)
             .WaitAsync(ct);
-        if (booking is null || (!IsStaff(user) && booking.PatientId != PatientId(user)))
+        if (booking is null || (!CanAccessClinicOperations(user) && booking.PatientId != PatientId(user)))
             return Problem(404, "booking_not_found", "No booking with that id.");
         AuditTrail.Add(
             writeDb, request, user, clinicTime.UtcNow, "booking.viewed", "Booking", booking.Id, booking.PatientId);
@@ -163,7 +163,7 @@ internal static class BookingEndpoints
         var booking = await db.Bookings.AsNoTracking()
             .SingleOrDefaultAsync(booking => booking.Id == id, ct)
             .WaitAsync(ct);
-        if (booking is null || (!IsStaff(user) && booking.PatientId != PatientId(user)))
+        if (booking is null || (!CanAccessClinicOperations(user) && booking.PatientId != PatientId(user)))
             return Problem(404, "booking_not_found", "No booking with that id.");
         if (booking.SlotId == newSlotId)
             return Problem(400, "same_slot", "The booking is already on that slot.");
@@ -173,7 +173,7 @@ internal static class BookingEndpoints
         if (targetSlot is null)
             return Problem(404, "slot_not_found", "No slot with that id.");
 
-        if (!IsStaff(user))
+        if (!CanAccessClinicOperations(user))
         {
             var attemptDenial = await abuse.RecordBookingAttemptAsync(booking.PatientId, newSlotId, ct);
             if (attemptDenial is not null)
@@ -427,10 +427,10 @@ internal static class BookingEndpoints
         var booking = await db.Bookings.AsNoTracking()
             .SingleOrDefaultAsync(booking => booking.Id == id, ct)
             .WaitAsync(ct);
-        if (booking is null || (!IsStaff(user) && booking.PatientId != PatientId(user)))
+        if (booking is null || (!CanAccessClinicOperations(user) && booking.PatientId != PatientId(user)))
             return Problem(404, "booking_not_found", "No booking with that id.");
 
-        if (!IsStaff(user))
+        if (!CanAccessClinicOperations(user))
         {
             var cancellationDenial = await abuse.RecordCancellationAsync(booking.PatientId, booking.SlotId, ct);
             if (cancellationDenial is not null)

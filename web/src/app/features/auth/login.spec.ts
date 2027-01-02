@@ -171,4 +171,19 @@ describe('Login page', () => {
 
     expect(router.url).toBe('/staff/schedule');
   });
+
+  it('sends an admin user to the staff console when no returnUrl is present', async () => {
+    const { fixture, element } = fill('admin@example.test', 'correct horse battery staple');
+    element.querySelector('form')?.dispatchEvent(new Event('submit'));
+    http.expectOne('/bff/auth/login').flush({
+      authenticated: true,
+      role: 'admin',
+      expiresAtUtc: '2026-12-30T12:15:00Z',
+      refreshTokenExpiresAtUtc: '2027-01-29T12:00:00Z',
+      csrfToken: 'csrf-token',
+    });
+    await fixture.whenStable();
+
+    expect(router.url).toBe('/staff/schedule');
+  });
 });
