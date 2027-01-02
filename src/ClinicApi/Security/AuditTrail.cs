@@ -22,7 +22,7 @@ public static class AuditTrail
         Guid? patientId,
         object? details = null)
     {
-        var role = user.IsInRole(ClinicAuth.StaffRole) ? ClinicAuth.StaffRole : ClinicAuth.PatientRole;
+        var role = ClinicAuth.RoleOf(user);
         db.AuditLogs.Add(new AuditLog(
             ClinicId.New(),
             occurredAtUtc,

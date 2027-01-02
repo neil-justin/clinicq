@@ -8,6 +8,7 @@ public static class AccountTokens
 {
     public const string VerifyEmailPurpose = "verify_email";
     public const string ResetPasswordPurpose = "reset_password";
+    public const string StaffInvitePurpose = "staff_invite";
 
     public static (string Raw, string Hash) Create()
     {

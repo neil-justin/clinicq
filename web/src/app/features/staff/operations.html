@@ -1,0 +1,175 @@
+<section class="team-page operations-page" aria-labelledby="operations-heading">
+  <header class="page-head operations-head">
+    <h1 id="operations-heading">Operations</h1>
+    <button class="btn btn-secondary btn-small" type="button" (click)="startArchive()" [disabled]="busyAny()">
+      {{ busy() ? 'Starting…' : 'Start archive' }}
+    </button>
+  </header>
+
+  <section class="operations-shell">
+    <div class="ops-tabs" role="tablist" aria-label="Operations queues">
+      <button type="button" role="tab" id="ops-tab-archive" [attr.aria-selected]="activeTab() === 'archive'" [attr.tabindex]="activeTab() === 'archive' ? 0 : -1" (click)="selectTab('archive')" (keydown)="onTabKeydown($event, 'archive')">
+        Archive <span class="ops-count">{{ archiveCount() }}</span>
+      </button>
+      <button type="button" role="tab" id="ops-tab-dead" [attr.aria-selected]="activeTab() === 'dead'" [attr.tabindex]="activeTab() === 'dead' ? 0 : -1" (click)="selectTab('dead')" (keydown)="onTabKeydown($event, 'dead')">
+        Dead letters <span class="ops-count">{{ deadCount() }}</span>
+      </button>
+      <button type="button" role="tab" id="ops-tab-webhook" [attr.aria-selected]="activeTab() === 'webhook'" [attr.tabindex]="activeTab() === 'webhook' ? 0 : -1" (click)="selectTab('webhook')" (keydown)="onTabKeydown($event, 'webhook')">
+        Webhooks <span class="ops-count">{{ webhookCount() }}</span>
+      </button>
+      <button type="button" role="tab" id="ops-tab-intents" [attr.aria-selected]="activeTab() === 'intents'" [attr.tabindex]="activeTab() === 'intents' ? 0 : -1" (click)="selectTab('intents')" (keydown)="onTabKeydown($event, 'intents')">
+        Cancellations <span class="ops-count">{{ intentsCount() }}</span>
+      </button>
+    </div>
+
+    <div class="operations-content">
+    @if (error()) {
+      <div class="ops-panel-state">
+        @if (unavailable()) {
+          <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
+        } @else {
+          <div class="alert alert--error" role="alert">
+            <p>{{ error() }}</p>
+            <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+          </div>
+        }
+      </div>
+    } @else if (loading()) {
+      <div class="ops-panel-state">
+        @if (activeTab() === 'archive') {
+          @for (row of [1, 2]; track row) {
+            <div class="ops-skeleton-row" aria-hidden="true">
+              <div class="ops-skeleton-head">
+                <span class="skeleton ops-skeleton-title"></span>
+                <span class="skeleton ops-skeleton-status"></span>
+              </div>
+              <div class="ops-skeleton-meta"><span class="skeleton"></span><span class="skeleton ops-skeleton-short"></span></div>
+              <span class="skeleton ops-skeleton-progress"></span>
+            </div>
+          }
+        } @else {
+          @for (row of [1, 2]; track row) {
+            <div class="ops-skeleton-row" aria-hidden="true">
+              <div class="ops-skeleton-head">
+                <span class="skeleton ops-skeleton-title"></span>
+                <span class="skeleton ops-skeleton-action"></span>
+              </div>
+              <div class="ops-skeleton-meta"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton ops-skeleton-short"></span></div>
+              <span class="skeleton ops-skeleton-error"></span>
+            </div>
+          }
+        }
+        <span class="sr-only">Loading operations data…</span>
+      </div>
+    } @else if (activeTab() === 'archive' && archiveJobs().length === 0
+      || activeTab() === 'dead' && outboxDeadLetters().length === 0
+      || activeTab() === 'webhook' && webhookDeadLetters().length === 0
+      || activeTab() === 'intents' && cancellationIntents().length === 0) {
+      <div class="ops-panel-state ops-empty">
+        <h2>{{ emptyTitle() }}</h2>
+        <p>This queue is clear.</p>
+      </div>
+    } @else {
+      <div role="tabpanel" [id]="'ops-panel-' + activeTab()" [attr.aria-labelledby]="'ops-tab-' + activeTab()">
+        @if (actionError()) {
+          <p class="ops-action-error" role="alert">{{ actionError() }}</p>
+        }
+        @switch (activeTab()) {
+          @case ('archive') {
+            @for (job of archiveJobs(); track job.id) {
+              <article class="ops-row">
+                <div>
+                  <h2>{{ archiveTitle(job) }}</h2>
+                  <p class="ops-meta">
+                    <span>{{ job.movedRows }} of {{ job.totalRows }} rows archived</span>
+                  </p>
+                  <div class="ops-progress" role="progressbar" [attr.aria-valuenow]="archivePercent(job)" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="archiveTitle(job) + ' progress'">
+                    <span [style.width.%]="archivePercent(job)"></span>
+                  </div>
+                  @if (job.error) {
+                    <p class="ops-error-line"><strong>Last error</strong>{{ job.error }}</p>
+                  }
+                </div>
+                <div class="ops-row-side">
+                  <span class="pill" [class.ops-pill--failed]="job.status === 'failed'">{{ statusLabel(job.status) }}</span>
+                </div>
+              </article>
+            }
+          }
+          @case ('dead') {
+            @for (letter of outboxDeadLetters(); track letter.id) {
+              <article class="ops-row">
+                <div>
+                  <h2>{{ deadTitle(letter) }}</h2>
+                  <p class="ops-meta">
+                    <span>Type <code>{{ letter.type }}</code></span>
+                    <span>Message <code>{{ shortId(letter.id) }}</code></span>
+                    <span>{{ letter.attempts }} {{ letter.attempts === 1 ? 'attempt' : 'attempts' }}</span>
+                    <span>Failed {{ shortDate(letter.failedAtUtc) }}</span>
+                  </p>
+                  @if (letter.lastError) {
+                    <p class="ops-error-line"><strong>Last error</strong>{{ letter.lastError }}</p>
+                  }
+                </div>
+                <div class="ops-row-side">
+                  <button class="btn btn-secondary btn-small" type="button" (click)="replayOutbox(letter)" [disabled]="busyAny()">
+                    {{ busyId() === letter.id ? 'Replaying…' : 'Replay' }}
+                  </button>
+                </div>
+              </article>
+            }
+          }
+          @case ('webhook') {
+            @for (letter of webhookDeadLetters(); track letter.id) {
+              <article class="ops-row">
+                <div>
+                  <h2>{{ webhookTitle(letter) }}</h2>
+                  <p class="ops-meta">
+                    <span>Provider <code>{{ letter.provider }}</code></span>
+                    <span>Event <code>{{ letter.eventType }}</code></span>
+                    <span>Event ID <code>{{ letter.eventId }}</code></span>
+                    <span>{{ letter.attempts }} {{ letter.attempts === 1 ? 'attempt' : 'attempts' }}</span>
+                    <span>{{ letter.livemode ? 'Live mode' : 'Test mode' }}</span>
+                  </p>
+                  @if (letter.lastError) {
+                    <p class="ops-error-line"><strong>Last error</strong>{{ letter.lastError }}</p>
+                  }
+                </div>
+                <div class="ops-row-side">
+                  <button class="btn btn-secondary btn-small" type="button" (click)="replayWebhook(letter)" [disabled]="busyAny()">
+                    {{ busyId() === letter.id ? 'Replaying…' : 'Replay' }}
+                  </button>
+                </div>
+              </article>
+            }
+          }
+          @case ('intents') {
+            @for (intent of cancellationIntents(); track intent.id) {
+              <article class="ops-row">
+                <div>
+                  <h2>Refund intent</h2>
+                  <p class="ops-meta">
+                    <span>Payment <code>{{ shortId(intent.paymentId) }}</code></span>
+                    <span>{{ intent.attempts }} {{ intent.attempts === 1 ? 'attempt' : 'attempts' }}</span>
+                    @if (intent.deadLetteredAtUtc) {
+                      <span>Dead-lettered {{ shortDate(intent.deadLetteredAtUtc) }}</span>
+                    }
+                  </p>
+                  @if (intent.lastError) {
+                    <p class="ops-error-line"><strong>Last error</strong>{{ intent.lastError }}</p>
+                  }
+                </div>
+                <div class="ops-row-side">
+                  <button class="btn btn-secondary btn-small" type="button" (click)="replayIntent(intent)" [disabled]="busyAny()">
+                    {{ busyId() === intent.id ? 'Replaying…' : 'Replay' }}
+                  </button>
+                </div>
+              </article>
+            }
+          }
+        }
+      </div>
+    }
+    </div>
+  </section>
+</section>

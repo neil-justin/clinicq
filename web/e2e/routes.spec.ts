@@ -76,7 +76,7 @@ test('authenticated staff reach staff deep links and patients are sent to forbid
 
   await page.goto('/staff/bookings');
   await expect(page).toHaveURL(/\/staff\/bookings$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('/staff/bookings');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bookings');
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 
   await page.goto('/');

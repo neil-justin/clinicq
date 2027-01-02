@@ -29,7 +29,7 @@ internal static class PaymentEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
-            .RequireAuthorization(ClinicAuth.PatientPolicy);
+            .RequireAuthorization(ClinicAuth.PatientSelfPolicy);
         v1.MapGet("/payments", ListPaymentsAsync)
             .Produces<PagedResponse<PaymentResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -52,7 +52,7 @@ internal static class PaymentEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapPost("/payments/webhooks/{provider}", ReceivePaymentWebhookAsync)
             .Produces(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -63,19 +63,19 @@ internal static class PaymentEndpoints
         v1.MapGet("/payments/webhooks/dead-letters", ListPaymentWebhookDeadLettersAsync)
             .Produces<PagedResponse<PaymentWebhookDeadLetterResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapPost("/payments/webhooks/dead-letters/{id:guid}/replay", ReplayPaymentWebhookDeadLetterAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapGet("/payments/cancellation-intents", ListPaymentCancellationIntentsAsync)
             .Produces<PagedResponse<PaymentCancellationIntentResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapPost("/payments/cancellation-intents/{id:guid}/replay", ReplayPaymentCancellationIntentAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         return v1;
     }
 
@@ -88,7 +88,7 @@ internal static class PaymentEndpoints
         if (!TryParsePagination(request, out var page, out var pageSize))
             return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
         var query = db.Payments.AsNoTracking();
-        if (!IsStaff(user))
+        if (!CanAccessClinicOperations(user))
         {
             if (PatientId(user) is not { } patientId)
                 return Problem(403, "forbidden", "Only the patient or staff can list payments.");
@@ -96,7 +96,7 @@ internal static class PaymentEndpoints
         }
 
         var total = await query.CountAsync(ct).WaitAsync(ct);
-        var items = await query
+        var rows = await query
             .OrderByDescending(payment => payment.CreatedAtUtc).ThenBy(payment => payment.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(payment => new PaymentResponse(
@@ -113,6 +113,23 @@ internal static class PaymentEndpoints
                 payment.PaidAtUtc))
             .ToListAsync(ct)
             .WaitAsync(ct);
+        var patientIds = rows.Select(row => row.PatientId).Distinct().ToList();
+        var patientNames = await db.Patients.AsNoTracking()
+            .Where(patient => patientIds.Contains(patient.Id))
+            .Select(patient => new { patient.Id, patient.Name })
+            .ToDictionaryAsync(patient => patient.Id, patient => patient.Name, ct)
+            .WaitAsync(ct);
+        var bookingIds = rows.Select(row => row.BookingId).Distinct().ToList();
+        var bookingTimes = await db.Bookings.AsNoTracking()
+            .Where(booking => bookingIds.Contains(booking.Id))
+            .Select(booking => new { booking.Id, booking.SlotStartsAtUtc })
+            .ToDictionaryAsync(booking => booking.Id, booking => booking.SlotStartsAtUtc, ct)
+            .WaitAsync(ct);
+        var items = rows.Select(row => row with
+        {
+            PatientName = patientNames.GetValueOrDefault(row.PatientId, "Patient"),
+            SlotStartsAtUtc = bookingTimes.TryGetValue(row.BookingId, out var startsAt) ? startsAt : null,
+        }).ToList();
         return Results.Json(new PagedResponse<PaymentResponse>(items, page, pageSize, total), JsonOptions);
     }
 
@@ -128,7 +145,7 @@ internal static class PaymentEndpoints
         var payment = await db.Payments.AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == id, ct)
             .WaitAsync(ct);
-        if (payment is null || (!IsStaff(user) && payment.PatientId != PatientId(user)))
+        if (payment is null || (!CanAccessClinicOperations(user) && payment.PatientId != PatientId(user)))
             return Problem(404, "payment_not_found", "No payment with that id.");
 
         AuditTrail.Add(
@@ -302,7 +319,7 @@ internal static class PaymentEndpoints
         var payment = await db.Payments.AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == id, ct)
             .WaitAsync(ct);
-        if (payment is null || (!IsStaff(user) && payment.PatientId != PatientId(user)))
+        if (payment is null || (!CanAccessClinicOperations(user) && payment.PatientId != PatientId(user)))
             return Problem(404, "payment_not_found", "No payment with that id.");
         if (IsSettled(payment.Status))
             return Results.Json(ToPaymentResponse(payment), JsonOptions);

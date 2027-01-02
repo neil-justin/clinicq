@@ -3,8 +3,10 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { ClinicApiV1Service } from './generated/clinic-api';
 import type {
+  AcceptInvitationRequest,
   AccountActionResponse,
   AssistantResponse,
+  BookingArchiveStartResponse,
   BookingListItemResponse,
   BookingResponse,
   DoctorResponse,
@@ -15,8 +17,15 @@ import type {
   GetPaymentsParams,
   GetPaymentsWebhooksDeadLettersParams,
   GetSlotsParams,
+  GetStaffAccountsParams,
+  GetStaffInvitationsParams,
   GetStaffSlotsParams,
   GetWaitlistParams,
+  InviteStaffRequest,
+  PaymentRefundRequest,
+  SlotRequest,
+  StaffAccountResponse,
+  UpdateStaffAccountRequest,
   PagedResponseOfBookingArchiveJobResponse,
   PagedResponseOfBookingListItemResponse,
   PagedResponseOfDeadLetterResponse,
@@ -25,6 +34,8 @@ import type {
   PagedResponseOfPaymentWebhookDeadLetterResponse,
   PagedResponseOfSlotListItemResponse,
   PagedResponseOfSlotResponse,
+  PagedResponseOfStaffAccountResponse,
+  PagedResponseOfStaffInvitationResponse,
   PagedResponseOfWaitlistResponse,
   ForgotPasswordRequest,
   PatientResponse,
@@ -35,6 +46,7 @@ import type {
   ServiceResponse,
   SignupRequest,
   SlotResponse,
+  StaffInvitationResponse,
   VerifyEmailRequest,
 } from './generated/models';
 
@@ -378,9 +390,116 @@ export class ClinicApi {
     );
   }
 
-  listStaffSlots(query: PageQuery = {}): Observable<PagedResponseOfSlotListItemResponse> {
+  acceptInvitation(token: string, name: string, password: string): Observable<AccountActionResponse> {
     return this.responseBody(
-      this.generated.getStaffSlots(query as GetStaffSlotsParams, this.responseOptions()),
+      this.generated.postAuthAcceptInvite(
+        { token, name, password } satisfies AcceptInvitationRequest,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  listStaffInvitations(query: PageQuery = {}): Observable<PagedResponseOfStaffInvitationResponse> {
+    return this.responseBody(
+      this.generated.getStaffInvitations(query as GetStaffInvitationsParams, this.responseOptions()),
+    );
+  }
+
+  inviteStaff(email: string, role: string): Observable<StaffInvitationResponse> {
+    return this.responseBody(
+      this.generated.postStaffInvitations(
+        { email, role } satisfies InviteStaffRequest,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  resendStaffInvitation(id: string): Observable<StaffInvitationResponse> {
+    return this.responseBody(
+      this.generated.postStaffInvitationsByIdResend(id, this.responseOptions()),
+    );
+  }
+
+  revokeStaffInvitation(id: string): Observable<void> {
+    return this.responseVoid(this.generated.deleteStaffInvitationsById(id, this.responseOptions()));
+  }
+
+  listStaffAccounts(query: PageQuery = {}): Observable<PagedResponseOfStaffAccountResponse> {
+    return this.responseBody(
+      this.generated.getStaffAccounts(query as GetStaffAccountsParams, this.responseOptions()),
+    );
+  }
+
+  updateStaffAccount(
+    id: string,
+    update: Partial<Pick<UpdateStaffAccountRequest, 'role' | 'active'>>,
+  ): Observable<StaffAccountResponse> {
+    return this.responseBody(
+      this.generated.patchStaffAccountsById(
+        id,
+        {
+          role: update.role ?? null,
+          active: update.active ?? null,
+        } satisfies UpdateStaffAccountRequest,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  revokeStaffSessions(id: string): Observable<void> {
+    return this.responseVoid(
+      this.generated.postStaffAccountsByIdRevokeSessions(id, this.responseOptions()),
+    );
+  }
+
+  createSlot(doctorId: string, startsAtUtc: string): Observable<SlotResponse> {
+    return this.responseBody(
+      this.generated.postSlots({ doctorId, startsAtUtc } satisfies SlotRequest, this.responseOptions()),
+    );
+  }
+
+  deleteSlot(id: string): Observable<void> {
+    return this.responseVoid(this.generated.deleteSlotsById(id, this.responseOptions()));
+  }
+
+  startBookingArchive(): Observable<BookingArchiveStartResponse> {
+    return this.responseBody(this.generated.postBookingsArchive(this.responseOptions()));
+  }
+
+  replayOutboxDeadLetter(id: string): Observable<void> {
+    return this.responseVoid(
+      this.generated.postOutboxDeadLettersByIdReplay(id, this.responseOptions()),
+    );
+  }
+
+  replayPaymentWebhookDeadLetter(id: string): Observable<void> {
+    return this.responseVoid(
+      this.generated.postPaymentsWebhooksDeadLettersByIdReplay(id, this.responseOptions()),
+    );
+  }
+
+  replayCancellationIntent(id: string): Observable<void> {
+    return this.responseVoid(
+      this.generated.postPaymentsCancellationIntentsByIdReplay(id, this.responseOptions()),
+    );
+  }
+
+  refundPayment(id: string, amountCentavos: number): Observable<PaymentResponse> {
+    return this.responseBody(
+      this.generated.postPaymentsByIdRefunds(
+        id,
+        { amountCentavos } satisfies PaymentRefundRequest,
+        {
+          headers: this.acceptJson.set('Idempotency-Key', crypto.randomUUID()),
+          observe: 'response',
+        },
+      ),
+    );
+  }
+
+  listStaffSlots(query: GetStaffSlotsParams = {}): Observable<PagedResponseOfSlotListItemResponse> {
+    return this.responseBody(
+      this.generated.getStaffSlots(query, this.responseOptions()),
     );
   }
 

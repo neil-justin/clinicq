@@ -12,7 +12,9 @@ public sealed record BookingListItemResponse(
     Guid PatientId,
     DateTime CreatedAtUtc,
     DateTime SlotStartsAtUtc,
-    long Version);
+    long Version,
+    string PatientName,
+    string DoctorName);
 
 public sealed record BookingArchiveJobResponse(
     Guid Id,

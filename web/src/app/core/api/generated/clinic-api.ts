@@ -25,6 +25,7 @@ import type {
 } from 'rxjs';
 
 import type {
+  AcceptInvitationRequest,
   AccountActionResponse,
   AssistantRequest,
   AssistantResponse,
@@ -42,9 +43,12 @@ import type {
   GetPaymentsParams,
   GetPaymentsWebhooksDeadLettersParams,
   GetSlotsParams,
+  GetStaffAccountsParams,
+  GetStaffInvitationsParams,
   GetStaffSlotsParams,
   GetWaitlistParams,
   GoogleSignInRequest,
+  InviteStaffRequest,
   PagedResponseOfBookingArchiveJobResponse,
   PagedResponseOfBookingListItemResponse,
   PagedResponseOfDeadLetterResponse,
@@ -53,6 +57,8 @@ import type {
   PagedResponseOfPaymentWebhookDeadLetterResponse,
   PagedResponseOfSlotListItemResponse,
   PagedResponseOfSlotResponse,
+  PagedResponseOfStaffAccountResponse,
+  PagedResponseOfStaffInvitationResponse,
   PagedResponseOfWaitlistResponse,
   PatientResponse,
   PaymentCheckoutRequest,
@@ -65,8 +71,11 @@ import type {
   SignupRequest,
   SlotRequest,
   SlotResponse,
+  StaffAccountResponse,
+  StaffInvitationResponse,
   TokenRequest,
   TokenResponse,
+  UpdateStaffAccountRequest,
   VerifyEmailRequest,
   WaitlistRequest,
   WaitlistResponse
@@ -597,6 +606,277 @@ export class ClinicApiV1Service {
     return this.http.post<TData>(
       `/v1/auth/reset-password`,
       resetPasswordRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+ getStaffInvitations<TData = PagedResponseOfStaffInvitationResponse>(params?: GetStaffInvitationsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ getStaffInvitations<TData = PagedResponseOfStaffInvitationResponse>(params?: GetStaffInvitationsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getStaffInvitations<TData = PagedResponseOfStaffInvitationResponse>(params?: GetStaffInvitationsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getStaffInvitations<TData = PagedResponseOfStaffInvitationResponse>(
+    params?: GetStaffInvitationsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...paramsToObject(options?.params)}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/staff/invitations`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/staff/invitations`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/staff/invitations`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+ postStaffInvitations<TData = StaffInvitationResponse>(inviteStaffRequest: InviteStaffRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ postStaffInvitations<TData = StaffInvitationResponse>(inviteStaffRequest: InviteStaffRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ postStaffInvitations<TData = StaffInvitationResponse>(inviteStaffRequest: InviteStaffRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  postStaffInvitations<TData = StaffInvitationResponse>(
+    inviteStaffRequest: InviteStaffRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/staff/invitations`,
+      inviteStaffRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/staff/invitations`,
+      inviteStaffRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/staff/invitations`,
+      inviteStaffRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+ postStaffInvitationsByIdResend<TData = StaffInvitationResponse>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ postStaffInvitationsByIdResend<TData = StaffInvitationResponse>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ postStaffInvitationsByIdResend<TData = StaffInvitationResponse>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  postStaffInvitationsByIdResend<TData = StaffInvitationResponse>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/staff/invitations/${id}/resend`,
+      undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/staff/invitations/${id}/resend`,
+      undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/staff/invitations/${id}/resend`,
+      undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+ deleteStaffInvitationsById<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ deleteStaffInvitationsById<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ deleteStaffInvitationsById<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  deleteStaffInvitationsById<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/v1/staff/invitations/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/v1/staff/invitations/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/v1/staff/invitations/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+ postAuthAcceptInvite<TData = AccountActionResponse>(acceptInvitationRequest: AcceptInvitationRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ postAuthAcceptInvite<TData = AccountActionResponse>(acceptInvitationRequest: AcceptInvitationRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ postAuthAcceptInvite<TData = AccountActionResponse>(acceptInvitationRequest: AcceptInvitationRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  postAuthAcceptInvite<TData = AccountActionResponse>(
+    acceptInvitationRequest: AcceptInvitationRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/auth/accept-invite`,
+      acceptInvitationRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/auth/accept-invite`,
+      acceptInvitationRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/auth/accept-invite`,
+      acceptInvitationRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+ getStaffAccounts<TData = PagedResponseOfStaffAccountResponse>(params?: GetStaffAccountsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ getStaffAccounts<TData = PagedResponseOfStaffAccountResponse>(params?: GetStaffAccountsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getStaffAccounts<TData = PagedResponseOfStaffAccountResponse>(params?: GetStaffAccountsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getStaffAccounts<TData = PagedResponseOfStaffAccountResponse>(
+    params?: GetStaffAccountsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...paramsToObject(options?.params)}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/staff/accounts`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/staff/accounts`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/staff/accounts`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+ patchStaffAccountsById<TData = StaffAccountResponse>(id: string,
+    updateStaffAccountRequest: UpdateStaffAccountRequest, options?: HttpClientBodyOptions): Observable<TData>;
+ patchStaffAccountsById<TData = StaffAccountResponse>(id: string,
+    updateStaffAccountRequest: UpdateStaffAccountRequest, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ patchStaffAccountsById<TData = StaffAccountResponse>(id: string,
+    updateStaffAccountRequest: UpdateStaffAccountRequest, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  patchStaffAccountsById<TData = StaffAccountResponse>(
+    id: string,
+    updateStaffAccountRequest: UpdateStaffAccountRequest, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/v1/staff/accounts/${id}`,
+      updateStaffAccountRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/v1/staff/accounts/${id}`,
+      updateStaffAccountRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/v1/staff/accounts/${id}`,
+      updateStaffAccountRequest,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+ postStaffAccountsByIdRevokeSessions<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ postStaffAccountsByIdRevokeSessions<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ postStaffAccountsByIdRevokeSessions<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  postStaffAccountsByIdRevokeSessions<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/staff/accounts/${id}/revoke-sessions`,
+      undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/staff/accounts/${id}/revoke-sessions`,
+      undefined,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/staff/accounts/${id}/revoke-sessions`,
+      undefined,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -1674,6 +1954,14 @@ export type PostAuthVerifyEmailClientResult = NonNullable<void>
 export type PostAuthResendVerificationClientResult = NonNullable<AccountActionResponse>
 export type PostAuthForgotPasswordClientResult = NonNullable<AccountActionResponse>
 export type PostAuthResetPasswordClientResult = NonNullable<void>
+export type GetStaffInvitationsClientResult = NonNullable<PagedResponseOfStaffInvitationResponse>
+export type PostStaffInvitationsClientResult = NonNullable<StaffInvitationResponse>
+export type PostStaffInvitationsByIdResendClientResult = NonNullable<StaffInvitationResponse>
+export type DeleteStaffInvitationsByIdClientResult = NonNullable<void>
+export type PostAuthAcceptInviteClientResult = NonNullable<AccountActionResponse>
+export type GetStaffAccountsClientResult = NonNullable<PagedResponseOfStaffAccountResponse>
+export type PatchStaffAccountsByIdClientResult = NonNullable<StaffAccountResponse>
+export type PostStaffAccountsByIdRevokeSessionsClientResult = NonNullable<void>
 export type GetDoctorsClientResult = NonNullable<DoctorResponse[]>
 export type GetServicesClientResult = NonNullable<ServiceResponse[]>
 export type GetSlotsClientResult = NonNullable<PagedResponseOfSlotResponse>

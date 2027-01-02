@@ -12,15 +12,37 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace ClinicApi.Security;
 
-/// <summary>Wires bearer-token authentication and the patient/staff authorization policies.</summary>
+/// <summary>Wires bearer-token authentication and capability-based authorization policies.</summary>
 public static class ClinicAuth
 {
     public const string PatientRole = "patient";
     public const string StaffRole = "staff";
+    public const string AdminRole = "admin";
     public const string PatientIdClaim = "patient_id";
     public const string TokenVersionClaim = "ver";
-    public const string PatientPolicy = "patient";
-    public const string StaffPolicy = "staff";
+    public const string PatientSelfPolicy = "patient.self";
+    public const string ClinicOperationsPolicy = "clinic.operations";
+    public const string StaffManagementPolicy = "staff.manage";
+
+    private static readonly IReadOnlyDictionary<string, string[]> RoleCapabilities =
+        new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            [PatientRole] = [PatientSelfPolicy],
+            [StaffRole] = [ClinicOperationsPolicy],
+            [AdminRole] = [ClinicOperationsPolicy, StaffManagementPolicy],
+        };
+
+    /// <summary>Returns true when the caller's role grants the requested capability.</summary>
+    public static bool HasCapability(ClaimsPrincipal user, string capability) =>
+        RoleCapabilities.Any(entry =>
+            user.IsInRole(entry.Key) &&
+            entry.Value.Contains(capability, StringComparer.Ordinal));
+
+    /// <summary>Returns the role recorded on audit rows for the caller.</summary>
+    public static string RoleOf(ClaimsPrincipal user) =>
+        user.IsInRole(AdminRole) ? AdminRole :
+        user.IsInRole(StaffRole) ? StaffRole :
+        PatientRole;
 
     public static IServiceCollection AddClinicAuth(this IServiceCollection services, IConfiguration configuration)
     {
@@ -107,10 +129,15 @@ public static class ClinicAuth
             });
 
         services.AddAuthorizationBuilder()
-            .AddPolicy(PatientPolicy, policy =>
-                policy.RequireAuthenticatedUser().RequireRole(PatientRole))
-            .AddPolicy(StaffPolicy, policy =>
-                policy.RequireAuthenticatedUser().RequireRole(StaffRole));
+            .AddPolicy(PatientSelfPolicy, policy =>
+                policy.RequireAuthenticatedUser()
+                    .RequireAssertion(context => HasCapability(context.User, PatientSelfPolicy)))
+            .AddPolicy(ClinicOperationsPolicy, policy =>
+                policy.RequireAuthenticatedUser()
+                    .RequireAssertion(context => HasCapability(context.User, ClinicOperationsPolicy)))
+            .AddPolicy(StaffManagementPolicy, policy =>
+                policy.RequireAuthenticatedUser()
+                    .RequireAssertion(context => HasCapability(context.User, StaffManagementPolicy)));
 
         return services;
     }

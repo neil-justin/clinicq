@@ -19,7 +19,8 @@ internal static class HttpHelpers
     internal static Guid? PatientId(ClaimsPrincipal user) =>
         Guid.TryParse(user.FindFirst(ClinicAuth.PatientIdClaim)?.Value, out var id) ? id : null;
 
-    internal static bool IsStaff(ClaimsPrincipal user) => user.IsInRole(ClinicAuth.StaffRole);
+    internal static bool CanAccessClinicOperations(ClaimsPrincipal user) =>
+        ClinicAuth.HasCapability(user, ClinicAuth.ClinicOperationsPolicy);
 
     internal static bool TryParseDate(string value, out DateOnly date) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
@@ -47,12 +48,13 @@ internal static class HttpHelpers
         return int.TryParse(value, out page) && page >= 1;
     }
 
-    internal static bool TryParsePagination(HttpRequest request, out int page, out int pageSize)
+    internal static bool TryParsePagination(
+        HttpRequest request, out int page, out int pageSize, int defaultPageSize = 20)
     {
         page = 1;
-        pageSize = 20;
+        pageSize = defaultPageSize;
         return TryParsePage(request.Query["page"].ToString(), 1, out page) &&
-               TryParsePage(request.Query["pageSize"].ToString(), 20, out pageSize) &&
+               TryParsePage(request.Query["pageSize"].ToString(), defaultPageSize, out pageSize) &&
                pageSize <= 100 &&
                (long)(page - 1) * pageSize <= int.MaxValue;
     }

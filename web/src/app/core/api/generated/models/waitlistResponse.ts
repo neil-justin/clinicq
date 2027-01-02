@@ -10,4 +10,8 @@ export interface WaitlistResponse {
   patientId: string;
   doctorId: string;
   createdAtUtc: string;
+  patientName: string;
+  doctorName: string;
+  /** @pattern ^-?(?:0|[1-9]\d*)$ */
+  position: number | string;
 }

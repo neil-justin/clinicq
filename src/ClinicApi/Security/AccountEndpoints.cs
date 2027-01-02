@@ -79,6 +79,13 @@ internal static class AccountEndpoints
             return Problem(409, "email_taken", "An account with that email already exists.");
 
         var now = clinicTime.UtcNow;
+        if (await db.StaffInvitations.AnyAsync(
+                invitation => invitation.Email == email &&
+                    invitation.ConsumedAtUtc == null &&
+                    invitation.RevokedAtUtc == null &&
+                    invitation.ExpiresAtUtc > now, ct)
+            .WaitAsync(ct))
+            return Problem(409, "email_taken", "An account with that email already exists.");
         var patientId = ClinicId.New();
         var userId = ClinicId.New();
         var (rawToken, tokenHash) = AccountTokens.Create();
@@ -178,7 +185,7 @@ internal static class AccountEndpoints
             .Where(candidate => candidate.Id == user.Id && candidate.EmailVerifiedAtUtc == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.EmailVerifiedAtUtc, now), ct)
             .WaitAsync(ct);
-        AuditTrail.AddSystem(db, request, now, ClinicAuth.PatientRole, "auth.email_verified", "ClinicUser", user.Id, user.PatientId);
+        AuditTrail.AddSystem(db, request, now, user.Role, "auth.email_verified", "ClinicUser", user.Id, user.PatientId);
         await db.SaveChangesAsync(ct).WaitAsync(ct);
         await transaction.CommitAsync(ct).WaitAsync(ct);
         return Results.NoContent();
@@ -419,13 +426,13 @@ internal static class AccountEndpoints
             .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.RevokedAtUtc, now), ct)
             .WaitAsync(ct);
         AuditTrail.AddSystem(
-            db, request, now, ClinicAuth.PatientRole, "auth.password_reset", "ClinicUser", user.Id, user.PatientId);
+            db, request, now, user.Role, "auth.password_reset", "ClinicUser", user.Id, user.PatientId);
         await db.SaveChangesAsync(ct).WaitAsync(ct);
         await transaction.CommitAsync(ct).WaitAsync(ct);
         return Results.NoContent();
     }
 
-    private static bool TryNormalizeEmail(string? input, out string email)
+    internal static bool TryNormalizeEmail(string? input, out string email)
     {
         email = "";
         var trimmed = input?.Trim().ToLowerInvariant();
@@ -437,7 +444,7 @@ internal static class AccountEndpoints
         return true;
     }
 
-    private static IResult? ValidatePassword(string? password)
+    internal static IResult? ValidatePassword(string? password)
     {
         if (string.IsNullOrWhiteSpace(password) ||
             password.Length < MinimumPasswordLength ||
@@ -448,7 +455,7 @@ internal static class AccountEndpoints
         return null;
     }
 
-    private static string Link(IConfiguration configuration, string path, string token)
+    internal static string Link(IConfiguration configuration, string path, string token)
     {
         var baseUrl = (configuration["Auth:PublicBaseUrl"] ?? "http://localhost:4200").TrimEnd('/');
         return $"{baseUrl}/{path}?token={Uri.EscapeDataString(token)}";

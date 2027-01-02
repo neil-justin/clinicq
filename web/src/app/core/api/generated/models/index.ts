@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './acceptInvitationRequest';
 export * from './accountActionResponse';
 export * from './assistantRequest';
 export * from './assistantResponse';
@@ -24,9 +25,12 @@ export * from './getPaymentsCancellationIntentsParams';
 export * from './getPaymentsParams';
 export * from './getPaymentsWebhooksDeadLettersParams';
 export * from './getSlotsParams';
+export * from './getStaffAccountsParams';
+export * from './getStaffInvitationsParams';
 export * from './getStaffSlotsParams';
 export * from './getWaitlistParams';
 export * from './googleSignInRequest';
+export * from './inviteStaffRequest';
 export * from './pagedResponseOfBookingArchiveJobResponse';
 export * from './pagedResponseOfBookingListItemResponse';
 export * from './pagedResponseOfDeadLetterResponse';
@@ -35,6 +39,8 @@ export * from './pagedResponseOfPaymentResponse';
 export * from './pagedResponseOfPaymentWebhookDeadLetterResponse';
 export * from './pagedResponseOfSlotListItemResponse';
 export * from './pagedResponseOfSlotResponse';
+export * from './pagedResponseOfStaffAccountResponse';
+export * from './pagedResponseOfStaffInvitationResponse';
 export * from './pagedResponseOfWaitlistResponse';
 export * from './patientResponse';
 export * from './paymentCancellationIntentResponse';
@@ -51,8 +57,11 @@ export * from './signupRequest';
 export * from './slotListItemResponse';
 export * from './slotRequest';
 export * from './slotResponse';
+export * from './staffAccountResponse';
+export * from './staffInvitationResponse';
 export * from './tokenRequest';
 export * from './tokenResponse';
+export * from './updateStaffAccountRequest';
 export * from './verifyEmailRequest';
 export * from './waitlistRequest';
 export * from './waitlistResponse';

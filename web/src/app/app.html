@@ -83,6 +83,70 @@
       <button type="button" (click)="logout()">Sign out</button>
     </nav>
   </div>
+} @else if (session.isStaff()) {
+  <header class="app-header">
+    <a class="brand" routerLink="/staff/schedule" aria-label="Clinicq home" (click)="closeMenus()">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 190 190">
+          <rect width="190" height="190" rx="52" fill="#1273c9" />
+          <rect x="142" y="26" width="10" height="38" rx="5" fill="#e5533a" />
+          <rect x="128" y="40" width="38" height="10" rx="5" fill="#e5533a" />
+        </svg>
+        <span class="brand-monogram">CQ</span>
+      </span>
+    </a>
+
+    <nav class="patient-nav" aria-label="Staff">
+      <a routerLink="/staff/schedule" [class.is-active]="activeSection() === 'schedule'" [attr.aria-current]="activeSection() === 'schedule' ? 'page' : null" (click)="closeMenus()">Schedule</a>
+      <a routerLink="/staff/slots" [class.is-active]="activeSection() === 'slots'" [attr.aria-current]="activeSection() === 'slots' ? 'page' : null" (click)="closeMenus()">Slots</a>
+      <a routerLink="/staff/bookings" [class.is-active]="activeSection() === 'bookings'" [attr.aria-current]="activeSection() === 'bookings' ? 'page' : null" (click)="closeMenus()">Bookings</a>
+      <a routerLink="/staff/waitlist" [class.is-active]="activeSection() === 'staff-waitlist'" [attr.aria-current]="activeSection() === 'staff-waitlist' ? 'page' : null" (click)="closeMenus()">Waitlist</a>
+      <a routerLink="/staff/payments" [class.is-active]="activeSection() === 'staff-payments'" [attr.aria-current]="activeSection() === 'staff-payments' ? 'page' : null" (click)="closeMenus()">Payments</a>
+      <a routerLink="/staff/operations" [class.is-active]="activeSection() === 'staff-operations'" [attr.aria-current]="activeSection() === 'staff-operations' ? 'page' : null" (click)="closeMenus()">Operations</a>
+      @if (session.isAdmin()) {
+        <a routerLink="/staff/team" [class.is-active]="activeSection() === 'team'" [attr.aria-current]="activeSection() === 'team' ? 'page' : null" (click)="closeMenus()">Team</a>
+      }
+      <button type="button" class="nav-signout" (click)="logout()">Sign out</button>
+    </nav>
+
+    <button
+      type="button"
+      class="menu-toggle"
+      #menuToggle
+      [attr.aria-expanded]="menuOpen()"
+      aria-controls="staff-mobile-menu"
+      [attr.aria-label]="menuOpen() ? 'Close menu' : 'Open menu'"
+      (click)="toggleMenu()"
+    >
+      @if (menuOpen()) {
+        <span class="menu-close" aria-hidden="true"></span>
+      } @else {
+        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+      }
+    </button>
+  </header>
+
+  <div
+    class="mobile-menu-layer"
+    [class.is-open]="menuOpen()"
+    [attr.inert]="menuOpen() ? null : ''"
+    [attr.aria-hidden]="menuOpen() ? null : 'true'"
+  >
+    <div class="mobile-menu-backdrop" aria-hidden="true" (click)="closeMenu(true)"></div>
+    <nav #mobileMenu id="staff-mobile-menu" class="mobile-menu" aria-label="Staff menu">
+      <a routerLink="/staff/schedule" [class.is-active]="activeSection() === 'schedule'" [attr.aria-current]="activeSection() === 'schedule' ? 'page' : null" (click)="closeMenu()">Schedule</a>
+      <a routerLink="/staff/slots" [class.is-active]="activeSection() === 'slots'" [attr.aria-current]="activeSection() === 'slots' ? 'page' : null" (click)="closeMenu()">Slots</a>
+      <a routerLink="/staff/bookings" [class.is-active]="activeSection() === 'bookings'" [attr.aria-current]="activeSection() === 'bookings' ? 'page' : null" (click)="closeMenu()">Bookings</a>
+      <a routerLink="/staff/waitlist" [class.is-active]="activeSection() === 'staff-waitlist'" [attr.aria-current]="activeSection() === 'staff-waitlist' ? 'page' : null" (click)="closeMenu()">Waitlist</a>
+      <a routerLink="/staff/payments" [class.is-active]="activeSection() === 'staff-payments'" [attr.aria-current]="activeSection() === 'staff-payments' ? 'page' : null" (click)="closeMenu()">Payments</a>
+      <a routerLink="/staff/operations" [class.is-active]="activeSection() === 'staff-operations'" [attr.aria-current]="activeSection() === 'staff-operations' ? 'page' : null" (click)="closeMenu()">Operations</a>
+      @if (session.isAdmin()) {
+        <a routerLink="/staff/team" [class.is-active]="activeSection() === 'team'" [attr.aria-current]="activeSection() === 'team' ? 'page' : null" (click)="closeMenu()">Team</a>
+      }
+      <div class="mobile-menu__rule"></div>
+      <button type="button" (click)="logout()">Sign out</button>
+    </nav>
+  </div>
 } @else {
   <header class="site-header">
     <a class="brand" routerLink="/" aria-label="Clinicq home">
@@ -95,14 +159,6 @@
         <span class="brand-monogram">CQ</span>
       </span>
     </a>
-    @if (session.authenticated()) {
-      <nav class="site-nav" aria-label="Account">
-        @if (session.isStaff()) {
-          <a routerLink="/staff/schedule">Staff console</a>
-        }
-        <button type="button" (click)="logout()">Sign out</button>
-      </nav>
-    }
   </header>
 }
 

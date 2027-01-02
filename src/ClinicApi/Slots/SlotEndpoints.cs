@@ -22,18 +22,18 @@ internal static class SlotEndpoints
         v1.MapGet("/staff/slots", ListStaffSlotsAsync)
             .Produces<PagedResponse<SlotListItemResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapPost("/slots", CreateSlotAsync)
             .Accepts<SlotRequest>("application/json")
             .Produces<SlotResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapDelete("/slots/{id:guid}", DeleteSlotAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         return v1;
     }
 
@@ -64,18 +64,47 @@ internal static class SlotEndpoints
     private static async Task<IResult> ListStaffSlotsAsync(
         HttpRequest request,
         ClinicReadDbContext db,
+        ClinicTime clinicTime,
+        string? date,
         CancellationToken ct)
     {
         if (!TryParsePagination(request, out var page, out var pageSize))
             return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
         var query = db.Slots.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(date))
+        {
+            if (!TryParseDate(date, out var parsedDate))
+                return Problem(400, "invalid_date", "Use a date in yyyy-MM-dd format.");
+            var (startUtc, endUtc) = clinicTime.DayRangeUtc(parsedDate);
+            query = query.Where(slot => slot.StartsAtUtc >= startUtc && slot.StartsAtUtc < endUtc);
+        }
         var total = await query.CountAsync(ct).WaitAsync(ct);
-        var items = await query
+        var rows = await query
             .OrderBy(slot => slot.StartsAtUtc).ThenBy(slot => slot.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(slot => new SlotListItemResponse(slot.Id, slot.DoctorId, slot.StartsAtUtc, slot.IsBooked))
+            .Select(slot => new SlotListItemResponse(
+                slot.Id, slot.DoctorId, slot.StartsAtUtc, slot.IsBooked, "", null))
             .ToListAsync(ct)
             .WaitAsync(ct);
+        var doctorIds = rows.Select(row => row.DoctorId).Distinct().ToList();
+        var doctorNames = await db.Doctors.AsNoTracking()
+            .Where(doctor => doctorIds.Contains(doctor.Id))
+            .Select(doctor => new { doctor.Id, doctor.FullName })
+            .ToDictionaryAsync(doctor => doctor.Id, doctor => doctor.FullName, ct)
+            .WaitAsync(ct);
+        var slotIds = rows.Where(row => row.IsBooked).Select(row => row.Id).ToList();
+        var bookedPatients = await (
+                from booking in db.Bookings.AsNoTracking()
+                join patient in db.Patients.AsNoTracking() on booking.PatientId equals patient.Id
+                where slotIds.Contains(booking.SlotId)
+                select new { booking.SlotId, PatientName = patient.Name })
+            .ToDictionaryAsync(item => item.SlotId, item => item.PatientName, ct)
+            .WaitAsync(ct);
+        var items = rows.Select(row => row with
+        {
+            DoctorName = doctorNames.GetValueOrDefault(row.DoctorId, "Clinic doctor"),
+            PatientName = row.IsBooked ? bookedPatients.GetValueOrDefault(row.Id) : null,
+        }).ToList();
         return Results.Json(new PagedResponse<SlotListItemResponse>(items, page, pageSize, total), JsonOptions);
     }
 

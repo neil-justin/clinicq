@@ -4,7 +4,9 @@ Project guardrails for OpenCode live in:
 
 - `.opencode/opencode.jsonc`: denied reads and edits for config and secret files.
 - `.opencode/plugins/index.js`: local pre-tool audit log and hard blocks for protected
-  config-file writes.
+  config-file writes, plus the UI mockup gate: new `web/src/app/features/**` files
+  require `design/screens/<slice>/<screen>/approved.md`; already-tracked feature
+  files remain editable.
 - `.opencode/agents/`: `behavior-tester` (tests only) and `reviewer` (read-only).
 - `AGENTS.md`: working rules and stop conditions.
 

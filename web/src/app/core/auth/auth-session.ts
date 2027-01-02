@@ -29,7 +29,8 @@ export class AuthSession {
   readonly authenticated = computed(() => this.sessionSignal() !== null);
   readonly role = computed(() => this.sessionSignal()?.role ?? null);
   readonly isPatient = computed(() => this.role() === 'patient');
-  readonly isStaff = computed(() => this.role() === 'staff');
+  readonly isStaff = computed(() => this.role() === 'staff' || this.role() === 'admin');
+  readonly isAdmin = computed(() => this.role() === 'admin');
   readonly csrfToken = computed(() => this.sessionSignal()?.csrfToken ?? null);
 
   /** Restore the cookie session once; later calls reuse the loaded state. */

@@ -6,6 +6,7 @@
  */
 
 export type GetStaffSlotsParams = {
+  date?: string;
   /** @minimum 1 */
   page?: number;
   /**

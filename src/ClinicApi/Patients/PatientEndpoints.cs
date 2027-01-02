@@ -17,16 +17,16 @@ internal static class PatientEndpoints
             .Produces<PatientResponse>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(ClinicAuth.PatientPolicy);
+            .RequireAuthorization(ClinicAuth.PatientSelfPolicy);
         v1.MapGet("/patients/me/export", ExportPatientDataAsync)
             .Produces(StatusCodes.Status200OK, null, "application/x-ndjson")
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(ClinicAuth.PatientPolicy)
+            .RequireAuthorization(ClinicAuth.PatientSelfPolicy)
             .WithRequestTimeout(TimeSpan.FromSeconds(30));
         v1.MapDelete("/patients/me", ErasePatientDataAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(ClinicAuth.PatientPolicy);
+            .RequireAuthorization(ClinicAuth.PatientSelfPolicy);
         return v1;
     }
 

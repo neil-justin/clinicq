@@ -88,6 +88,11 @@ internal static class GoogleAuthEndpoints
                     .WaitAsync(ct);
                 if (existing is not null)
                 {
+                    if (existing.DeactivatedAtUtc is not null)
+                    {
+                        await transaction.RollbackAsync(ct).WaitAsync(ct);
+                        return Problem(403, "account_deactivated", "This account is deactivated.");
+                    }
                     if (existing.EmailVerifiedAtUtc is null)
                     {
                         await transaction.RollbackAsync(ct).WaitAsync(ct);
@@ -107,6 +112,16 @@ internal static class GoogleAuthEndpoints
                 }
                 else
                 {
+                    if (await db.StaffInvitations.AnyAsync(
+                            invitation => invitation.Email == identity.Email &&
+                                invitation.ConsumedAtUtc == null &&
+                                invitation.RevokedAtUtc == null &&
+                                invitation.ExpiresAtUtc > now, ct)
+                        .WaitAsync(ct))
+                    {
+                        await transaction.RollbackAsync(ct).WaitAsync(ct);
+                        return Problem(409, "email_taken", "An account with that email already exists.");
+                    }
                     isNewPatient = true;
                     var patientId = ClinicId.New();
                     var userId = ClinicId.New();
@@ -136,6 +151,12 @@ internal static class GoogleAuthEndpoints
                     .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.EmailVerifiedAtUtc, now), ct)
                     .WaitAsync(ct);
                 user.EmailVerifiedAtUtc = now;
+            }
+
+            if (user.DeactivatedAtUtc is not null)
+            {
+                await transaction.RollbackAsync(ct).WaitAsync(ct);
+                return Problem(403, "account_deactivated", "This account is deactivated.");
             }
 
             AuditTrail.AddSystem(

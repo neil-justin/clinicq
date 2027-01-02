@@ -21,6 +21,7 @@ export class Login {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+  readonly notice = this.route.snapshot.queryParamMap.get('notice');
 
   readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],

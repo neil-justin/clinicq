@@ -2,6 +2,12 @@
   <div class="auth-card">
     <h1 id="login-heading">Sign in to Clinicq</h1>
 
+    @if (notice === 'invite-accepted') {
+      <div class="auth-status" role="status">
+        <p>Your account is ready. Sign in to continue.</p>
+      </div>
+    }
+
     <form [formGroup]="form" (ngSubmit)="submit()" class="auth-form" novalidate>
       <div class="field">
         <label for="login-email">Email address</label>

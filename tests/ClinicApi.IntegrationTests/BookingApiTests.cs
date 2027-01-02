@@ -92,6 +92,8 @@ public sealed class ClinicApiFactory : IDisposable
 
     public HttpClient CreateStaffClient() => _factory.CreateClient().AsStaff();
 
+    public HttpClient CreateAdminClient(Guid? userId = null) => _factory.CreateClient().AsAdmin(userId);
+
     public WebApplicationFactory<Program> CreateHost(
         string environment,
         IDictionary<string, string?>? settings = null,

@@ -19,6 +19,12 @@ public static class OpenApiContract
         "/v1/payments/cancellation-intents",
     ];
 
+    private static readonly string[] StaffPagedGetPaths =
+    [
+        "/v1/staff/accounts",
+        "/v1/staff/invitations",
+    ];
+
     public static IServiceCollection AddClinicOpenApi(this IServiceCollection services)
     {
         services.AddOpenApi(options =>
@@ -32,7 +38,7 @@ public static class OpenApiContract
                     Type = SecuritySchemeType.Http,
                     Scheme = "bearer",
                     BearerFormat = "JWT",
-                    Description = "Patient or staff token from POST /v1/auth/token.",
+                    Description = "Patient, staff, or admin token from POST /v1/auth/token.",
                 };
                 if (document.Components.Schemas is { } schemas &&
                     schemas.TryGetValue("ProblemDetails", out var problemSchema) &&
@@ -119,10 +125,12 @@ public static class OpenApiContract
             return;
         }
 
-        if (PagedGetPaths.Contains(path, StringComparer.OrdinalIgnoreCase))
+        if (PagedGetPaths.Contains(path, StringComparer.OrdinalIgnoreCase) ||
+            StaffPagedGetPaths.Contains(path, StringComparer.OrdinalIgnoreCase))
         {
+            var defaultPageSize = StaffPagedGetPaths.Contains(path, StringComparer.OrdinalIgnoreCase) ? 10 : 20;
             AddParameter(operation, QueryParameter("page", required: false, "integer", "int32", 1, null, 1));
-            AddParameter(operation, QueryParameter("pageSize", required: false, "integer", "int32", 1, 100, 20));
+            AddParameter(operation, QueryParameter("pageSize", required: false, "integer", "int32", 1, 100, defaultPageSize));
         }
     }
 

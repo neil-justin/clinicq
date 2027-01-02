@@ -27,15 +27,15 @@ internal static class WaitlistEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .RequireAuthorization(ClinicAuth.PatientPolicy);
+            .RequireAuthorization(ClinicAuth.PatientSelfPolicy);
         v1.MapGet("/outbox/dead-letters", ListDeadLettersAsync)
             .Produces<PagedResponse<DeadLetterResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         v1.MapPost("/outbox/dead-letters/{id:guid}/replay", ReplayDeadLetterAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .RequireAuthorization(ClinicAuth.StaffPolicy);
+            .RequireAuthorization(ClinicAuth.ClinicOperationsPolicy);
         return v1;
     }
 
@@ -48,7 +48,7 @@ internal static class WaitlistEndpoints
         if (!TryParsePagination(request, out var page, out var pageSize))
             return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
         var query = db.Waitlist.AsNoTracking();
-        if (!IsStaff(user))
+        if (!CanAccessClinicOperations(user))
         {
             if (PatientId(user) is not { } patientId)
                 return Problem(403, "forbidden", "Only the patient or staff can list waitlist entries.");
@@ -56,12 +56,41 @@ internal static class WaitlistEndpoints
         }
 
         var total = await query.CountAsync(ct).WaitAsync(ct);
-        var items = await query
+        var rows = await query
             .OrderByDescending(entry => entry.CreatedAtUtc).ThenBy(entry => entry.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(entry => new WaitlistResponse(entry.Id, entry.PatientId, entry.DoctorId, entry.CreatedAtUtc))
+            .Select(entry => new WaitlistResponse(
+                entry.Id, entry.PatientId, entry.DoctorId, entry.CreatedAtUtc, "", "", 0))
             .ToListAsync(ct)
             .WaitAsync(ct);
+        var patientIds = rows.Select(row => row.PatientId).Distinct().ToList();
+        var patientNames = await db.Patients.AsNoTracking()
+            .Where(patient => patientIds.Contains(patient.Id))
+            .Select(patient => new { patient.Id, patient.Name })
+            .ToDictionaryAsync(patient => patient.Id, patient => patient.Name, ct)
+            .WaitAsync(ct);
+        var doctorIds = rows.Select(row => row.DoctorId).Distinct().ToList();
+        var doctorNames = await db.Doctors.AsNoTracking()
+            .Where(doctor => doctorIds.Contains(doctor.Id))
+            .Select(doctor => new { doctor.Id, doctor.FullName })
+            .ToDictionaryAsync(doctor => doctor.Id, doctor => doctor.FullName, ct)
+            .WaitAsync(ct);
+        var queue = await db.Waitlist.AsNoTracking()
+            .Where(entry => doctorIds.Contains(entry.DoctorId))
+            .OrderBy(entry => entry.CreatedAtUtc).ThenBy(entry => entry.Id)
+            .Select(entry => new { entry.Id, entry.DoctorId })
+            .ToListAsync(ct)
+            .WaitAsync(ct);
+        var positions = queue
+            .GroupBy(entry => entry.DoctorId)
+            .SelectMany(group => group.Select((entry, index) => new { entry.Id, Position = index + 1 }))
+            .ToDictionary(entry => entry.Id, entry => entry.Position);
+        var items = rows.Select(row => row with
+        {
+            PatientName = patientNames.GetValueOrDefault(row.PatientId, "Patient"),
+            DoctorName = doctorNames.GetValueOrDefault(row.DoctorId, "Clinic doctor"),
+            Position = positions.GetValueOrDefault(row.Id, 1),
+        }).ToList();
         return Results.Json(new PagedResponse<WaitlistResponse>(items, page, pageSize, total), JsonOptions);
     }
 
@@ -111,14 +140,28 @@ internal static class WaitlistEndpoints
             }
 
             var entry = new WaitlistEntry(ClinicId.New(), body.PatientId, body.DoctorId, now);
+            var position = await db.Waitlist.CountAsync(existing => existing.DoctorId == body.DoctorId, ct)
+                .WaitAsync(ct) + 1;
             db.Waitlist.Add(entry);
             AuditTrail.Add(
                 db, request, user, now, "waitlist.joined", "WaitlistEntry", entry.Id, entry.PatientId,
                 new { entry.DoctorId });
             await db.SaveChangesAsync(ct).WaitAsync(ct);
             await transaction.CommitAsync(ct).WaitAsync(ct);
+            var patientName = await db.Patients.AsNoTracking()
+                .Where(patient => patient.Id == body.PatientId)
+                .Select(patient => patient.Name)
+                .SingleAsync(ct)
+                .WaitAsync(ct);
+            var doctorName = await db.Doctors.AsNoTracking()
+                .Where(doctor => doctor.Id == body.DoctorId)
+                .Select(doctor => doctor.FullName)
+                .SingleAsync(ct)
+                .WaitAsync(ct);
             return Results.Json(
-                new WaitlistResponse(entry.Id, entry.PatientId, entry.DoctorId, entry.CreatedAtUtc),
+                new WaitlistResponse(
+                    entry.Id, entry.PatientId, entry.DoctorId, entry.CreatedAtUtc,
+                    patientName, doctorName, position),
                 JsonOptions,
                 statusCode: 201);
         }, () => db.ChangeTracker.Clear(), ct);

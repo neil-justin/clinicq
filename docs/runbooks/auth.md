@@ -53,6 +53,73 @@ Follow these steps in order. All environments send mail through the Mailjet Send
 | `NOTIFICATIONS_EMAIL_FROM_ADDRESS`      | Sender address verified in Mailjet; must match the verified sender.                    |
 | `NOTIFICATIONS_EMAIL_FROM_NAME`         | Display name on the From line, default `Clinicq`.                                      |
 
+## Roles and first admin
+
+Clinicq has three single-role accounts: `patient`, `staff`, and `admin`. Endpoints
+check capabilities: `patient.self` for patient endpoints, `clinic.operations` for staff
+and admin, and `staff.manage` for admin-only staff management. Public signup always
+creates a `patient`.
+
+Create the first `admin` once with the operator script. It prompts for the email and a
+hidden password (12-256 characters), refuses an email that already has an account,
+inserts a verified admin with no patient profile, and records an
+`admin.bootstrap_created` audit row in the same transaction. It reads the owner connection
+string from `ADMIN_DATABASE_URL` and passes connection settings to `psql` through libpq
+`PG*` environment variables; never pass credentials, email, or password as arguments.
+Always pass `--environment` explicitly; a `local` apply refuses non-localhost database
+hosts.
+
+1. Dry run (checks the email is free and prints no account data):
+
+   ```bash
+   export ADMIN_DATABASE_URL='<target owner connection string>'
+   python3 scripts/create_admin.py --environment local
+   ```
+
+2. Apply locally:
+
+   ```bash
+   python3 scripts/create_admin.py --environment local --apply
+   unset ADMIN_DATABASE_URL
+   ```
+
+3. Apply to staging or production only after the target is chosen deliberately; production
+   requires `--confirm-production`:
+
+   ```bash
+   python3 scripts/create_admin.py --environment production --apply --confirm-production
+   ```
+
+Set `ADMIN_PSQL` when `psql` is not on PATH, following the same pattern as `SEED_PSQL`.
+Sign in with the created email after the script reports `"mode": "created"`; the admin
+lands on the staff console. Staff invitations and team management are added separately.
+
+## Staff accounts
+
+Admins manage staff/admin accounts from `/staff/team` or `/v1/staff/accounts`:
+change role between `staff` and `admin`, deactivate/reactivate, or revoke all sessions.
+Every change increments `TokenVersion`, invalidating existing tokens. The last active
+admin cannot be demoted or deactivated (`409 last_admin`). Deactivated accounts cannot
+sign in or refresh sessions (`403 account_deactivated`).
+
+Staff console list APIs enrich rows with patient and doctor names; staff slots also
+accept `date=yyyy-MM-dd` for a day agenda.
+
+## Staff invitations
+
+Admins invite `staff` or `admin` users from `/staff/team`. Each invitation is a
+single-use email link valid for `Auth:InvitationTokenHours` (default 168 hours / 7 days).
+Resending rotates the token and invalidates the old link; revoking ends it immediately.
+Invite creation is rejected when the email already has an account, and an active pending
+invite blocks public patient signup for that email.
+
+Accepting an invite creates a verified account with the invited role and no patient
+profile, then redirects to sign in. If Mailjet delivery fails, the invitation remains
+pending and the API returns `503 invitation_email_failed`; use resend after fixing email
+delivery. The invitation management API requires the `staff.manage` capability (`admin`
+only) and writes audit rows for send, resend, revoke and accept without storing tokens or
+emails in audit details.
+
 ## Tokens and session renewal
 
 - Passwords are stored with the ASP.NET Core Identity `PasswordHasher` (PBKDF2 with a

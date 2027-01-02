@@ -15,7 +15,9 @@ public sealed record PaymentResponse(
     string? CheckoutUrl,
     string? ProviderSessionId,
     DateTime CreatedAtUtc,
-    DateTime? PaidAtUtc);
+    DateTime? PaidAtUtc,
+    string? PatientName = null,
+    DateTime? SlotStartsAtUtc = null);
 
 public sealed record PaymentWebhookDeadLetterResponse(
     Guid Id,

@@ -21,6 +21,7 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
     public DbSet<OutboxDeadLetter> OutboxDeadLetters => Set<OutboxDeadLetter>();
     public DbSet<ClinicUser> Users => Set<ClinicUser>();
     public DbSet<AccountToken> AccountTokens => Set<AccountToken>();
+    public DbSet<StaffInvitation> StaffInvitations => Set<StaffInvitation>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
@@ -106,6 +107,18 @@ public abstract class ClinicContextBase<TContext>(DbContextOptions<TContext> opt
         modelBuilder.Entity<AccountToken>()
             .HasIndex(token => new { token.UserId, token.Purpose, token.ConsumedAtUtc })
             .HasDatabaseName("IX_AccountTokens_User_Purpose");
+        modelBuilder.Entity<StaffInvitation>()
+            .HasKey(invitation => invitation.Id);
+        modelBuilder.Entity<StaffInvitation>()
+            .HasOne<ClinicUser>().WithMany().HasForeignKey(invitation => invitation.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<StaffInvitation>()
+            .HasIndex(invitation => invitation.TokenHash)
+            .HasDatabaseName("UX_StaffInvitations_TokenHash")
+            .IsUnique();
+        modelBuilder.Entity<StaffInvitation>()
+            .HasIndex(invitation => invitation.Email)
+            .HasDatabaseName("IX_StaffInvitations_Email");
         modelBuilder.Entity<RefreshToken>()
             .HasKey(token => token.Id);
         modelBuilder.Entity<RefreshToken>()
