@@ -25,8 +25,9 @@ component resolves its own staging-verified commit:
   deploys the production Worker.
 
 `web.yml` keeps CI and staging deploys only. The separate `deploy-api-production.yml` is
-removed. Emergency rollback stays in `rollback.yml`. Components resolve separate SHAs because
-their staging commits diverge.
+removed. API emergency rollback stays in `rollback.yml`; rolling back the web Worker means
+reverting the commit on `main`, waiting for the staging deploy, then promoting web again.
+Components resolve separate SHAs because their staging commits diverge.
 
 ## Alternatives considered
 
@@ -45,10 +46,13 @@ their staging commits diverge.
 - Positive: one command promotes both or either component without a SHA lookup. Web promotion
   no longer relies on the operator picking the staging-verified SHA.
 - Negative: promotion can only move what staging currently serves (API) or the last successful
-  web staging deploy; anything else uses `rollback.yml`. Web resolution trusts GitHub run
+  web staging deploy; older API commits use `rollback.yml`, while older web commits require a
+  revert on `main` followed by a staging deploy and promotion. Web resolution trusts GitHub run
   history rather than live Worker state.
 - Unresolved items: a production environment reviewer, if enabled later, would prompt once per
   selected job. A Worker version endpoint would make web staging resolution read live state.
+  `rollback.yml` does not share the production concurrency group, so an operator must not run
+  it at the same time as a promotion.
 
 ## Use of AI
 

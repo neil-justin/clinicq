@@ -95,13 +95,18 @@ requires it on `main`, then builds and deploys the production Worker. Both still
 Cloudflare branch auto-deploy off for production services so only these workflows can move
 production.
 
+To roll back the web Worker, revert the bad commit on `main`, wait for the staging `Web`
+deploy, then run `gh workflow run promote.yml -f component=web`. `rollback.yml` only redeploys
+an API image and does not cover the web Worker. Do not run `rollback.yml` while a promotion is
+in progress; they do not share a concurrency group.
+
 ## Rollback drill
 
 Rehearse quarterly, and before changing the deploy or rollback workflow. Run on staging,
 never production; the same workflow path backs production rollback. The API promotion job in
-`promote.yml` needs a `PRODUCTION_URL` variable; `rollback.yml` needs `STAGING_URL`
-or `PRODUCTION_URL` and the `RENDER_DEPLOY_HOOK` environment secret for the selected
-environment.
+`promote.yml` needs `PRODUCTION_URL` and `STAGING_URL` as repository or production environment
+variables; `rollback.yml` needs `STAGING_URL` or `PRODUCTION_URL` and the
+`RENDER_DEPLOY_HOOK` environment secret for the selected environment.
 
 1. Record staging's current version and pick an earlier known-good 40-character SHA from a
    successful CI run:

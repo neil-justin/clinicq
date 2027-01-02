@@ -43,7 +43,7 @@ jobs:
         env:
           STAGING_URL: ${{ vars.STAGING_URL }}
         run: |
-          test -n "$STAGING_URL" || { echo "set STAGING_URL repository or staging environment variable"; exit 1; }
+          test -n "$STAGING_URL" || { echo "set STAGING_URL repository or production environment variable"; exit 1; }
           body=$(curl -fsS --connect-timeout 5 --max-time 30 "${STAGING_URL%/}/health/ready")
           staging_version=$(printf '%s' "$body" | jq -r '.version // empty')
           [[ "$staging_version" =~ ^[0-9a-f]{40}$ ]] || { echo "staging readiness did not report a commit version: ${staging_version:-none}"; exit 1; }
