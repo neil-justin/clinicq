@@ -9,13 +9,13 @@ needs to be checked from a shell. Alert-specific procedures live in
 | Piece | Where | Notes |
 | --- | --- | --- |
 | API | Render service `clinic-booking-api` (production) and `clinic-booking-api-staging` | Free plan, image from GHCR `ghcr.io/neil-justin/clinic-booking:<sha>`, health check `/health/ready` |
-| Web and BFF | Cloudflare Worker `web` (production, `https://web.clinicq.workers.dev`) and `web-staging` (staging, `https://web-staging.clinicq.workers.dev`) | Angular app plus same-origin BFF; `.github/workflows/web.yml` deploys staging on merge to `main` and production only on manual dispatch |
+| Web and BFF | Cloudflare Worker `web` (production, `https://web.clinicq.workers.dev`) and `web-staging` (staging, `https://web-staging.clinicq.workers.dev`) | Angular app plus same-origin BFF; `.github/workflows/web.yml` deploys staging on merge to `main`; production promotion runs through `.github/workflows/promote.yml` |
 | Database | Neon project `clinic-booking-db`, branches `production` and `staging` | Owner and read-only `clinic_reader` logins; connection strings live in Render env vars |
 | Backups | Neon instant restore and snapshots; GitHub Actions `backup.yml` and `restore.yml` | Neon Free keeps a 6-hour history window and one manual snapshot; daily encrypted `pg_dump` artifacts are kept 30 days; failures open a `backup-failure` issue; `restore.yml` opens a monthly `restore-drill` reminder issue; `scripts/restore.py` restores and verifies an artifact into a branch |
 | Cache, limits | Redis URL in `ConnectionStrings__Redis` | Slot-search cache, version, rate and concurrency leases; a missing Redis degrades to per-replica memory |
 | Edge | Cloudflare Workers `clinicq-api-edge` (production) and `clinicq-api-edge-staging` (staging) | Caches public `GET`/`HEAD /v1/slots` for 5 seconds; everything else is `no-store` |
 | Observability | Grafana Cloud folder `clinic-booking` | Dashboard `clinic-booking-api`, alert rules in `observability/alerts.json`, external check `clinic-booking-api-uptime`, local stack in `observability/selfhosted/` |
-| Delivery and drills | GitHub Actions | `deploy.yml` builds the image and deploys staging on merge to `main`; `deploy-api-production.yml` deploys a staging-verified API SHA to production on manual dispatch, waits for it, runs post-deploy smoke, and redeploys the previous image when smoke fails; `web.yml` deploys the staging Worker on merge and the production Worker on manual dispatch; `rollback.yml` redeploys an earlier tag to `production` or `staging` and waits for `/health/ready`; `nightly.yml` runs e2e, soak/spike load, mutation report, scans and a Terraform drift plan, files a `nightly-failure` issue when any job fails, and closes it on the next passing run; `backup.yml` dumps, verifies and encrypts the production database and files a `backup-failure` issue when the backup fails; `restore.yml` opens a monthly `restore-drill` reminder issue; `chaos.yml` runs the weekly drills; `observability.yml` applies Grafana config from the observability files on `main` |
+| Delivery and drills | GitHub Actions | `deploy.yml` builds the image and deploys staging on merge to `main`; `promote.yml` promotes the `all`, `api` or `web` component from its staging-verified commit to production on manual dispatch, waiting for the API version, running post-deploy smoke, and redeploying the previous image when smoke fails; `web.yml` deploys the staging Worker on merge; `rollback.yml` redeploys an earlier tag to `production` or `staging` and waits for `/health/ready`; `nightly.yml` runs e2e, soak/spike load, mutation report, scans and a Terraform drift plan, files a `nightly-failure` issue when any job fails, and closes it on the next passing run; `backup.yml` dumps, verifies and encrypts the production database and files a `backup-failure` issue when the backup fails; `restore.yml` opens a monthly `restore-drill` reminder issue; `chaos.yml` runs the weekly drills; `observability.yml` applies Grafana config from the observability files on `main` |
 
 Service names, hosts, and placeholders are already in the repo. Keep secrets out of the repo;
 read them from Render, GitHub secrets, or `.env.local` for Compose.
@@ -41,9 +41,9 @@ read them from Render, GitHub secrets, or `.env.local` for Compose.
    `slots` uses tomorrow in `Asia/Manila`; pass `--date yyyy-MM-dd` when the day matters.
 4. Find the alert in the table below and follow its runbook section. Open one failing trace by
    its `TraceId` in Grafana Explore; logs use `service_name="clinic-booking-api"`.
-5. If the latest deploy caused the failure, check the `Deploy API production` run log first:
-   `deploy-api-production.yml` runs post-deploy smoke and redeploys the previous image
-   automatically when smoke fails. To roll back to a previous 40-character commit tag
+5. If the latest deploy caused the failure, check the `Promote production` run log first:
+   `promote.yml` runs post-deploy smoke and redeploys the previous image automatically when
+   smoke fails. To roll back to a previous 40-character commit tag
    manually:
 
    ```bash
@@ -77,25 +77,29 @@ read them from Render, GitHub secrets, or `.env.local` for Compose.
 
 ## Deploy production
 
-Production never deploys on merge. After the commit is live and verified on staging, run the
-manual workflow for that exact 40-character SHA:
+Production never deploys on merge. After staging is live and verified, run one manual workflow:
 
 ```bash
-gh workflow run deploy-api-production.yml -f sha=<staging-verified-sha>
-gh workflow run web.yml -f sha=<staging-verified-sha>
+gh workflow run promote.yml
+# or one component:
+gh workflow run promote.yml -f component=api
+gh workflow run promote.yml -f component=web
 ```
 
-`deploy-api-production.yml` refuses a SHA that is not on `main`, missing from GHCR, or different
-from the version staging currently serves. The web dispatch checks that the SHA is on `main`;
-pick the commit that the `Web` staging job deployed. Both still pause at the `production`
-GitHub environment approval if reviewers are configured. Keep Render and Cloudflare branch
-auto-deploy off for production services so only these workflows can move production.
+There is no SHA input. `promote.yml` resolves each selected component's staging-verified
+commit: the API job reads the version staging `/health/ready` reports, requires it on `main`
+and in GHCR, redeploys it on Render, then verifies smoke and rolls back on failure; the web job
+takes the last successful `Web` push run on `main` (the commit its staging job deployed),
+requires it on `main`, then builds and deploys the production Worker. Both still pause at the
+`production` GitHub environment approval if reviewers are configured. Keep Render and
+Cloudflare branch auto-deploy off for production services so only these workflows can move
+production.
 
 ## Rollback drill
 
 Rehearse quarterly, and before changing the deploy or rollback workflow. Run on staging,
-never production; the same workflow path backs production rollback. The production job in
-`deploy-api-production.yml` needs a `PRODUCTION_URL` variable; `rollback.yml` needs `STAGING_URL`
+never production; the same workflow path backs production rollback. The API promotion job in
+`promote.yml` needs a `PRODUCTION_URL` variable; `rollback.yml` needs `STAGING_URL`
 or `PRODUCTION_URL` and the `RENDER_DEPLOY_HOOK` environment secret for the selected
 environment.
 

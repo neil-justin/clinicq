@@ -1,6 +1,6 @@
 # 31. Manual production deploys from staging-verified commits
 
-- Status: accepted
+- Status: superseded by ADR-0035
 - Date: 2027-01-02
 
 ## Context
