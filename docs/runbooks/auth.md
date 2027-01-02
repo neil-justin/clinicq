@@ -94,6 +94,17 @@ Set `ADMIN_PSQL` when `psql` is not on PATH, following the same pattern as `SEED
 Sign in with the created email after the script reports `"mode": "created"`; the admin
 lands on the staff console. Staff invitations and team management are added separately.
 
+## Staff accounts
+
+Admins manage staff/admin accounts from `/staff/team` or `/v1/staff/accounts`:
+change role between `staff` and `admin`, deactivate/reactivate, or revoke all sessions.
+Every change increments `TokenVersion`, invalidating existing tokens. The last active
+admin cannot be demoted or deactivated (`409 last_admin`). Deactivated accounts cannot
+sign in or refresh sessions (`403 account_deactivated`).
+
+Staff console list APIs enrich rows with patient and doctor names; staff slots also
+accept `date=yyyy-MM-dd` for a day agenda.
+
 ## Staff invitations
 
 Admins invite `staff` or `admin` users from `/staff/team`. Each invitation is a

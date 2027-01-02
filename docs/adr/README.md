@@ -39,6 +39,7 @@ record before changing a choice it covers.
 32. [Manual production deploys from staging-verified commits](0031-manual-production-deploys.md)
 33. [Admin role, capabilities, and first-admin bootstrap](0032-admin-role-and-capabilities.md)
 34. [Staff invitations](0033-staff-invitations.md)
+35. [Staff account lifecycle](0034-staff-account-lifecycle.md)
 
 ## Adding a record
 
