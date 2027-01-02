@@ -61,7 +61,7 @@ and admin, and `staff.manage` for admin-only staff management. Public signup alw
 creates a `patient`.
 
 Create the first `admin` once with the operator script. It prompts for the email and a
-hidden password (12-256 characters), refuses an email that already has an account, and
+hidden password (12-256 characters), refuses an email that already has an account,
 inserts a verified admin with no patient profile, and records an
 `admin.bootstrap_created` audit row in the same transaction. It reads the owner connection
 string from `ADMIN_DATABASE_URL` and passes connection settings to `psql` through libpq
@@ -93,6 +93,21 @@ hosts.
 Set `ADMIN_PSQL` when `psql` is not on PATH, following the same pattern as `SEED_PSQL`.
 Sign in with the created email after the script reports `"mode": "created"`; the admin
 lands on the staff console. Staff invitations and team management are added separately.
+
+## Staff invitations
+
+Admins invite `staff` or `admin` users from `/staff/team`. Each invitation is a
+single-use email link valid for `Auth:InvitationTokenHours` (default 168 hours / 7 days).
+Resending rotates the token and invalidates the old link; revoking ends it immediately.
+Invite creation is rejected when the email already has an account, and an active pending
+invite blocks public patient signup for that email.
+
+Accepting an invite creates a verified account with the invited role and no patient
+profile, then redirects to sign in. If Mailjet delivery fails, the invitation remains
+pending and the API returns `503 invitation_email_failed`; use resend after fixing email
+delivery. The invitation management API requires the `staff.manage` capability (`admin`
+only) and writes audit rows for send, resend, revoke and accept without storing tokens or
+emails in audit details.
 
 ## Tokens and session renewal
 
