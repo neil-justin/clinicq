@@ -1,0 +1,54 @@
+<section class="team-page bookings-page" aria-labelledby="bookings-heading">
+  <header class="page-head">
+    <h1 id="bookings-heading">Bookings</h1>
+  </header>
+
+  @if (loading()) {
+    <div class="loading-skeleton" role="status">
+      <span class="sr-only">Loading bookings…</span>
+      <div class="skeleton-panel" aria-hidden="true">
+        <span class="skeleton skeleton-title"></span>
+        @for (row of [1, 2, 3]; track row) {
+          <div class="skeleton-row"><div class="skeleton-stack"><span class="skeleton skeleton-line"></span><span class="skeleton skeleton-line skeleton-line--short"></span></div><span class="skeleton skeleton-chip"></span></div>
+        }
+      </div>
+    </div>
+  } @else if (error()) {
+    @if (unavailable()) {
+      <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
+    } @else {
+      <div class="alert alert--error" role="alert"><p>{{ error() }}</p><button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button></div>
+    }
+  } @else if (items().length === 0) {
+    <div class="team-empty"><h2>No bookings yet</h2><p>Bookings will appear here.</p></div>
+  } @else {
+    <p class="bookings-summary">{{ total() }} total · page {{ page() }} of {{ totalPages() }}</p>
+    @for (day of days(); track day.label) {
+      <section class="booking-day" [attr.aria-labelledby]="'booking-day-' + $index">
+        <div class="booking-day-head">
+          <h2 [id]="'booking-day-' + $index">{{ day.label }}</h2>
+          <span>{{ day.items.length }} {{ day.items.length === 1 ? 'booking' : 'bookings' }}</span>
+        </div>
+        <div class="booking-day-list">
+          @for (item of day.items; track item.booking.id) {
+            <article class="booking-row" [class.booking-row--past]="!item.upcoming">
+              <time [attr.datetime]="item.booking.slotStartsAtUtc">{{ formatClinicTime(item.booking.slotStartsAtUtc) }}</time>
+              <div>
+                <h3>{{ item.booking.patientName }}</h3>
+                <p>{{ item.booking.doctorName }}</p>
+              </div>
+              <span class="pill" [class.bookings-pill--past]="!item.upcoming">{{ item.upcoming ? 'Upcoming' : 'Past' }}</span>
+            </article>
+          }
+        </div>
+      </section>
+    }
+    <nav class="pager" aria-label="Booking pages">
+      <span class="muted small">Page {{ page() }} of {{ totalPages() }} · {{ total() }} total</span>
+      <div class="bookings-pager-actions">
+        <button class="btn btn-secondary btn-small" type="button" [disabled]="page() <= 1 || loading()" (click)="go(page() - 1)">Previous</button>
+        <button class="btn btn-secondary btn-small" type="button" [disabled]="page() >= totalPages() || loading()" (click)="go(page() + 1)">Next</button>
+      </div>
+    </nav>
+  }
+</section>

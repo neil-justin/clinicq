@@ -4552,3 +4552,52 @@ app-loading-skeleton {
   .slots-status { grid-column: 2; grid-row: 1; align-self: start; }
   .slots-action { grid-column: 2; grid-row: 2 / span 2; align-self: center; }
 }
+
+/* Staff bookings: Option B grouped by clinic day. */
+.bookings-page { max-width: 840px; }
+.bookings-summary { margin: 0 2px 18px; color: var(--muted); font-size: 0.84rem; }
+.booking-day { margin-bottom: 24px; }
+.booking-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 0 2px 10px;
+}
+.booking-day-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+.booking-day-head span { color: var(--muted); font-size: 0.84rem; }
+.booking-day-list {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.booking-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.booking-row:last-child { border-bottom: 0; }
+.booking-row time {
+  font-size: 0.94rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.booking-row h3 { margin: 0; font-size: 0.92rem; font-weight: 700; }
+.booking-row p { margin: 2px 0 0; color: var(--muted); font-size: 0.84rem; }
+.booking-row .pill { min-height: 26px; padding: 2px 10px; color: var(--blue-hover); background: var(--pale); font-size: 0.8rem; }
+.booking-row--past h3 { color: var(--muted); font-weight: 600; }
+.booking-row .bookings-pill--past { color: var(--muted); background: var(--paper); border: 1px solid var(--border); }
+.bookings-pager-actions { display: flex; gap: 8px; }
+@media (max-width: 620px) {
+  .booking-row { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; padding: 13px 14px; }
+}

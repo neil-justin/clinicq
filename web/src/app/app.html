@@ -99,6 +99,7 @@
     <nav class="patient-nav" aria-label="Staff">
       <a routerLink="/staff/schedule" [class.is-active]="activeSection() === 'schedule'" [attr.aria-current]="activeSection() === 'schedule' ? 'page' : null" (click)="closeMenus()">Schedule</a>
       <a routerLink="/staff/slots" [class.is-active]="activeSection() === 'slots'" [attr.aria-current]="activeSection() === 'slots' ? 'page' : null" (click)="closeMenus()">Slots</a>
+      <a routerLink="/staff/bookings" [class.is-active]="activeSection() === 'bookings'" [attr.aria-current]="activeSection() === 'bookings' ? 'page' : null" (click)="closeMenus()">Bookings</a>
       @if (session.isAdmin()) {
         <a routerLink="/staff/team" [class.is-active]="activeSection() === 'team'" [attr.aria-current]="activeSection() === 'team' ? 'page' : null" (click)="closeMenus()">Team</a>
       }
@@ -132,6 +133,7 @@
     <nav #mobileMenu id="staff-mobile-menu" class="mobile-menu" aria-label="Staff menu">
       <a routerLink="/staff/schedule" [class.is-active]="activeSection() === 'schedule'" [attr.aria-current]="activeSection() === 'schedule' ? 'page' : null" (click)="closeMenu()">Schedule</a>
       <a routerLink="/staff/slots" [class.is-active]="activeSection() === 'slots'" [attr.aria-current]="activeSection() === 'slots' ? 'page' : null" (click)="closeMenu()">Slots</a>
+      <a routerLink="/staff/bookings" [class.is-active]="activeSection() === 'bookings'" [attr.aria-current]="activeSection() === 'bookings' ? 'page' : null" (click)="closeMenu()">Bookings</a>
       @if (session.isAdmin()) {
         <a routerLink="/staff/team" [class.is-active]="activeSection() === 'team'" [attr.aria-current]="activeSection() === 'team' ? 'page' : null" (click)="closeMenu()">Team</a>
       }
