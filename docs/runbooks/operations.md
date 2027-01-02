@@ -15,7 +15,7 @@ needs to be checked from a shell. Alert-specific procedures live in
 | Cache, limits | Redis URL in `ConnectionStrings__Redis` | Slot-search cache, version, rate and concurrency leases; a missing Redis degrades to per-replica memory |
 | Edge | Cloudflare Workers `clinicq-api-edge` (production) and `clinicq-api-edge-staging` (staging) | Caches public `GET`/`HEAD /v1/slots` for 5 seconds; everything else is `no-store` |
 | Observability | Grafana Cloud folder `clinic-booking` | Dashboard `clinic-booking-api`, alert rules in `observability/alerts.json`, external check `clinic-booking-api-uptime`, local stack in `observability/selfhosted/` |
-| Delivery and drills | GitHub Actions | `deploy.yml` builds the image and deploys staging on merge to `main`; `deploy-production.yml` deploys a staging-verified SHA to production on manual dispatch, waits for it, runs post-deploy smoke, and redeploys the previous image when smoke fails; `web.yml` deploys the staging Worker on merge and the production Worker on manual dispatch; `rollback.yml` redeploys an earlier tag to `production` or `staging` and waits for `/health/ready`; `nightly.yml` runs e2e, soak/spike load, mutation report, and scans, files a `nightly-failure` issue when any job fails, and closes it on the next passing run; `backup.yml` dumps, verifies and encrypts the production database and files a `backup-failure` issue when the backup fails; `restore.yml` opens a monthly `restore-drill` reminder issue; `chaos.yml` runs the weekly drills; `observability.yml` applies Grafana config from the observability files on `main` |
+| Delivery and drills | GitHub Actions | `deploy.yml` builds the image and deploys staging on merge to `main`; `deploy-api-production.yml` deploys a staging-verified API SHA to production on manual dispatch, waits for it, runs post-deploy smoke, and redeploys the previous image when smoke fails; `web.yml` deploys the staging Worker on merge and the production Worker on manual dispatch; `rollback.yml` redeploys an earlier tag to `production` or `staging` and waits for `/health/ready`; `nightly.yml` runs e2e, soak/spike load, mutation report, and scans, files a `nightly-failure` issue when any job fails, and closes it on the next passing run; `backup.yml` dumps, verifies and encrypts the production database and files a `backup-failure` issue when the backup fails; `restore.yml` opens a monthly `restore-drill` reminder issue; `chaos.yml` runs the weekly drills; `observability.yml` applies Grafana config from the observability files on `main` |
 
 Service names, hosts, and placeholders are already in the repo. Keep secrets out of the repo;
 read them from Render, GitHub secrets, or `.env.local` for Compose.
@@ -41,8 +41,8 @@ read them from Render, GitHub secrets, or `.env.local` for Compose.
    `slots` uses tomorrow in `Asia/Manila`; pass `--date yyyy-MM-dd` when the day matters.
 4. Find the alert in the table below and follow its runbook section. Open one failing trace by
    its `TraceId` in Grafana Explore; logs use `service_name="clinic-booking-api"`.
-5. If the latest deploy caused the failure, check the `Deploy production` run log first:
-   `deploy-production.yml` runs post-deploy smoke and redeploys the previous image
+5. If the latest deploy caused the failure, check the `Deploy API production` run log first:
+   `deploy-api-production.yml` runs post-deploy smoke and redeploys the previous image
    automatically when smoke fails. To roll back to a previous 40-character commit tag
    manually:
 
@@ -81,11 +81,11 @@ Production never deploys on merge. After the commit is live and verified on stag
 manual workflow for that exact 40-character SHA:
 
 ```bash
-gh workflow run deploy-production.yml -f sha=<staging-verified-sha>
+gh workflow run deploy-api-production.yml -f sha=<staging-verified-sha>
 gh workflow run web.yml -f sha=<staging-verified-sha>
 ```
 
-`deploy-production.yml` refuses a SHA that is not on `main`, missing from GHCR, or different
+`deploy-api-production.yml` refuses a SHA that is not on `main`, missing from GHCR, or different
 from the version staging currently serves. The web dispatch checks that the SHA is on `main`;
 pick the commit that the `Web` staging job deployed. Both still pause at the `production`
 GitHub environment approval if reviewers are configured. Keep Render and Cloudflare branch
@@ -95,7 +95,7 @@ auto-deploy off for production services so only these workflows can move product
 
 Rehearse quarterly, and before changing the deploy or rollback workflow. Run on staging,
 never production; the same workflow path backs production rollback. The production job in
-`deploy-production.yml` needs a `PRODUCTION_URL` variable; `rollback.yml` needs `STAGING_URL`
+`deploy-api-production.yml` needs a `PRODUCTION_URL` variable; `rollback.yml` needs `STAGING_URL`
 or `PRODUCTION_URL` and the `RENDER_DEPLOY_HOOK` environment secret for the selected
 environment.
 

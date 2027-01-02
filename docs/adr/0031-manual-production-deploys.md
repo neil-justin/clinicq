@@ -16,7 +16,7 @@ decision.
 Merges to `main` deploy staging only. Production deploys are started manually with
 `workflow_dispatch` using the commit SHA that staging already serves:
 
-- `.github/workflows/deploy-production.yml` validates that the SHA is on `main`, exists in
+- `.github/workflows/deploy-api-production.yml` validates that the SHA is on `main`, exists in
   GHCR, and matches the version staging currently reports, then deploys that image to the
   production Render service with the existing post-deploy smoke and automatic rollback.
 - `.github/workflows/web.yml` keeps the push-to-`main` staging deploy and adds a manual

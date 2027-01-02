@@ -15,7 +15,7 @@ class ProductionDeployWorkflowTests(unittest.TestCase):
         self.assertIn("  staging:", workflow)
 
     def test_production_deploy_is_manual_and_checks_staging(self):
-        workflow = self.workflow("deploy-production.yml")
+        workflow = self.workflow("deploy-api-production.yml")
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("name: production", workflow)
         self.assertIn("STAGING_URL", workflow)
