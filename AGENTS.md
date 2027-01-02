@@ -123,8 +123,10 @@ For each new screen or major screen change, read `PRODUCT.md` and
    desktop/mobile, keyboard focus and skip link, real loading/empty/error/success
    and confirmation states, and plain copy.
 2. Self-check all 3 with the Impeccable detector and browser screenshots, fix
-   findings, then present them. Do not ask for critique feedback or run an
-   interactive critique questionnaire on the mockups.
+   findings, then present them together with state screenshots: default list,
+   empty state, loading/error state, and action states (success feedback, busy
+   button, confirmation dialog where applicable). Do not ask for critique feedback
+   or run an interactive critique questionnaire on the mockups.
 3. The owner picks one option. Record the pick in
    `design/screens/<slice>/<screen>/approved.md`, then implement that option with
    real API data. The `.opencode` plugin blocks new
