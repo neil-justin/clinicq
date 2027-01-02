@@ -4,16 +4,25 @@
   </header>
 
   <div class="schedule-date-bar" role="search" aria-label="Schedule date">
-    <div class="schedule-date-nav">
-      <button type="button" aria-label="Previous day" (click)="moveDay(-1)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-      </button>
-      <label class="sr-only" for="schedule-date">Date</label>
-      <input id="schedule-date" type="date" [value]="date()" (change)="setDate($any($event.target).value)" />
-      <button type="button" aria-label="Next day" (click)="moveDay(1)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-      </button>
-    </div>
+    <button class="schedule-day-btn" type="button" aria-label="Previous day" (click)="moveDay(-1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+    </button>
+    <mat-form-field class="patient-field schedule-date-field" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Date</mat-label>
+      <input
+        id="schedule-date"
+        matInput
+        [matDatepicker]="picker"
+        [formControl]="dateControl"
+        (dateChange)="onDatePicked($event.value)"
+        aria-label="Date"
+      />
+      <mat-datepicker-toggle matIconSuffix [for]="picker" aria-label="Open calendar"></mat-datepicker-toggle>
+      <mat-datepicker #picker></mat-datepicker>
+    </mat-form-field>
+    <button class="schedule-day-btn" type="button" aria-label="Next day" (click)="moveDay(1)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+    </button>
     <button class="btn btn-secondary btn-small" type="button" (click)="today()">Today</button>
   </div>
 

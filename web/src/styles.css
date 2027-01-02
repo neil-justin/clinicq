@@ -4550,44 +4550,24 @@ app-loading-skeleton {
   margin-bottom: 24px;
 }
 
-.schedule-date-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.schedule-date-nav button {
+.schedule-day-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
+  width: 52px;
+  height: 52px;
   padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--white);
   color: var(--muted);
   cursor: pointer;
 }
 
-.schedule-date-nav button:hover { background: var(--soft); color: var(--ink); }
-.schedule-date-nav button svg { width: 18px; height: 18px; }
+.schedule-day-btn:hover { background: var(--soft); color: var(--ink); }
+.schedule-day-btn svg { width: 18px; height: 18px; }
 
-.schedule-date-nav input {
-  min-height: 44px;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
+.schedule-date-bar .schedule-date-field { width: 200px; }
 .schedule-date-bar > .btn { margin-left: auto; }
 
 .schedule-day-heading {
@@ -4646,6 +4626,7 @@ app-loading-skeleton {
 }
 
 @media (max-width: 620px) {
+  .schedule-date-bar .schedule-date-field { width: 180px; }
   .schedule-date-bar > .btn { margin-left: 0; }
   .schedule-visit {
     grid-template-columns: 54px minmax(0, 1fr);

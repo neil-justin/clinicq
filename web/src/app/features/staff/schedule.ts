@@ -1,4 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { finalize } from 'rxjs';
 import { ClinicApi, toApiError } from '../../core/api/clinic-api';
 import { SERVICE_UNAVAILABLE_MESSAGE, isServiceUnavailable } from '../../core/api/service-errors';
@@ -14,13 +18,16 @@ interface SlotGroup {
 
 @Component({
   selector: 'app-staff-schedule',
-  imports: [ServiceUnavailableAlert],
+  imports: [ReactiveFormsModule, MatDatepickerModule, MatFormFieldModule, MatInputModule, ServiceUnavailableAlert],
   templateUrl: './schedule.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Schedule implements OnInit {
   private readonly api = inject(ClinicApi);
   readonly date = signal(toIsoDate(clinicToday()));
+  readonly dateControl = new FormControl<Date>(fromIsoDate(toIsoDate(clinicToday())) ?? clinicToday(), {
+    nonNullable: true,
+  });
   readonly slots = signal<SlotListItemResponse[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -48,9 +55,9 @@ export class Schedule implements OnInit {
     this.load();
   }
 
-  setDate(value: string): void {
+  onDatePicked(value: Date | null): void {
     if (!value) return;
-    this.date.set(value);
+    this.date.set(toIsoDate(value));
     this.load();
   }
 
@@ -58,12 +65,16 @@ export class Schedule implements OnInit {
     const current = fromIsoDate(this.date()) ?? clinicToday();
     const next = new Date(current);
     next.setDate(next.getDate() + days);
-    this.date.set(toIsoDate(next));
-    this.load();
+    this.applyDate(next);
   }
 
   today(): void {
-    this.date.set(toIsoDate(clinicToday()));
+    this.applyDate(clinicToday());
+  }
+
+  private applyDate(next: Date): void {
+    this.date.set(toIsoDate(next));
+    this.dateControl.setValue(next, { emitEvent: false });
     this.load();
   }
 

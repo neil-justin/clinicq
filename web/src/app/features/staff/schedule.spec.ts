@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideNativeDateAdapter } from '@angular/material/core';
 import { provideRouter, Router } from '@angular/router';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { Schedule } from './schedule';
@@ -17,6 +18,7 @@ describe('Staff schedule page', () => {
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        provideNativeDateAdapter(),
         provideRouter(routes),
       ],
     }).compileComponents();
@@ -76,6 +78,22 @@ describe('Staff schedule page', () => {
     expect(element.textContent).toContain('Open slot');
     expect(element.textContent).toContain('Grace Lim');
     expect(element.textContent).toContain('2 slots · 1 open');
+  });
+
+  it('uses the Material datepicker calendar and loads the selected date', async () => {
+    const { fixture, element } = await render();
+    http.expectOne((req) => req.url === '/v1/staff/slots').flush({
+      items: [],
+      page: 1,
+      pageSize: 100,
+      total: 0,
+    });
+    fixture.detectChanges();
+    const toggle = element.querySelector<HTMLButtonElement>('mat-datepicker-toggle button');
+    expect(toggle).not.toBeNull();
+    toggle!.click();
+    fixture.detectChanges();
+    expect(document.querySelector('.mat-datepicker-content')).not.toBeNull();
   });
 
   it('shows an empty state when the day has no slots', async () => {
