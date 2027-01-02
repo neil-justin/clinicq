@@ -522,10 +522,10 @@ jobs:
   terraform:
     needs: changes
     if: >-
+      github.event_name == 'pull_request' &&
       (needs.changes.result == 'failure' || needs.changes.outputs.terraform == 'true') &&
       github.actor != 'dependabot[bot]' &&
-      (github.event_name == 'push' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -562,7 +562,7 @@ jobs:
         working-directory: terraform
         run: terraform validate
 
-      # Exit code 2 means the live provider differs from the repo or state; that is the drift gate.
+      # PR plans show proposed Terraform changes; plan errors still fail. Drift is checked nightly.
       - name: Plan
         working-directory: terraform
-        run: terraform plan -input=false -lock-timeout=60s -detailed-exitcode -no-color
+        run: terraform plan -input=false -lock-timeout=60s -no-color
