@@ -25,9 +25,10 @@ Add a third role, `admin`, and authorize endpoints through code-level capabiliti
   staff-area users for navigation and guards.
 - Staff-area handlers use the same capability check for data scoping, so admin inherits
   staff access, and audit rows record the caller's actual role (`admin`, not `staff`).
-- The first admin is created once by `scripts/create_admin.py`: it reads
-  `ADMIN_DATABASE_URL`, passes connection settings to `psql` through `PG*` environment
-  variables instead of argv, prompts for email and hidden password, dry-runs by default,
+- The first admin is created once by the API's `--bootstrap-admin` command
+  (`AdminBootstrap` in the Security slice): it reads `ADMIN_DATABASE_URL`, uses the same
+  ASP.NET Core Identity `PasswordHasher`, EF Core transaction and `AuditTrail` writer as
+  the account endpoints, prompts for email and hidden password, dry-runs by default,
   requires an explicit `--environment` plus `--apply` (and `--confirm-production` for
   production; local apply rejects non-localhost hosts), and inserts a verified `admin`
   with `PatientId = null` plus an `admin.bootstrap_created` system audit row. It refuses
