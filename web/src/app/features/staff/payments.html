@@ -3,10 +3,6 @@
     <h1 id="payments-heading">Payments</h1>
   </header>
 
-  @if (message()) {
-    <div class="alert alert--error team-alert" role="alert"><p>{{ message() }}</p></div>
-  }
-
   @if (loading()) {
     <div class="loading-skeleton" role="status">
       <span class="sr-only">Loading payments…</span>
@@ -51,7 +47,7 @@
                     <span>{{ formatMoney(refunded(payment)) }} refunded</span>
                   }
                   @if (canRefund(payment)) {
-                    <button class="btn btn-secondary btn-small payment-refund" type="button" [disabled]="busyId() === payment.id" (click)="refund(payment)">
+                    <button class="btn btn-secondary btn-small payment-refund" type="button" [disabled]="busyAny()" (click)="openRefund(payment)">
                       {{ busyId() === payment.id ? 'Refunding…' : 'Refund remaining' }}
                     </button>
                   }
@@ -71,3 +67,24 @@
     </nav>
   }
 </section>
+
+<dialog #refundDialog class="dialog team-revoke-dialog" aria-labelledby="refund-title" (cancel)="preventCloseWhileBusy($event)" (close)="onRefundDialogClose()">
+  <h2 id="refund-title">Refund remaining balance?</h2>
+  @if (refundTarget(); as target) {
+    <p>
+      Refund <strong>{{ formatMoney(remaining(target)) }}</strong> to {{ target.patientName || 'the patient' }}
+      for {{ slotLabel(target) }}? This sends the refund to the payment provider and cannot be undone.
+    </p>
+    @if (refundError()) {
+      <p class="form-error" role="alert">{{ refundError() }}</p>
+    }
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" type="button" (click)="cancelRefund()" [disabled]="refunding()">
+        Keep payment
+      </button>
+      <button class="btn btn-danger" type="button" (click)="confirmRefund()" [disabled]="refunding()">
+        {{ refunding() ? 'Refunding…' : 'Refund ' + formatMoney(remaining(target)) }}
+      </button>
+    </div>
+  }
+</dialog>

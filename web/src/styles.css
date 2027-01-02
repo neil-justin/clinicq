@@ -4272,6 +4272,12 @@ app-loading-skeleton {
   background: var(--soft);
 }
 
+.team-account-id .team-pill--you {
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--border-strong);
+}
+
 .team-account-id .team-pill--off {
   color: var(--muted);
   background: var(--paper);
@@ -4957,6 +4963,7 @@ app-loading-skeleton {
 .ops-panel-state { padding: 18px 0; }
 .ops-panel-state .alert { margin: 0; }
 .ops-action-error { margin: 12px 0 0; color: var(--error-ink); font-size: 0.84rem; }
+.ops-notice { margin: 14px 0 0; color: var(--ink); font-size: 0.84rem; }
 .ops-empty { padding: 36px 16px; text-align: center; }
 .ops-empty h2 { margin: 0 0 6px; font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; }
 .ops-empty p { margin: 0; color: var(--muted); font-size: 0.88rem; }

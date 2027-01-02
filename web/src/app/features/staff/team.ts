@@ -463,6 +463,7 @@ export class Team implements OnInit {
 
   private memberMessageFor(code: string, action: MemberAction): string {
     if (code === 'last_admin') return 'At least one active admin account is required.';
+    if (code === 'self_account_change') return 'You cannot demote or deactivate your own account.';
     if (code === 'staff_account_not_found') return 'That account no longer exists.';
     if (code === 'network_error') return 'Check your connection and try again.';
     if (code === 'upstream_unavailable' || code === 'service_not_ready')

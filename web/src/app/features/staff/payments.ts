@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 import { ClinicApi, toApiError } from '../../core/api/clinic-api';
 import { isServiceUnavailable } from '../../core/api/service-errors';
@@ -19,12 +19,17 @@ interface PaymentDay {
 })
 export class Payments implements OnInit {
   private readonly api = inject(ClinicApi);
+
+  @ViewChild('refundDialog') refundDialog?: ElementRef<HTMLDialogElement>;
   readonly items = signal<PaymentResponse[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly unavailable = signal(false);
-  readonly message = signal<string | null>(null);
   readonly busyId = signal<string | null>(null);
+  readonly refundTarget = signal<PaymentResponse | null>(null);
+  readonly refunding = signal(false);
+  readonly refundError = signal<string | null>(null);
+  readonly busyAny = computed(() => this.busyId() !== null || this.refunding());
   readonly page = signal(1);
   readonly total = signal(0);
   readonly totalPages = signal(1);
@@ -96,20 +101,55 @@ export class Payments implements OnInit {
       });
   }
 
-  refund(payment: PaymentResponse): void {
-    if (this.busyId()) return;
-    const remaining = Number(payment.amountCentavos) - Number(payment.refundedCentavos);
+  remaining(payment: PaymentResponse): number {
+    return Math.max(0, Number(payment.amountCentavos) - Number(payment.refundedCentavos));
+  }
+
+  openRefund(payment: PaymentResponse): void {
+    if (this.busyAny() || this.remaining(payment) <= 0) return;
+    this.refundTarget.set(payment);
+    this.refundError.set(null);
+    this.refundDialog?.nativeElement.showModal();
+  }
+
+  cancelRefund(): void {
+    if (this.refunding()) return;
+    this.refundDialog?.nativeElement.close();
+  }
+
+  onRefundDialogClose(): void {
+    this.refundTarget.set(null);
+    this.refundError.set(null);
+  }
+
+  preventCloseWhileBusy(event: Event): void {
+    if (this.refunding()) event.preventDefault();
+  }
+
+  confirmRefund(): void {
+    const target = this.refundTarget();
+    if (!target || this.refunding()) return;
+    const remaining = this.remaining(target);
     if (remaining <= 0) return;
-    this.busyId.set(payment.id);
-    this.message.set(null);
+    this.busyId.set(target.id);
+    this.refunding.set(true);
+    this.refundError.set(null);
     this.api
-      .refundPayment(payment.id, remaining)
-      .pipe(finalize(() => this.busyId.set(null)))
+      .refundPayment(target.id, remaining)
+      .pipe(finalize(() => {
+        this.refunding.set(false);
+        this.busyId.set(null);
+      }))
       .subscribe({
-        next: () => this.load(),
+        next: () => {
+          this.refundDialog?.nativeElement.close();
+          this.refundTarget.set(null);
+          this.refundError.set(null);
+          this.load();
+        },
         error: (error: unknown) => {
           const apiError = toApiError(error);
-          this.message.set(
+          this.refundError.set(
             apiError.code === 'payment_provider_unconfigured'
               ? 'The payment provider is not configured on this server.'
               : apiError.code === 'payment_not_refundable'

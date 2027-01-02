@@ -40,7 +40,7 @@
         </mat-select>
       </mat-form-field>
     </div>
-    <button class="btn btn-primary" type="submit" [disabled]="saving()">
+    <button class="btn btn-primary" type="submit" [disabled]="busyAny()">
       {{ saving() ? 'Adding…' : 'Add slot' }}
     </button>
   </form>
@@ -90,8 +90,8 @@
               <button
                 class="btn btn-secondary btn-small slots-remove"
                 type="button"
-                [disabled]="removingId() === slot.id"
-                (click)="remove(slot)"
+                [disabled]="busyAny()"
+                (click)="openRemove(slot)"
               >{{ removingId() === slot.id ? 'Removing…' : 'Remove' }}</button>
             }
           </div>
@@ -105,3 +105,25 @@
     </div>
   }
 </section>
+
+<dialog #removeDialog class="dialog team-revoke-dialog" aria-labelledby="remove-slot-title" (cancel)="preventCloseWhileBusy($event)" (close)="onRemoveDialogClose()">
+  <h2 id="remove-slot-title">Remove this slot?</h2>
+  @if (removeTarget(); as slot) {
+    <p>
+      Remove the open slot on <strong>{{ formatClinicDate(slot.startsAtUtc) }}</strong> at
+      <strong>{{ formatClinicTime(slot.startsAtUtc) }}</strong> with {{ slot.doctorName }}?
+      Patients will no longer be able to book it.
+    </p>
+    @if (removeError()) {
+      <p class="form-error" role="alert">{{ removeError() }}</p>
+    }
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" type="button" (click)="cancelRemove()" [disabled]="removingId() !== null">
+        Keep slot
+      </button>
+      <button class="btn btn-danger" type="button" (click)="confirmRemove()" [disabled]="removingId() !== null">
+        {{ removingId() === slot.id ? 'Removing…' : 'Remove slot' }}
+      </button>
+    </div>
+  }
+</dialog>

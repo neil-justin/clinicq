@@ -26,6 +26,11 @@ describe('Staff slots page', () => {
     router = TestBed.inject(Router);
   });
 
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    HTMLDialogElement.prototype.close = vi.fn();
+  });
+
   afterEach(() => http.verify());
 
   async function render() {
@@ -59,6 +64,11 @@ describe('Staff slots page', () => {
     expect(element.textContent).toContain('Open slot');
     expect(element.textContent).toContain('Page 1 of 1 · 2 total');
     element.querySelector<HTMLButtonElement>('.slots-remove')!.click();
+    fixture.detectChanges();
+    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled();
+    expect(element.querySelector('#remove-slot-title')?.textContent).toContain('Remove this slot?');
+    http.expectNone('/v1/slots/s2');
+    element.querySelector<HTMLButtonElement>('.team-revoke-dialog .btn-danger')!.click();
     const remove = http.expectOne('/v1/slots/s2');
     expect(remove.request.method).toBe('DELETE');
     remove.flush(null, { status: 204, statusText: 'No Content' });

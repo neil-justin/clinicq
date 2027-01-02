@@ -17,6 +17,7 @@ function account(overrides: Record<string, unknown> = {}) {
     email: 'admin@clinic.example',
     role: 'admin',
     deactivatedAtUtc: null,
+    isCurrentUser: false,
     ...overrides,
   };
 }
@@ -360,6 +361,16 @@ describe('Team page', () => {
     const rows = [...element.querySelectorAll('.team-account-row')];
     expect(rows.at(-1)?.textContent).toContain('zoe@clinic.example');
     expect(element.textContent).toContain('zoe@clinic.example deactivated.');
+  });
+
+  it('marks the current admin row and limits self actions to sign out sessions', async () => {
+    const { fixture, element } = await render();
+    flushLists([account({ isCurrentUser: true })]);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('You');
+    const menuItems = await openMenu(element, 'admin@clinic.example');
+    expect(menuItems.map((item) => item.textContent?.trim())).toEqual(['Sign out sessions']);
   });
 
   it('formats expiry relative to now', () => {

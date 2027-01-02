@@ -30,7 +30,8 @@ public class StaffAccountApiTests : IClassFixture<ClinicApiFactory>
         Assert.Equal(10, listBody.GetProperty("pageSize").GetInt32());
         Assert.Equal(1, listBody.GetProperty("page").GetInt32());
         var accounts = listBody.GetProperty("items").EnumerateArray().ToList();
-        Assert.Contains(accounts, item => item.GetProperty("id").GetGuid() == staff.Id && item.GetProperty("role").GetString() == "staff");
+        Assert.Contains(accounts, item => item.GetProperty("id").GetGuid() == admin.Id && item.GetProperty("isCurrentUser").GetBoolean());
+        Assert.Contains(accounts, item => item.GetProperty("id").GetGuid() == staff.Id && item.GetProperty("role").GetString() == "staff" && !item.GetProperty("isCurrentUser").GetBoolean());
         Assert.DoesNotContain(accounts, item => item.GetProperty("role").GetString() == "patient");
 
         var promote = await client.PatchAsJsonAsync($"/v1/staff/accounts/{staff.Id}", new { role = "admin" });
@@ -93,6 +94,28 @@ public class StaffAccountApiTests : IClassFixture<ClinicApiFactory>
         Assert.True(activeIndex >= 0 && offIndex >= 0);
         Assert.True(activeIndex < offIndex);
         Assert.Equal(JsonValueKind.String, items[offIndex].GetProperty("deactivatedAtUtc").ValueKind);
+    }
+
+    [Fact]
+    public async Task Admin_CannotDemoteOrDeactivateOwnAccount_WhenAnotherAdminExists()
+    {
+        var actor = await SeedAccountAsync($"self-actor-{Guid.NewGuid():N}@example.test", ClinicAuth.AdminRole);
+        var other = await SeedAccountAsync($"self-other-{Guid.NewGuid():N}@example.test", ClinicAuth.AdminRole);
+        using var client = _factory.CreateAdminClient(actor.Id);
+
+        var demote = await client.PatchAsJsonAsync($"/v1/staff/accounts/{actor.Id}", new { role = "staff" });
+        var deactivate = await client.PatchAsJsonAsync($"/v1/staff/accounts/{actor.Id}", new { active = false });
+
+        Assert.Equal(HttpStatusCode.Conflict, demote.StatusCode);
+        Assert.Equal("self_account_change", await ProblemCode(demote));
+        Assert.Equal(HttpStatusCode.Conflict, deactivate.StatusCode);
+        Assert.Equal("self_account_change", await ProblemCode(deactivate));
+        using var scope = _factory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+        var stored = await db.Users.AsNoTracking().SingleAsync(candidate => candidate.Id == actor.Id);
+        Assert.Equal(ClinicAuth.AdminRole, stored.Role);
+        Assert.Null(stored.DeactivatedAtUtc);
+        Assert.True(await db.Users.AnyAsync(candidate => candidate.Id == other.Id && candidate.Role == ClinicAuth.AdminRole));
     }
 
     [Fact]

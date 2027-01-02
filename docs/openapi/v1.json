@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:36981/"
+      "url": "http://127.0.0.1:48675/"
     }
   ],
   "paths": {
@@ -4124,6 +4124,10 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "isCurrentUser": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
