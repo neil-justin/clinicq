@@ -10,4 +10,5 @@ import { AuthSession } from '../../core/auth/auth-session';
 })
 export class Landing {
   readonly session = inject(AuthSession);
+  readonly year = new Date().getFullYear();
 }

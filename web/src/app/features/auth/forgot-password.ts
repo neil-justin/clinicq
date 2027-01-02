@@ -12,6 +12,7 @@ import { SERVICE_UNAVAILABLE_MESSAGE } from '../../core/api/service-errors';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ForgotPassword {
+  readonly year = new Date().getFullYear();
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ClinicApi);
 

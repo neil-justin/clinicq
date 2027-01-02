@@ -14,6 +14,7 @@ type VerificationState = 'idle' | 'verifying' | 'verified' | 'invalid';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VerifyEmail implements OnInit {
+  readonly year = new Date().getFullYear();
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ClinicApi);
   private readonly fb = inject(FormBuilder);

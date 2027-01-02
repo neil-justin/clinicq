@@ -46,6 +46,13 @@ describe('Login page', () => {
     return { fixture, element };
   }
 
+  it('renders the current year in the footer', () => {
+    const fixture = TestBed.createComponent(Login);
+    fixture.detectChanges();
+    const footer = fixture.nativeElement.querySelector('.auth-footer') as HTMLElement;
+    expect(footer.textContent).toContain(`© ${new Date().getFullYear()} Clinicq`);
+  });
+
   it('validates empty fields before calling the BFF', () => {
     const { fixture, element } = fill('not-an-email', '');
     element.querySelector('form')?.dispatchEvent(new Event('submit'));

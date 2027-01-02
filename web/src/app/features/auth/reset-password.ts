@@ -13,6 +13,7 @@ import { passwordsMatch } from './password-match';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ResetPassword {
+  readonly year = new Date().getFullYear();
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ClinicApi);
   private readonly route = inject(ActivatedRoute);

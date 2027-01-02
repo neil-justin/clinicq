@@ -15,6 +15,7 @@ import { GoogleButton } from './google-button';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Login {
+  readonly year = new Date().getFullYear();
   private readonly fb = inject(FormBuilder);
   private readonly session = inject(AuthSession);
   private readonly router = inject(Router);

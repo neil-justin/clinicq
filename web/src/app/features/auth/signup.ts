@@ -16,6 +16,7 @@ import { passwordsMatch } from './password-match';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Signup {
+  readonly year = new Date().getFullYear();
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ClinicApi);
   private readonly session = inject(AuthSession);
