@@ -203,6 +203,22 @@ public class StaffInvitationApiTests : IClassFixture<ClinicApiFactory>
     }
 
     [Fact]
+    public async Task List_RejectsInvalidPagination()
+    {
+        var adminId = await SeedAdminAsync($"page-admin-{Guid.NewGuid():N}@example.test");
+        using var host = Host(new RecordingSender());
+        using var admin = host.CreateClient().AsAdmin(adminId);
+
+        var badPage = await admin.GetAsync("/v1/staff/invitations?page=0");
+        var badSize = await admin.GetAsync("/v1/staff/invitations?pageSize=101");
+
+        Assert.Equal(HttpStatusCode.BadRequest, badPage.StatusCode);
+        Assert.Equal("invalid_pagination", await ProblemCode(badPage));
+        Assert.Equal(HttpStatusCode.BadRequest, badSize.StatusCode);
+        Assert.Equal("invalid_pagination", await ProblemCode(badSize));
+    }
+
+    [Fact]
     public async Task OnlyAdmin_CanManageInvitations()
     {
         var adminId = await SeedAdminAsync($"permission-admin-{Guid.NewGuid():N}@example.test");

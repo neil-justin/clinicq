@@ -74,6 +74,28 @@ public class StaffAccountApiTests : IClassFixture<ClinicApiFactory>
     }
 
     [Fact]
+    public async Task List_PlacesDeactivatedAccountsLast()
+    {
+        var admin = await SeedAccountAsync($"order-admin-{Guid.NewGuid():N}@example.test", ClinicAuth.AdminRole);
+        var activeEmail = $"zz-active-{Guid.NewGuid():N}@example.test";
+        var offEmail = $"aa-off-{Guid.NewGuid():N}@example.test";
+        var active = await SeedAccountAsync(activeEmail, ClinicAuth.StaffRole);
+        var off = await SeedAccountAsync(offEmail, ClinicAuth.StaffRole);
+        using var client = _factory.CreateAdminClient(admin.Id);
+        var deactivate = await client.PatchAsJsonAsync($"/v1/staff/accounts/{off.Id}", new { active = false });
+        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+
+        var list = await client.GetAsync("/v1/staff/accounts?pageSize=100");
+        var items = (await list.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray().ToList();
+        var activeIndex = items.FindIndex(item => item.GetProperty("id").GetGuid() == active.Id);
+        var offIndex = items.FindIndex(item => item.GetProperty("id").GetGuid() == off.Id);
+
+        Assert.True(activeIndex >= 0 && offIndex >= 0);
+        Assert.True(activeIndex < offIndex);
+        Assert.Equal(JsonValueKind.String, items[offIndex].GetProperty("deactivatedAtUtc").ValueKind);
+    }
+
+    [Fact]
     public async Task LastActiveAdmin_CannotBeDeactivatedOrDemoted()
     {
         using (var scope = _factory.CreateScope())

@@ -46,7 +46,8 @@ internal static class StaffAccountEndpoints
             .Where(user => user.Role == ClinicAuth.StaffRole || user.Role == ClinicAuth.AdminRole);
         var total = await query.CountAsync(ct).WaitAsync(ct);
         var accounts = await query
-            .OrderBy(user => user.Email)
+            .OrderBy(user => user.DeactivatedAtUtc != null)
+            .ThenBy(user => user.Email)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(user => new StaffAccountResponse(user.Id, user.Email, user.Role, user.DeactivatedAtUtc))
