@@ -4096,9 +4096,13 @@ app-loading-skeleton {
 }
 
 .team-invite-form .input-wrap input:focus {
-  outline: none;
   border-color: var(--blue);
   box-shadow: 0 0 0 3px rgb(18 115 201 / 16%);
+}
+
+.team-invite-form .input-wrap input:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
 }
 
 .team-role {
