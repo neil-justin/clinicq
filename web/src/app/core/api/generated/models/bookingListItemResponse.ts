@@ -13,4 +13,6 @@ export interface BookingListItemResponse {
   slotStartsAtUtc: string;
   /** @pattern ^-?(?:0|[1-9]\d*)$ */
   version: number | string;
+  patientName: string;
+  doctorName: string;
 }

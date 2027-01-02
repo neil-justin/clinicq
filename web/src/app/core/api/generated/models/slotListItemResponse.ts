@@ -10,4 +10,7 @@ export interface SlotListItemResponse {
   doctorId: string;
   startsAtUtc: string;
   isBooked: boolean;
+  doctorName: string;
+  /** @nullable */
+  patientName: string | null;
 }

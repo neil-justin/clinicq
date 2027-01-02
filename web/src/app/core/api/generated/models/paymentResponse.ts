@@ -22,4 +22,8 @@ export interface PaymentResponse {
   createdAtUtc: string;
   /** @nullable */
   paidAtUtc: string | null;
+  /** @nullable */
+  patientName?: string | null;
+  /** @nullable */
+  slotStartsAtUtc?: string | null;
 }
