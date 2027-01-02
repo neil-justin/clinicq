@@ -6,6 +6,7 @@ import { isServiceUnavailable } from '../../core/api/service-errors';
 import type { PatientResponse } from '../../core/api/generated/models';
 import { AuthSession } from '../../core/auth/auth-session';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 @Component({
   selector: 'app-account',
@@ -21,7 +22,9 @@ export class Account implements OnInit {
   @ViewChild('deleteDialog') deleteDialog?: ElementRef<HTMLDialogElement>;
 
   readonly profile = signal<PatientResponse | null>(null);
-  readonly loading = signal(true);
+  private readonly skeleton = createSkeletonLoading(() => !this.profile());
+  readonly loading = this.skeleton.loading;
+  readonly skeletonVisible = this.skeleton.visible;
   readonly error = signal<string | null>(null);
   readonly unavailable = signal(false);
   readonly exporting = signal(false);
@@ -38,12 +41,12 @@ export class Account implements OnInit {
   }
 
   load(): void {
-    this.loading.set(true);
+    this.skeleton.start();
     this.error.set(null);
     this.unavailable.set(false);
     this.api
       .getMyProfile()
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => this.skeleton.stop()))
       .subscribe({
         next: (profile) => {
           this.profile.set(profile);

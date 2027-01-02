@@ -16,6 +16,7 @@ import {
   formatMoney,
 } from '../../shared/patient-format';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 interface AppointmentView {
   booking: BookingListItemResponse;
@@ -42,7 +43,9 @@ export class Appointments implements OnInit {
   readonly page = signal(1);
   readonly pageSize = 5;
   readonly total = signal(0);
-  readonly loading = signal(true);
+  private readonly skeleton = createSkeletonLoading(() => this.appointments().length === 0);
+  readonly loading = this.skeleton.loading;
+  readonly skeletonVisible = this.skeleton.visible;
   readonly error = signal<string | null>(null);
   readonly unavailable = signal(false);
   readonly selected = signal<AppointmentView | null>(null);
@@ -62,14 +65,14 @@ export class Appointments implements OnInit {
   }
 
   load(): void {
-    this.loading.set(true);
+    this.skeleton.start();
     this.error.set(null);
     this.unavailable.set(false);
     forkJoin({
       bookings: this.api.listBookings({ page: this.page(), pageSize: this.pageSize }),
       payments: this.api.listPayments({ pageSize: 100 }),
     })
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => this.skeleton.stop()))
       .subscribe({
         next: ({ bookings, payments }) => {
           const byBooking = latestPayments(payments.items);

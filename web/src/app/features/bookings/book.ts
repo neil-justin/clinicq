@@ -6,6 +6,7 @@ import { isServiceUnavailable } from '../../core/api/service-errors';
 import type { PatientResponse } from '../../core/api/generated/models';
 import { formatClinicDate, formatClinicTime } from '../../shared/patient-format';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 @Component({
   selector: 'app-book',
@@ -28,7 +29,9 @@ export class Book implements OnInit {
     return start !== '' && this.bookedStarts().has(new Date(start).getTime());
   });
   readonly consent = signal(false);
-  readonly loadingProfile = signal(true);
+  private readonly skeleton = createSkeletonLoading(() => !this.profile());
+  readonly loadingProfile = this.skeleton.loading;
+  readonly skeletonVisible = this.skeleton.visible;
   readonly profileError = signal(false);
   readonly profileUnavailable = signal(false);
   readonly submitting = signal(false);
@@ -47,15 +50,16 @@ export class Book implements OnInit {
   }
 
   loadProfile(): void {
-    this.loadingProfile.set(true);
+    this.skeleton.start();
     this.profileError.set(false);
     this.profileUnavailable.set(false);
     this.api.getMyProfile().subscribe({
       next: (profile) => {
         this.profile.set(profile);
+        this.skeleton.stop();
         this.api
           .listBookings({ pageSize: 100 })
-          .pipe(finalize(() => this.loadingProfile.set(false)))
+          .pipe(finalize(() => this.skeleton.stop()))
           .subscribe({
             next: ({ items }) =>
               this.bookedStarts.set(
@@ -65,7 +69,7 @@ export class Book implements OnInit {
           });
       },
       error: (error: unknown) => {
-        this.loadingProfile.set(false);
+        this.skeleton.stop();
         this.profileUnavailable.set(isServiceUnavailable(error));
         this.profileError.set(true);
       },

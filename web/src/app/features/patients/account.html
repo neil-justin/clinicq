@@ -3,7 +3,7 @@
     <h1 id="account-heading">Account and data</h1>
   </header>
 
-  @if (loading() && !profile()) {
+  @if (skeletonVisible()) {
     <div class="loading-skeleton" role="status">
       <span class="sr-only">Loading your account…</span>
       <div class="skeleton-panel" aria-hidden="true">

@@ -2,7 +2,7 @@
   <header class="page-head" style="text-align: center">
   </header>
 
-  @if (loading()) {
+  @if (skeletonVisible()) {
     <div class="loading-skeleton" role="status">
       <span class="sr-only">Loading booking…</span>
       <div class="skeleton-panel" aria-hidden="true">

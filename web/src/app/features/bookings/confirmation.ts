@@ -4,6 +4,7 @@ import { ApiError, ClinicApi } from '../../core/api/clinic-api';
 import { isServiceUnavailable } from '../../core/api/service-errors';
 import { bookingReference, formatClinicDate, formatClinicTime } from '../../shared/patient-format';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 @Component({
   selector: 'app-booking-confirmation',
@@ -20,7 +21,9 @@ export class BookingConfirmation implements OnInit {
   readonly doctorName = signal('Clinic appointment');
   readonly startsAt = signal('');
   readonly bookingMissing = signal(false);
-  readonly loading = signal(true);
+  private readonly skeleton = createSkeletonLoading();
+  readonly loading = this.skeleton.loading;
+  readonly skeletonVisible = this.skeleton.visible;
   readonly error = signal<string | null>(null);
   readonly unavailable = signal(false);
 
@@ -39,19 +42,19 @@ export class BookingConfirmation implements OnInit {
 
   load(): void {
     const id = this.bookingId();
-    this.loading.set(true);
+    this.skeleton.start();
     this.bookingMissing.set(false);
     this.error.set(null);
     this.unavailable.set(false);
     if (!id) {
-      this.loading.set(false);
+      this.skeleton.stop();
       this.bookingMissing.set(true);
       return;
     }
     this.api.getBooking(id).subscribe({
-      next: () => this.loading.set(false),
+      next: () => this.skeleton.stop(),
       error: (error: unknown) => {
-        this.loading.set(false);
+        this.skeleton.stop();
         if ((error as ApiError)?.code === 'booking_not_found') this.bookingMissing.set(true);
         else {
           this.unavailable.set(isServiceUnavailable(error));

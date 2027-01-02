@@ -12,6 +12,7 @@ describe('Staff operations page', () => {
   let router: Router;
 
   beforeEach(async () => {
+    vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [Operations],
       providers: [
@@ -24,7 +25,10 @@ describe('Staff operations page', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   function flushAll() {
     http.expectOne((r) => r.url === '/v1/bookings/archive/jobs').flush({ items: [], page: 1, pageSize: 100, total: 0 });

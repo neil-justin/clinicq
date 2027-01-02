@@ -5,6 +5,7 @@ import { SERVICE_UNAVAILABLE_MESSAGE, isServiceUnavailable } from '../../core/ap
 import type { SlotListItemResponse } from '../../core/api/generated/models';
 import { clinicToday, formatDateOnly, formatClinicTime, fromIsoDate, toIsoDate } from '../../shared/patient-format';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 interface SlotGroup {
   label: string;
@@ -22,7 +23,9 @@ export class Schedule implements OnInit {
   private readonly api = inject(ClinicApi);
   readonly date = signal(toIsoDate(clinicToday()));
   readonly slots = signal<SlotListItemResponse[]>([]);
-  readonly loading = signal(true);
+  private readonly skeleton = createSkeletonLoading(() => this.slots().length === 0);
+  readonly loading = this.skeleton.loading;
+  readonly skeletonVisible = this.skeleton.visible;
   readonly error = signal<string | null>(null);
   readonly unavailable = signal(false);
   readonly formatClinicTime = formatClinicTime;
@@ -68,12 +71,12 @@ export class Schedule implements OnInit {
   }
 
   load(): void {
-    this.loading.set(true);
+    this.skeleton.start();
     this.error.set(null);
     this.unavailable.set(false);
     this.api
       .listStaffSlots({ date: this.date(), pageSize: 100 })
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => this.skeleton.stop()))
       .subscribe({
         next: (page) => this.slots.set(page.items),
         error: (error: unknown) => {

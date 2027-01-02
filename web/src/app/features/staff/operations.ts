@@ -9,6 +9,7 @@ import type {
   PaymentWebhookDeadLetterResponse,
 } from '../../core/api/generated/models';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 type QueueTab = 'archive' | 'dead' | 'webhook' | 'intents';
 
@@ -40,7 +41,20 @@ export class Operations implements OnInit {
   readonly outboxDeadLetters = signal<DeadLetterResponse[]>([]);
   readonly webhookDeadLetters = signal<PaymentWebhookDeadLetterResponse[]>([]);
   readonly cancellationIntents = signal<PaymentCancellationIntentResponse[]>([]);
-  readonly loading = signal(true);
+  private readonly skeleton = createSkeletonLoading(() => {
+    switch (this.activeTab()) {
+      case 'archive':
+        return this.archiveJobs().length === 0;
+      case 'dead':
+        return this.outboxDeadLetters().length === 0;
+      case 'webhook':
+        return this.webhookDeadLetters().length === 0;
+      case 'intents':
+        return this.cancellationIntents().length === 0;
+    }
+  });
+  readonly loading = this.skeleton.loading;
+  readonly skeletonVisible = this.skeleton.visible;
   readonly busy = signal(false);
   readonly busyId = signal<string | null>(null);
   readonly error = signal<string | null>(null);
@@ -73,7 +87,7 @@ export class Operations implements OnInit {
   }
 
   load(): void {
-    this.loading.set(true);
+    this.skeleton.start();
     this.error.set(null);
     this.unavailable.set(false);
     forkJoin({
@@ -82,7 +96,7 @@ export class Operations implements OnInit {
       webhooks: this.api.listPaymentWebhookDeadLetters({ pageSize: 100 }),
       intents: this.api.listPaymentCancellationIntents({ pageSize: 100 }),
     })
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => this.skeleton.stop()))
       .subscribe({
         next: ({ archive, outbox, webhooks, intents }) => {
           this.archiveJobs.set(archive.items);

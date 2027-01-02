@@ -17,6 +17,7 @@ import {
   toIsoDate,
 } from '../../shared/patient-format';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 const SLOT_TIMES = Array.from({ length: 20 }, (_, index) => {
   const minutes = 8 * 60 + index * 30;
@@ -50,7 +51,9 @@ export class Slots implements OnInit {
   });
   readonly doctors = signal<DoctorResponse[]>([]);
   readonly slots = signal<SlotListItemResponse[]>([]);
-  readonly loading = signal(true);
+  private readonly skeleton = createSkeletonLoading(() => this.slots().length === 0);
+  readonly loading = this.skeleton.loading;
+  readonly skeletonVisible = this.skeleton.visible;
   readonly saving = signal(false);
   readonly removingId = signal<string | null>(null);
   readonly submitted = signal(false);
@@ -73,12 +76,12 @@ export class Slots implements OnInit {
   }
 
   load(): void {
-    this.loading.set(true);
+    this.skeleton.start();
     this.error.set(null);
     this.unavailable.set(false);
     this.api
       .listStaffSlots({ page: this.page(), pageSize: this.pageSize })
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => this.skeleton.stop()))
       .subscribe({
         next: (result) => {
           this.slots.set(result.items);

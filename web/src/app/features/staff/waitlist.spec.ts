@@ -12,6 +12,7 @@ describe('Staff waitlist page', () => {
   let router: Router;
 
   beforeEach(async () => {
+    vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [Waitlist],
       providers: [
@@ -24,7 +25,10 @@ describe('Staff waitlist page', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   it('groups entries under doctors, sorts by position and paginates ten per page', async () => {
     await router.navigateByUrl('/staff/waitlist');

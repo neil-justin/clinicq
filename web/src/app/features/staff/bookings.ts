@@ -5,6 +5,7 @@ import { isServiceUnavailable } from '../../core/api/service-errors';
 import type { BookingListItemResponse } from '../../core/api/generated/models';
 import { formatClinicDate, formatClinicTime } from '../../shared/patient-format';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 interface BookingView {
   booking: BookingListItemResponse;
@@ -25,7 +26,9 @@ interface BookingDay {
 export class Bookings implements OnInit {
   private readonly api = inject(ClinicApi);
   readonly items = signal<BookingView[]>([]);
-  readonly loading = signal(true);
+  private readonly skeleton = createSkeletonLoading(() => this.items().length === 0);
+  readonly loading = this.skeleton.loading;
+  readonly skeletonVisible = this.skeleton.visible;
   readonly error = signal<string | null>(null);
   readonly unavailable = signal(false);
   readonly page = signal(1);
@@ -50,12 +53,12 @@ export class Bookings implements OnInit {
   }
 
   load(): void {
-    this.loading.set(true);
+    this.skeleton.start();
     this.error.set(null);
     this.unavailable.set(false);
     this.api
       .listBookings({ page: this.page(), pageSize: this.pageSize })
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => this.skeleton.stop()))
       .subscribe({
         next: (result) => {
           const now = Date.now();

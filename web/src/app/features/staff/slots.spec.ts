@@ -13,6 +13,7 @@ describe('Staff slots page', () => {
   let router: Router;
 
   beforeEach(async () => {
+    vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [Slots],
       providers: [
@@ -26,7 +27,10 @@ describe('Staff slots page', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   async function render() {
     await router.navigateByUrl('/staff/slots');

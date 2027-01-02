@@ -12,6 +12,7 @@ describe('Staff bookings page', () => {
   let router: Router;
 
   beforeEach(async () => {
+    vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [Bookings],
       providers: [
@@ -24,7 +25,10 @@ describe('Staff bookings page', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   it('groups bookings by clinic day and paginates ten per page', async () => {
     await router.navigateByUrl('/staff/bookings');
@@ -50,5 +54,32 @@ describe('Staff bookings page', () => {
     expect(element.textContent).toContain('Maya Santos');
     expect(element.textContent).toContain('Past');
     expect(element.textContent).toContain('Page 1 of 5 · 48 total');
+  });
+
+  it('keeps a revealed skeleton visible for the minimum hold after data arrives', async () => {
+    await router.navigateByUrl('/staff/bookings');
+    const fixture = TestBed.createComponent(Bookings);
+    fixture.detectChanges();
+    const request = http.expectOne((req) => req.url === '/v1/bookings');
+    vi.advanceTimersByTime(200);
+    request.flush({
+      items: [
+        { id: 'b1', slotId: 's1', patientId: 'p1', createdAtUtc: '2027-01-01T00:00:00Z', slotStartsAtUtc: '2027-01-02T01:00:00Z', version: 1, patientName: 'Maya Santos', doctorName: 'Dr. Elena Reyes' },
+      ],
+      page: 1,
+      pageSize: 10,
+      total: 1,
+    });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.loading-skeleton')).not.toBeNull();
+    expect(element.textContent).not.toContain('Maya Santos');
+
+    vi.advanceTimersByTime(200);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.loading-skeleton')).toBeNull();
+    expect(element.textContent).toContain('Maya Santos');
   });
 });

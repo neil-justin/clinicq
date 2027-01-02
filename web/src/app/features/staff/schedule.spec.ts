@@ -12,6 +12,7 @@ describe('Staff schedule page', () => {
   let router: Router;
 
   beforeEach(async () => {
+    vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [Schedule],
       providers: [
@@ -24,7 +25,10 @@ describe('Staff schedule page', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   async function render() {
     await router.navigateByUrl('/staff/schedule');
