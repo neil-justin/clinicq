@@ -8,31 +8,38 @@ import {
 }
 
 resource "github_repository" "clinic" {
-  name                        = "clinicq"
-  description                 = "Appointment booking and waitlist for a single clinic: .NET API, Angular web client, Flutter Android client."
-  visibility                  = "public"
-  has_issues                  = true
-  has_projects                = true
-  has_wiki                    = true
-  has_discussions             = false
-  is_template                 = false
-  allow_auto_merge            = false
-  allow_merge_commit          = true
-  allow_rebase_merge          = true
-  allow_squash_merge          = true
-  allow_update_branch         = false
-  delete_branch_on_merge      = true
-  web_commit_signoff_required = false
+  name                                    = "clinicq"
+  description                             = "Clinic appointment platform with patient/staff web apps, payments and an AI assistant."
+  homepage_url                            = "https://web.clinicq.workers.dev/"
+  ignore_vulnerability_alerts_during_read = false
+  visibility                              = "public"
+  has_issues                              = true
+  has_projects                            = true
+  has_wiki                                = true
+  has_discussions                         = false
+  is_template                             = false
+  allow_auto_merge                        = false
+  allow_merge_commit                      = true
+  allow_rebase_merge                      = true
+  allow_squash_merge                      = true
+  allow_update_branch                     = false
+  delete_branch_on_merge                  = true
+  web_commit_signoff_required             = false
   topics = [
     "angular",
-    "appointment-booking",
-    "aspnet-core",
-    "clinicq",
+    "aws",
+    "cloudflare",
+    "csharp",
+    "docker",
     "dotnet",
-    "flutter",
+    "grafana",
+    "groq",
+    "observability",
     "postgresql",
+    "python",
     "redis",
-    "waitlist",
+    "terraform",
+    "typescript",
   ]
 }
 
@@ -64,6 +71,7 @@ resource "github_branch_protection" "main" {
       "dependencies",
       "supply-chain",
       "coverage",
+      "terraform",
       "zap",
     ]
   }

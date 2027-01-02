@@ -38,8 +38,10 @@ revocation path, and the login endpoint had no credential-stuffing throttle.
   email through the existing Redis-backed fixed-window limiter (in-process fallback),
   returning `429 login_rate_limited` with `Retry-After`.
 - **Nightly workflow.** `.github/workflows/nightly.yml` is the single scheduled owner and
-  runs an HTTP booking journey against a migrated API with Postgres, plus dependency, secret,
-  CodeQL, and Trivy image scans. `ci.yml` runs on pull requests and pushes only.
+  runs an HTTP booking journey against a migrated API with Postgres, dependency, secret,
+  CodeQL, and Trivy image scans, and a Terraform drift plan. `ci.yml` runs on pull requests
+  and pushes only; Terraform plans run on pull requests that change Terraform inputs, and
+  the detailed-exitcode drift gate runs nightly.
 
 ## Alternatives considered
 

@@ -15,8 +15,10 @@ so requiring a second reviewer would block every change on a review that cannot 
 Protect `main` with:
 
 - required status checks `unit`, `integration`, `lint`, `sast`, `secrets`,
-  `dependencies`, `supply-chain`, and `coverage`, strict (the branch must be up to
-  date);
+  `dependencies`, `supply-chain`, `coverage`, `terraform`, and `zap`, strict (the branch
+  must be up to date); `terraform` runs on pull requests that change `terraform/` or
+  workflow files and fails on plan errors, while nightly drift detection runs the
+  detailed-exitcode plan;
 - force pushes and branch deletion disabled;
 - no required pull-request approvals for now;
 - administrators may bypass the protection, so direct local pushes still work.
