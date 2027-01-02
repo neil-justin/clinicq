@@ -101,6 +101,7 @@
       <a routerLink="/staff/slots" [class.is-active]="activeSection() === 'slots'" [attr.aria-current]="activeSection() === 'slots' ? 'page' : null" (click)="closeMenus()">Slots</a>
       <a routerLink="/staff/bookings" [class.is-active]="activeSection() === 'bookings'" [attr.aria-current]="activeSection() === 'bookings' ? 'page' : null" (click)="closeMenus()">Bookings</a>
       <a routerLink="/staff/waitlist" [class.is-active]="activeSection() === 'staff-waitlist'" [attr.aria-current]="activeSection() === 'staff-waitlist' ? 'page' : null" (click)="closeMenus()">Waitlist</a>
+      <a routerLink="/staff/payments" [class.is-active]="activeSection() === 'staff-payments'" [attr.aria-current]="activeSection() === 'staff-payments' ? 'page' : null" (click)="closeMenus()">Payments</a>
       @if (session.isAdmin()) {
         <a routerLink="/staff/team" [class.is-active]="activeSection() === 'team'" [attr.aria-current]="activeSection() === 'team' ? 'page' : null" (click)="closeMenus()">Team</a>
       }
@@ -136,6 +137,7 @@
       <a routerLink="/staff/slots" [class.is-active]="activeSection() === 'slots'" [attr.aria-current]="activeSection() === 'slots' ? 'page' : null" (click)="closeMenu()">Slots</a>
       <a routerLink="/staff/bookings" [class.is-active]="activeSection() === 'bookings'" [attr.aria-current]="activeSection() === 'bookings' ? 'page' : null" (click)="closeMenu()">Bookings</a>
       <a routerLink="/staff/waitlist" [class.is-active]="activeSection() === 'staff-waitlist'" [attr.aria-current]="activeSection() === 'staff-waitlist' ? 'page' : null" (click)="closeMenu()">Waitlist</a>
+      <a routerLink="/staff/payments" [class.is-active]="activeSection() === 'staff-payments'" [attr.aria-current]="activeSection() === 'staff-payments' ? 'page' : null" (click)="closeMenu()">Payments</a>
       @if (session.isAdmin()) {
         <a routerLink="/staff/team" [class.is-active]="activeSection() === 'team'" [attr.aria-current]="activeSection() === 'team' ? 'page' : null" (click)="closeMenu()">Team</a>
       }

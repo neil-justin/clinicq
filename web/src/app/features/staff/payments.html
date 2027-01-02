@@ -1,0 +1,73 @@
+<section class="team-page staff-payments-page" aria-labelledby="payments-heading">
+  <header class="page-head">
+    <h1 id="payments-heading">Payments</h1>
+  </header>
+
+  @if (message()) {
+    <div class="alert alert--error team-alert" role="alert"><p>{{ message() }}</p></div>
+  }
+
+  @if (loading()) {
+    <div class="loading-skeleton" role="status">
+      <span class="sr-only">Loading payments…</span>
+      <div class="skeleton-panel" aria-hidden="true">
+        <span class="skeleton skeleton-title"></span>
+        @for (row of [1, 2, 3]; track row) {
+          <div class="skeleton-row"><div class="skeleton-stack"><span class="skeleton skeleton-line"></span><span class="skeleton skeleton-line skeleton-line--short"></span></div><span class="skeleton skeleton-chip"></span></div>
+        }
+      </div>
+    </div>
+  } @else if (error()) {
+    @if (unavailable()) {
+      <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
+    } @else {
+      <div class="alert alert--error" role="alert"><p>{{ error() }}</p><button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button></div>
+    }
+  } @else if (items().length === 0) {
+    <div class="team-empty"><h2>No payments yet</h2><p>Payments will appear here.</p></div>
+  } @else {
+    <p class="staff-payments-summary">{{ total() }} payments · page {{ page() }} of {{ totalPages() }}</p>
+    @for (day of days(); track day.label) {
+      <section class="payment-day" [attr.aria-labelledby]="'payment-day-' + $index">
+        <div class="payment-day-head">
+          <h2 [id]="'payment-day-' + $index">{{ day.label }}</h2>
+          <span>{{ day.items.length }} {{ day.items.length === 1 ? 'payment' : 'payments' }}</span>
+        </div>
+        <div class="payment-cards">
+          @for (payment of day.items; track payment.id) {
+            <article class="payment-card">
+              <div>
+                <h3>{{ payment.patientName || 'Patient' }}</h3>
+                <p>{{ slotLabel(payment) }}</p>
+              </div>
+              <div class="payment-side">
+                <span class="payment-amount">{{ formatMoney(payment.amountCentavos) }}</span>
+                <span class="pill" [class.payment-pill--paid]="payment.status === 'paid'" [class.payment-pill--pending]="payment.status === 'pending'" [class.payment-pill--failed]="payment.status === 'failed' || payment.status === 'expired'" [class.payment-pill--muted]="payment.status === 'refunded' || payment.status === 'partially_refunded'">{{ statusLabel(payment.status) }}</span>
+              </div>
+              <div class="payment-footer">
+                <span>Created {{ formatClinicDate(payment.createdAtUtc) }}</span>
+                <span class="payment-footer-actions">
+                  @if (refunded(payment) > 0) {
+                    <span>{{ formatMoney(refunded(payment)) }} refunded</span>
+                  }
+                  @if (canRefund(payment)) {
+                    <button class="btn btn-secondary btn-small payment-refund" type="button" [disabled]="busyId() === payment.id" (click)="refund(payment)">
+                      {{ busyId() === payment.id ? 'Refunding…' : 'Refund remaining' }}
+                    </button>
+                  }
+                </span>
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+    }
+    <nav class="pager" aria-label="Payment pages">
+      <span class="muted small">Page {{ page() }} of {{ totalPages() }} · {{ total() }} total</span>
+      <div class="payment-pager-actions">
+        <button class="btn btn-secondary btn-small" type="button" [disabled]="page() <= 1 || loading()" (click)="go(page() - 1)">Previous</button>
+        <button class="btn btn-secondary btn-small" type="button" [disabled]="page() >= totalPages() || loading()" (click)="go(page() + 1)">Next</button>
+      </div>
+    </nav>
+  }
+</section>

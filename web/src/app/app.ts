@@ -31,6 +31,7 @@ export class App {
     if (path.startsWith('/staff/slots')) return 'slots';
     if (path.startsWith('/staff/bookings')) return 'bookings';
     if (path.startsWith('/staff/waitlist')) return 'staff-waitlist';
+    if (path.startsWith('/staff/payments')) return 'staff-payments';
     if (path.startsWith('/staff')) return 'schedule';
     return '';
   });
