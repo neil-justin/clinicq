@@ -18,7 +18,6 @@ Person(staff, "Clinic staff", "Manages schedule and refunds.")
 
 System_Boundary(clinicq, "Clinicq") {
   Container(web, "Angular web app", "Angular on Cloudflare Workers", "Patient and staff web app.", $sprite="img:icons/angular.png{scale=0.25}")
-  Container(android, "Flutter Android app", "Flutter/Dart, APK on GitHub Releases", "Patient Android app.", $sprite="img:icons/flutter.png{scale=0.25}")
   Container(edge, "API edge worker", "Cloudflare Worker", "Caches public slot searches for 5 s; forwards API traffic.", $sprite="img:icons/cloudflare.png{scale=0.25}")
   Container(api, "ASP.NET Core API", ".NET 10, ASP.NET Core on Render", "Booking, waitlist, payment and assistant endpoints; workers run in-process.", $sprite="img:icons/dotnet.png{scale=0.25}")
   ContainerDb(db, "PostgreSQL + pgvector", "PostgreSQL on Neon", "Bookings, slots, ledger, audit log, outbox and clinic knowledge.", $sprite="img:icons/postgresql.png{scale=0.25}")
@@ -26,15 +25,13 @@ System_Boundary(clinicq, "Clinicq") {
 }
 
 System_Ext(ai, "Groq", "Hosted LLM API; openai/gpt-oss-20b with tool calling.", $sprite="img:icons/groq.png{scale=0.25}")
-System_Ext(payments, "Maya Checkout hosted checkout", "Hosted checkout (test mode) for deposits and refunds.")
+System_Ext(payments, "Maya Checkout hosted checkout", "Hosted checkout (test mode) for deposits and refunds.", $sprite="img:icons/maya.png{scale=0.25}")
 System_Ext(grafana, "Grafana Cloud", "OpenTelemetry traces and metrics, dashboards, alerts and uptime checks.", $sprite="img:icons/grafana.png{scale=0.25}")
 System_Ext(ci, "GitHub Actions", "CI/CD: xUnit, Testcontainers and k6 tests; Docker image to GHCR; deploy to Render.", $sprite="img:icons/github.png{scale=0.25}")
 
 Rel_D(patient, web, "Uses", "HTTPS")
-Rel_D(patient, android, "Uses", "HTTPS")
 Rel_D(staff, web, "Manages schedule", "HTTPS")
 Rel_D(web, edge, "Makes API requests", "JSON/HTTPS")
-Rel_D(android, edge, "Makes API requests", "JSON/HTTPS")
 Rel_D(edge, api, "Forwards requests", "HTTPS")
 Rel_D(api, db, "Reads and writes", "Npgsql/PostgreSQL")
 Rel_D(api, cache, "Caches, limits and leases", "RESP/TLS")
