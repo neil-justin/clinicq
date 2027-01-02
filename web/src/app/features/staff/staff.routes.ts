@@ -19,7 +19,11 @@ export const STAFF_ROUTES: Routes = [
     title: 'Bookings — Clinicq',
     loadComponent: () => import('./bookings').then((m) => m.Bookings),
   },
-  page('waitlist', '/staff/waitlist', 'staff'),
+  {
+    path: 'waitlist',
+    title: 'Waitlist — Clinicq',
+    loadComponent: () => import('./waitlist').then((m) => m.Waitlist),
+  },
   page('payments', '/staff/payments', 'staff'),
   page('operations', '/staff/operations', 'staff'),
   {

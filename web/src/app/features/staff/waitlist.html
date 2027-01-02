@@ -1,0 +1,51 @@
+<section class="team-page staff-waitlist-page" aria-labelledby="waitlist-heading">
+  <header class="page-head">
+    <h1 id="waitlist-heading">Waitlist</h1>
+  </header>
+
+  @if (loading()) {
+    <div class="loading-skeleton" role="status">
+      <span class="sr-only">Loading waitlist…</span>
+      <div class="skeleton-panel" aria-hidden="true">
+        <span class="skeleton skeleton-title"></span>
+        @for (row of [1, 2, 3]; track row) {
+          <div class="skeleton-row"><div class="skeleton-stack"><span class="skeleton skeleton-line"></span><span class="skeleton skeleton-line skeleton-line--short"></span></div><span class="skeleton skeleton-chip"></span></div>
+        }
+      </div>
+    </div>
+  } @else if (error()) {
+    @if (unavailable()) {
+      <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
+    } @else {
+      <div class="alert alert--error" role="alert"><p>{{ error() }}</p><button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button></div>
+    }
+  } @else if (items().length === 0) {
+    <div class="team-empty"><h2>No waitlist entries</h2><p>Patients waiting for a slot will appear here.</p></div>
+  } @else {
+    <p class="staff-waitlist-summary">{{ total() }} waiting · page {{ page() }} of {{ totalPages() }}</p>
+    @for (group of groups(); track group.doctorId) {
+      <section class="staff-waitlist-group" [attr.aria-labelledby]="'waitlist-doctor-' + group.doctorId">
+        <div class="staff-waitlist-head">
+          <h2 [id]="'waitlist-doctor-' + group.doctorId">{{ group.doctorName }}</h2>
+          <span>{{ group.items.length }} {{ group.items.length === 1 ? 'waiting' : 'waiting' }}</span>
+        </div>
+        <div class="staff-waitlist-list">
+          @for (entry of group.items; track entry.id) {
+            <article class="staff-waitlist-row">
+              <span class="staff-waitlist-pos">#{{ entry.position }}</span>
+              <h3>{{ entry.patientName }}</h3>
+              <time [attr.datetime]="entry.createdAtUtc">{{ formatClinicDate(entry.createdAtUtc) }}</time>
+            </article>
+          }
+        </div>
+      </section>
+    }
+    <nav class="pager" aria-label="Waitlist pages">
+      <span class="muted small">Page {{ page() }} of {{ totalPages() }} · {{ total() }} total</span>
+      <div class="staff-waitlist-pager-actions">
+        <button class="btn btn-secondary btn-small" type="button" [disabled]="page() <= 1 || loading()" (click)="go(page() - 1)">Previous</button>
+        <button class="btn btn-secondary btn-small" type="button" [disabled]="page() >= totalPages() || loading()" (click)="go(page() + 1)">Next</button>
+      </div>
+    </nav>
+  }
+</section>
