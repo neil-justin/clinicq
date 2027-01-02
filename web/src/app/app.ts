@@ -27,6 +27,8 @@ export class App {
     if (path.startsWith('/waitlist')) return 'waitlist';
     if (path.startsWith('/chat')) return 'chat';
     if (path.startsWith('/account')) return 'account';
+    if (path.startsWith('/staff/team')) return 'team';
+    if (path.startsWith('/staff')) return 'staff';
     return '';
   });
   readonly initials = signal('AC');

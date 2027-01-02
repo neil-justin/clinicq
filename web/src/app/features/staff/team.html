@@ -1,15 +1,11 @@
 <section class="team-page" aria-labelledby="team-heading">
   <header class="page-head">
-    <div>
-      <h1 id="team-heading">Team</h1>
-      <p class="page-intro">Invite staff and co-admins to the staff console.</p>
-    </div>
+    <h1 id="team-heading">Team</h1>
   </header>
 
   <section class="panel team-invite-card" aria-labelledby="invite-heading">
     <div class="team-invite-head">
       <h2 id="invite-heading">Invite a teammate</h2>
-      <p>They will get a single-use link that expires in 7 days.</p>
     </div>
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="team-invite-form" novalidate>
@@ -62,15 +58,13 @@
             <span>Admin</span>
           </label>
         </div>
+        <p id="team-role-hint" class="field-hint">Admins can invite and revoke teammates.</p>
       </div>
 
       <button class="btn btn-primary team-send" type="submit" [disabled]="submitting()">
         {{ submitting() ? 'Sending…' : 'Send invite' }}
       </button>
     </form>
-    <p id="team-role-hint" class="field-hint">
-      Staff can use the staff console. Admins can also invite and revoke teammates.
-    </p>
 
     @if (inviteError()) {
       <div class="alert alert--error team-alert" role="alert">
@@ -148,7 +142,6 @@
                 </span>
               </div>
               <p class="team-meta">
-                Invited {{ formatInvitationDate(invitation.createdAtUtc) }} ·
                 @if (expiryOf(invitation).expired) {
                   <span class="team-expired">{{ expiryOf(invitation).label }}</span>
                 } @else {
@@ -179,9 +172,6 @@
           </article>
         }
       </div>
-      <p class="field-hint team-list-note">
-        Resending replaces the previous link. Revoking cancels the invitation immediately.
-      </p>
     }
   </section>
 </section>

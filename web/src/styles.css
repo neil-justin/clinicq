@@ -713,9 +713,25 @@ a.button-primary {
 }
 
 .patient-nav a:hover,
-.patient-nav a.is-active {
+.patient-nav a.is-active,
+.patient-nav .nav-signout:hover {
   color: var(--blue-ink);
   border-bottom-color: var(--blue);
+}
+
+.patient-nav .nav-signout {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease;
 }
 
 .patient-nav .avatar {
