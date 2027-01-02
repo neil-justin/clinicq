@@ -1,23 +1,30 @@
 # Clinicq
 
-Appointment booking and waitlist for a single clinic. Patients find open slots, book,
-reschedule and pay a deposit from a web app; clinic staff manage the same schedule. One
-API serves the web client and is deployed from every push to `main`.
+**Clinicq** is an end-to-end appointment booking and waitlist platform. Patients discover
+available consultation slots, book or reschedule, join a waitlist, and pay deposits online.
+Clinic staff manage schedules, bookings, payments and waitlist recovery from one web
+console, backed by a single API and production deployment pipeline.
 
 Status: the API and its deployment path are in place. The Angular web client is running;
 remaining operational tooling is still being added.
 
+<p align="center">
+  <img src="docs/screenshots/landing-desktop.png" alt="Clinicq landing page, desktop view" width="620" />
+  <img src="docs/screenshots/landing-mobile.png" alt="Clinicq landing page, mobile view" width="200" />
+</p>
+
 ## What it does
 
-- Finds open appointment slots by clinic date, keeping calendar days correct across
-  time-zone and daylight-saving changes.
-- Prevents a retried booking request from creating a second booking and stops reschedules
-  from overwriting someone else's change.
-- Offers cancelled slots to a waitlist automatically, once per patient.
-- Shows patients only their own bookings and keeps staff and patient access separate.
-- Takes a deposit through Maya Checkout's hosted checkout page, so card details never
-  reach the clinic's system; refunds can be partial or full.
-- Limits how often one patient can try to book or cancel in a given window.
+- Lets patients discover open consultation slots by clinic day and complete a booking in
+  a few steps.
+- Guarantees one booking per appointment under retries and concurrent requests.
+- Makes rescheduling safe, so one change never overwrites another.
+- Automatically offers cancelled slots to waiting patients, once per patient.
+- Takes deposits through hosted Maya Checkout with full or partial refunds and no card data
+  stored in the app.
+- Separates patient and staff access, keeping bookings private and staff operations
+  protected.
+- Protects availability from booking floods and slot sniping with per-patient limits.
 - Answers booking questions in plain language using the clinic's own rules.
 
 ## Architecture
