@@ -26,4 +26,9 @@ export const AUTH_ROUTES: Routes = [
     title: 'Reset password — Clinicq',
     loadComponent: () => import('./reset-password').then((m) => m.ResetPassword),
   },
+  {
+    path: 'accept-invite',
+    title: 'Set up your account — Clinicq',
+    loadComponent: () => import('./accept-invite').then((m) => m.AcceptInvite),
+  },
 ];

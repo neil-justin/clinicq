@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { ClinicApiV1Service } from './generated/clinic-api';
 import type {
+  AcceptInvitationRequest,
   AccountActionResponse,
   AssistantResponse,
   BookingListItemResponse,
@@ -17,6 +18,7 @@ import type {
   GetSlotsParams,
   GetStaffSlotsParams,
   GetWaitlistParams,
+  InviteStaffRequest,
   PagedResponseOfBookingArchiveJobResponse,
   PagedResponseOfBookingListItemResponse,
   PagedResponseOfDeadLetterResponse,
@@ -35,6 +37,7 @@ import type {
   ServiceResponse,
   SignupRequest,
   SlotResponse,
+  StaffInvitationResponse,
   VerifyEmailRequest,
 } from './generated/models';
 
@@ -376,6 +379,38 @@ export class ClinicApi {
     return this.responseBody(
       this.generated.postAssistantMessages({ message }, this.responseOptions()),
     );
+  }
+
+  acceptInvitation(token: string, name: string, password: string): Observable<AccountActionResponse> {
+    return this.responseBody(
+      this.generated.postAuthAcceptInvite(
+        { token, name, password } satisfies AcceptInvitationRequest,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  listStaffInvitations(): Observable<StaffInvitationResponse[]> {
+    return this.responseBody(this.generated.getStaffInvitations(this.responseOptions()));
+  }
+
+  inviteStaff(email: string, role: string): Observable<StaffInvitationResponse> {
+    return this.responseBody(
+      this.generated.postStaffInvitations(
+        { email, role } satisfies InviteStaffRequest,
+        this.responseOptions(),
+      ),
+    );
+  }
+
+  resendStaffInvitation(id: string): Observable<StaffInvitationResponse> {
+    return this.responseBody(
+      this.generated.postStaffInvitationsByIdResend(id, this.responseOptions()),
+    );
+  }
+
+  revokeStaffInvitation(id: string): Observable<void> {
+    return this.responseVoid(this.generated.deleteStaffInvitationsById(id, this.responseOptions()));
   }
 
   listStaffSlots(query: PageQuery = {}): Observable<PagedResponseOfSlotListItemResponse> {

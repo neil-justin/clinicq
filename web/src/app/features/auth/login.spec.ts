@@ -7,6 +7,7 @@ import { Login } from './login';
 
 const testRoutes = [
   { path: '', component: Login },
+  { path: 'login', component: Login },
   { path: 'find-care', component: Login },
   { path: 'staff/schedule', component: Login },
   { path: 'signup', component: Login },
@@ -155,6 +156,14 @@ describe('Login page', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent,
     ).toContain('Google sign-in could not be verified.');
+  });
+
+  it('shows the invite accepted notice on login', async () => {
+    await router.navigateByUrl('/login?notice=invite-accepted');
+    const fixture = TestBed.createComponent(Login);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[role="status"]')?.textContent).toContain('Your account is ready');
   });
 
   it('sends a staff user to the staff console when no returnUrl is present', async () => {

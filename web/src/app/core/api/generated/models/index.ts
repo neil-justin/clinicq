@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './acceptInvitationRequest';
 export * from './accountActionResponse';
 export * from './assistantRequest';
 export * from './assistantResponse';
@@ -27,6 +28,7 @@ export * from './getSlotsParams';
 export * from './getStaffSlotsParams';
 export * from './getWaitlistParams';
 export * from './googleSignInRequest';
+export * from './inviteStaffRequest';
 export * from './pagedResponseOfBookingArchiveJobResponse';
 export * from './pagedResponseOfBookingListItemResponse';
 export * from './pagedResponseOfDeadLetterResponse';
@@ -51,6 +53,7 @@ export * from './signupRequest';
 export * from './slotListItemResponse';
 export * from './slotRequest';
 export * from './slotResponse';
+export * from './staffInvitationResponse';
 export * from './tokenRequest';
 export * from './tokenResponse';
 export * from './verifyEmailRequest';
