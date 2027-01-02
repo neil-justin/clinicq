@@ -11,6 +11,7 @@ import {
   formatMoney,
 } from '../../shared/patient-format';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 @Component({
   selector: 'app-payment-status',
@@ -25,7 +26,9 @@ export class PaymentStatus implements OnInit {
 
   readonly payment = signal<PaymentResponse | null>(null);
   readonly booking = signal<BookingListItemResponse | null>(null);
-  readonly loading = signal(true);
+  private readonly skeleton = createSkeletonLoading(() => !this.payment());
+  readonly loading = this.skeleton.loading;
+  readonly skeletonVisible = this.skeleton.visible;
   readonly refreshing = signal(false);
   readonly error = signal<string | null>(null);
   readonly unavailable = signal(false);
@@ -42,7 +45,7 @@ export class PaymentStatus implements OnInit {
   }
 
   async load(): Promise<void> {
-    this.loading.set(true);
+    this.skeleton.start();
     this.error.set(null);
     this.unavailable.set(false);
     const query = this.route.snapshot.queryParamMap;
@@ -87,7 +90,7 @@ export class PaymentStatus implements OnInit {
       this.unavailable.set(isServiceUnavailable(error));
       this.error.set(this.messageFor(error as ApiError));
     } finally {
-      this.loading.set(false);
+      this.skeleton.stop();
       if (checkPending) this.refreshStatus();
     }
   }

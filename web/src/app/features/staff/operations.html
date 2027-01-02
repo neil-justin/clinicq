@@ -23,7 +23,7 @@
     </div>
 
     <div class="operations-content">
-    @if (error()) {
+    @if (error() && !skeletonVisible()) {
       <div class="ops-panel-state">
         @if (unavailable()) {
           <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
@@ -34,7 +34,7 @@
           </div>
         }
       </div>
-    } @else if (loading()) {
+    } @else if (skeletonVisible()) {
       <div class="ops-panel-state">
         @if (activeTab() === 'archive') {
           @for (row of [1, 2]; track row) {

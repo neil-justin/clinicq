@@ -51,7 +51,7 @@
 
         <section class="panel" aria-labelledby="booking-for-heading">
           <p class="section-title" id="booking-for-heading">Booking for</p>
-          @if (loadingProfile() && !profile()) {
+          @if (skeletonVisible()) {
             <div class="loading-skeleton" role="status">
               <span class="sr-only">Loading your details…</span>
               <div class="skeleton-stack" aria-hidden="true">

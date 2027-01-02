@@ -12,6 +12,7 @@ describe('Staff payments page', () => {
   let router: Router;
 
   beforeEach(async () => {
+    vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [Payments],
       providers: [
@@ -24,7 +25,10 @@ describe('Staff payments page', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   it('groups payments by slot day, hides zero refunds and refunds the remaining balance', async () => {
     await router.navigateByUrl('/staff/payments');

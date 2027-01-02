@@ -62,7 +62,7 @@
   </form>
 
   <div class="discovery-results">
-    @if (error()) {
+    @if (error() && !skeletonVisible()) {
       @if (unavailable()) {
         <app-service-unavailable-alert (retry)="retry()" [busy]="loading()" />
       } @else {
@@ -72,7 +72,7 @@
           <button class="btn btn-primary" type="button" (click)="retry()">Try again</button>
         </div>
       }
-    } @else if (loading()) {
+    } @else if (skeletonVisible()) {
       <div class="loading-skeleton" role="status">
         <span class="sr-only">Loading open slots…</span>
         <div class="skeleton-panel" aria-hidden="true">
@@ -154,7 +154,7 @@
     }
   </div>
 
-  @if (searched() || !loading()) {
+  @if (searched() || !skeletonVisible()) {
     <div class="waitlist-cta">
       <div>
         <p><strong>Can't find a time?</strong></p>

@@ -46,6 +46,7 @@ describe('Team page', () => {
   });
 
   beforeEach(async () => {
+    vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [Team],
       providers: [
@@ -58,7 +59,10 @@ describe('Team page', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   async function render() {
     await router.navigateByUrl('/staff/team');

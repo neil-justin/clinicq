@@ -3,7 +3,7 @@
     <h1 id="waitlist-heading">Waitlist</h1>
   </header>
 
-  @if (loading()) {
+  @if (skeletonVisible()) {
     <div class="loading-skeleton" role="status">
       <span class="sr-only">Loading waitlist…</span>
       <div class="skeleton-panel" aria-hidden="true">

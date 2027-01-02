@@ -7,7 +7,7 @@
     <div class="alert alert--error team-alert" role="alert"><p>{{ message() }}</p></div>
   }
 
-  @if (loading()) {
+  @if (skeletonVisible()) {
     <div class="loading-skeleton" role="status">
       <span class="sr-only">Loading payments…</span>
       <div class="skeleton-panel" aria-hidden="true">

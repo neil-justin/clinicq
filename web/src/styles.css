@@ -2274,7 +2274,8 @@ a.button-primary {
   gap: 16px;
 }
 
-.loading-skeleton > * {
+.loading-skeleton > *,
+.ops-skeleton-row {
   opacity: 0;
   animation: loading-skeleton-reveal 0.01ms linear 150ms forwards;
 }

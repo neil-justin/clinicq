@@ -12,6 +12,7 @@ describe('Staff bookings page', () => {
   let router: Router;
 
   beforeEach(async () => {
+    vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [Bookings],
       providers: [
@@ -24,7 +25,10 @@ describe('Staff bookings page', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   it('groups bookings by clinic day and paginates ten per page', async () => {
     await router.navigateByUrl('/staff/bookings');
