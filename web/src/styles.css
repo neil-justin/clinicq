@@ -4010,3 +4010,30 @@ app-loading-skeleton {
   padding-left: 12px;
   white-space: nowrap;
 }
+
+
+.google-signin.is-busy .google-visual {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.google-signin.is-busy .google-overlay {
+  pointer-events: none;
+}
+
+
+.google-signin.is-busy .google-visual,
+.google-signin.is-disabled .google-visual {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.google-signin.is-busy .google-overlay,
+.google-signin.is-disabled .google-overlay {
+  pointer-events: none;
+}
+
+.checkout-page.is-starting .back-link {
+  opacity: 0.5;
+  pointer-events: none;
+}

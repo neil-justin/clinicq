@@ -83,7 +83,7 @@
           audit and financial requirements stay under an anonymous identifier.
         </p>
         <div style="margin-top: 18px">
-          <button class="btn btn-danger" type="button" (click)="openDelete()">Delete my account</button>
+          <button class="btn btn-danger" type="button" (click)="openDelete()" [disabled]="exporting()">Delete my account</button>
         </div>
       </section>
       </div>

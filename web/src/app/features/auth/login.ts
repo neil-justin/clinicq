@@ -27,6 +27,7 @@ export class Login {
     password: ['', [Validators.required]],
   });
   readonly loading = signal(false);
+  readonly googleLoading = signal(false);
   readonly showPassword = signal(false);
   readonly errorCode = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
@@ -63,12 +64,16 @@ export class Login {
   googleSignIn(idToken: string): void {
     if (this.loading()) return;
     this.loading.set(true);
+    this.googleLoading.set(true);
     this.errorCode.set(null);
     this.errorMessage.set(null);
     this.errorDetail.set(null);
     this.session
       .googleSignIn(idToken)
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => {
+        this.loading.set(false);
+        this.googleLoading.set(false);
+      }))
       .subscribe({
         next: (session) => {
           const destination = postLoginDestination(this.returnUrl, session.role);

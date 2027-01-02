@@ -133,7 +133,7 @@
     </form>
 
     <div class="auth-divider" aria-hidden="true"><span>or</span></div>
-    <app-google-button (credential)="googleSignIn($event)" />
+    <app-google-button [busy]="googleLoading()" [disabled]="loading()" (credential)="googleSignIn($event)" />
 
     <p class="auth-switch">
       New to Clinicq? <a class="text-link" routerLink="/signup">Create an account</a>
