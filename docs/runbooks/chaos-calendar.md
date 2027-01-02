@@ -1,6 +1,6 @@
 # Recurring chaos calendar
 
-Use this when scheduling, running, or reviewing a controlled failure drill. The drills run on
+Use this when running or reviewing a controlled failure drill. The drills run on
 the local/CI path; they do not pause Neon or Render production services. A production incident
 still follows [operations.md](operations.md) and the alert runbooks.
 
@@ -8,17 +8,16 @@ still follows [operations.md](operations.md) and the alert runbooks.
 
 | Cadence | Drill | Trigger | Passes when |
 | --- | --- | --- | --- |
-| Every Monday 04:41 UTC | Database kill | `.github/workflows/chaos.yml` job `database-kill`; cron `41 4 * * 1` | Liveness stays `200`, readiness becomes `503` with an open breaker, later probes skip while open, and readiness recovers after the database returns |
-| Every Monday 04:41 UTC | Dependency blackhole | `.github/workflows/chaos.yml` job `dependency-blackhole`; same cron | A blackholed database connection is cut off with `504` inside the request deadline instead of hanging |
-| On demand | One drill or both | `gh workflow run chaos.yml -f drill=all`, `drill=database-kill`, or `drill=dependency-blackhole` | The selected job passes |
+| On demand | Database kill | `dotnet test` filter below | Liveness stays `200`, readiness becomes `503` with an open breaker, later probes skip while open, and readiness recovers after the database returns |
+| On demand | Dependency blackhole | `dotnet test` filter below | A blackholed database connection is cut off with `504` inside the request deadline instead of hanging |
 | Quarterly | Calendar review | Calendar reminder | Both drills still match the current dependencies, pass locally, and are assigned a next review date |
 
-The first scheduled run is the first Monday after this workflow merges. No secret is required;
-Testcontainers uses the GitHub runner's Docker.
+The drills run as part of the integration suite in CI; run the filtered commands below locally
+before changing health, breaker, timeout, or pool code. Testcontainers uses the local Docker.
 
 ## Database kill drill
 
-The workflow runs:
+Run:
 
 ```bash
 dotnet test tests/ClinicApi.IntegrationTests --nologo \
@@ -39,7 +38,7 @@ pass; find out why the breaker did not close or the pool did not reconnect.
 
 ## Dependency blackhole drill
 
-The workflow runs:
+Run:
 
 ```bash
 dotnet test tests/ClinicApi.IntegrationTests --nologo \
@@ -53,13 +52,13 @@ between 300 ms and 3000 ms. It proves the deadline, Npgsql timeout, and exceptio
 stop a hung dependency instead of holding the request.
 
 The local `compose.yaml` Toxiproxy service remains available for manual latency or blackhole
-experiments against Postgres. This scheduled drill uses the in-process listener so the runner
-does not depend on an extra container.
+experiments against Postgres. This drill uses the in-process listener so it does not depend on
+an extra container.
 
 ## Local run before a change
 
 Run the same two filters locally before changing health, breaker, timeout, or pool code, and
-record the result in the log below when a scheduled or manual drill finds a regression:
+record the result in the log below when a drill finds a regression:
 
 ```bash
 dotnet test tests/ClinicApi.IntegrationTests --nologo \
