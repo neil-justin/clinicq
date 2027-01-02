@@ -5,12 +5,8 @@ available consultation slots, book or reschedule, join a waitlist, and pay depos
 Clinic staff manage schedules, bookings, payments and waitlist recovery from one web
 console, backed by a single API and production deployment pipeline.
 
-Status: the API and its deployment path are in place. The Angular web client is running;
-remaining operational tooling is still being added.
-
 <p align="center">
   <img src="docs/screenshots/landing-desktop.png" alt="Clinicq landing page, desktop view" width="620" />
-  <img src="docs/screenshots/landing-mobile.png" alt="Clinicq landing page, mobile view" width="200" />
 </p>
 
 ## What it does
