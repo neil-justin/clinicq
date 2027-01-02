@@ -1,11 +1,11 @@
-# 32. Staff invitations
+# 33. Staff invitations
 
 - Status: accepted
 - Date: 2027-01-02
 
 ## Context
 
-ADR 0031 added an `admin` role and `staff.manage` capability but no way to create staff
+ADR 0032 added an `admin` role and `staff.manage` capability but no way to create staff
 accounts except the one-time first-admin script. Public signup always creates a patient,
 and staff accounts must not be self-assigned. Clinicq needs an admin-initiated path that
 works with the existing Mailjet account sender and does not add an external identity

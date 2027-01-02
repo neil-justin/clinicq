@@ -36,8 +36,9 @@ record before changing a choice it covers.
 29. [Recovery objectives from a live restore](0028-recovery-objectives-rto-rpo.md)
 30. [Angular client feature-slice layout](0029-angular-feature-slices.md)
 31. [Deploy the web client with Cloudflare Workers Static Assets](0030-web-worker-static-assets.md)
-32. [Admin role, capabilities, and first-admin bootstrap](0031-admin-role-and-capabilities.md)
-33. [Staff invitations](0032-staff-invitations.md)
+32. [Manual production deploys from staging-verified commits](0031-manual-production-deploys.md)
+33. [Admin role, capabilities, and first-admin bootstrap](0032-admin-role-and-capabilities.md)
+34. [Staff invitations](0033-staff-invitations.md)
 
 ## Adding a record
 

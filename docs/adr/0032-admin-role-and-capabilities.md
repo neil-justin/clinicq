@@ -1,4 +1,4 @@
-# 31. Admin role, capabilities, and first-admin bootstrap
+# 32. Admin role, capabilities, and first-admin bootstrap
 
 - Status: accepted
 - Date: 2027-01-02

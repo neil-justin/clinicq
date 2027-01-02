@@ -1,0 +1,82 @@
+name: Deploy API production
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit SHA already deployed to staging"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+# Keep the package path stable if the repository is renamed to clinicq.
+env:
+  GHCR_IMAGE: ghcr.io/neil-justin/clinic-booking
+  COMMIT_SHA: ${{ inputs.sha }}
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the image is on main and live on staging
+        env:
+          IMAGE_TAG: ${{ inputs.sha }}
+          STAGING_URL: ${{ vars.STAGING_URL }}
+        run: |
+          test -n "$STAGING_URL" || { echo "set STAGING_URL repository or staging environment variable"; exit 1; }
+          [[ "$IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]] || { echo "not a commit SHA: $IMAGE_TAG"; exit 1; }
+          git merge-base --is-ancestor "$IMAGE_TAG" HEAD || { echo "$IMAGE_TAG is not on main"; exit 1; }
+          docker manifest inspect "${GHCR_IMAGE}:${IMAGE_TAG}" > /dev/null
+          body=$(curl -fsS --connect-timeout 5 --max-time 30 "${STAGING_URL%/}/health/ready")
+          staging_version=$(printf '%s' "$body" | jq -r '.version // empty')
+          test "$staging_version" = "$IMAGE_TAG" || {
+            echo "staging is serving ${staging_version:-unknown}, not $IMAGE_TAG; deploy staging first or choose its current SHA"
+            exit 1
+          }
+
+      - name: Capture the live production version
+        id: previous
+        env:
+          BASE_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          test -n "$BASE_URL" || { echo "set PRODUCTION_URL repository or production environment variable"; exit 1; }
+          body=$(curl -fsS --connect-timeout 5 --max-time 10 "${BASE_URL%/}/health/ready")
+          version=$(printf '%s' "$body" | jq -r '.version // empty')
+          [[ "$version" =~ ^[0-9a-f]{40}$ ]] || { echo "production readiness did not report a commit version: ${version:-none}"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Redeploy the image staging served
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          image="${GHCR_IMAGE}:${COMMIT_SHA}"
+          curl --fail-with-body --silent --show-error --retry 3 "$DEPLOY_HOOK&imgURL=${image}"
+
+      - name: Verify smoke and roll back on failure
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          NEW_VERSION: ${{ inputs.sha }}
+          PREVIOUS_VERSION: ${{ steps.previous.outputs.version }}
+        run: |
+          python3 scripts/deploy_check.py verify \
+            --base-url "$PRODUCTION_URL" \
+            --new-version "$NEW_VERSION" \
+            --previous-version "$PREVIOUS_VERSION" \
+            --image-repository "$GHCR_IMAGE" \
+            --timeout 600
