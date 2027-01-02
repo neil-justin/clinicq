@@ -9,11 +9,18 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { MatMenuModule } from '@angular/material/menu';
+import { Observable, finalize, map } from 'rxjs';
 import { ClinicApi, toApiError } from '../../core/api/clinic-api';
 import { SERVICE_UNAVAILABLE_MESSAGE, isServiceUnavailable } from '../../core/api/service-errors';
-import type { StaffInvitationResponse } from '../../core/api/generated/models';
+import type {
+  StaffAccountResponse,
+  StaffInvitationResponse,
+} from '../../core/api/generated/models';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+
+type TeamTab = 'members' | 'invitations';
+type MemberAction = 'role' | 'active' | 'sessions';
 
 const INVITE_DATE = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Manila',
@@ -44,7 +51,7 @@ export function invitationExpiry(
 
 @Component({
   selector: 'app-team',
-  imports: [ReactiveFormsModule, ServiceUnavailableAlert],
+  imports: [ReactiveFormsModule, MatMenuModule, ServiceUnavailableAlert],
   templateUrl: './team.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -53,6 +60,10 @@ export class Team implements OnInit {
   private readonly api = inject(ClinicApi);
 
   @ViewChild('revokeDialog') revokeDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('memberDialog') memberDialog?: ElementRef<HTMLDialogElement>;
+
+  readonly activeTab = signal<TeamTab>('members');
+  readonly pageSize = 10;
 
   readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email, Validators.maxLength(320)]],
@@ -63,10 +74,30 @@ export class Team implements OnInit {
   readonly inviteError = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
 
+  readonly members = signal<StaffAccountResponse[]>([]);
+  readonly membersLoading = signal(true);
+  readonly membersError = signal<string | null>(null);
+  readonly membersUnavailable = signal(false);
+  readonly membersPage = signal(1);
+  readonly membersTotal = signal(0);
+  readonly membersTotalPages = computed(() =>
+    Math.max(1, Math.ceil(Number(this.membersTotal()) / this.pageSize)),
+  );
+  readonly memberSuccess = signal<string | null>(null);
+  readonly memberTarget = signal<StaffAccountResponse | null>(null);
+  readonly memberAction = signal<MemberAction>('role');
+  readonly memberWorking = signal(false);
+  readonly memberDialogError = signal<string | null>(null);
+
   readonly loading = signal(true);
   readonly listError = signal<string | null>(null);
   readonly unavailable = signal(false);
   readonly invitations = signal<StaffInvitationResponse[]>([]);
+  readonly invitationsPage = signal(1);
+  readonly invitationsTotal = signal(0);
+  readonly invitationsTotalPages = computed(() =>
+    Math.max(1, Math.ceil(Number(this.invitationsTotal()) / this.pageSize)),
+  );
   readonly rowBusyId = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
 
@@ -74,28 +105,203 @@ export class Team implements OnInit {
   readonly revoking = signal(false);
   readonly revokeError = signal<string | null>(null);
 
-  readonly currentCount = computed(
-    () => this.invitations().filter((item) => !invitationExpiry(item.expiresAtUtc).expired).length,
+  readonly actionBusy = computed(
+    () =>
+      this.submitting() ||
+      this.memberWorking() ||
+      this.rowBusyId() !== null ||
+      this.revoking(),
   );
-  readonly expiredCount = computed(
-    () => this.invitations().filter((item) => invitationExpiry(item.expiresAtUtc).expired).length,
+
+  readonly memberDialogTitle = computed(() => {
+    const account = this.memberTarget();
+    if (!account) return '';
+    switch (this.memberAction()) {
+      case 'role':
+        return this.memberNextRole(account) === 'admin'
+          ? 'Make this account an admin?'
+          : 'Make this account staff?';
+      case 'active':
+        return this.isDeactivated(account) ? 'Reactivate this account?' : 'Deactivate this account?';
+      case 'sessions':
+        return 'Sign out all sessions?';
+    }
+  });
+
+  readonly memberDialogCopy = computed(() => {
+    const account = this.memberTarget();
+    if (!account) return '';
+    switch (this.memberAction()) {
+      case 'role':
+        return this.memberNextRole(account) === 'admin'
+          ? `${account.email} will be able to invite, remove and manage staff accounts.`
+          : `${account.email} will lose admin access and keep staff access.`;
+      case 'active':
+        return this.isDeactivated(account)
+          ? `${account.email} will be able to sign in again with their existing password.`
+          : `${account.email} will be signed out immediately and cannot sign in until reactivated.`;
+      case 'sessions':
+        return `${account.email} will need to sign in again on every device.`;
+    }
+  });
+
+  readonly memberDialogConfirm = computed(() => {
+    const account = this.memberTarget();
+    if (!account) return '';
+    switch (this.memberAction()) {
+      case 'role':
+        return this.memberNextRole(account) === 'admin' ? 'Make admin' : 'Make staff';
+      case 'active':
+        return this.isDeactivated(account) ? 'Reactivate account' : 'Deactivate account';
+      case 'sessions':
+        return 'Sign out sessions';
+    }
+  });
+
+  readonly memberConfirmDanger = computed(
+    () => this.memberAction() === 'active' && this.memberTarget() !== null && !this.isDeactivated(this.memberTarget()!),
   );
 
   readonly formatInvitationDate = formatInvitationDate;
 
   ngOnInit(): void {
-    this.load();
+    this.loadMembers();
+    this.loadInvitations();
   }
 
-  load(): void {
+  selectTab(tab: TeamTab): void {
+    this.activeTab.set(tab);
+  }
+
+  isDeactivated(account: StaffAccountResponse): boolean {
+    return Boolean(account.deactivatedAtUtc);
+  }
+
+  memberNextRole(account: StaffAccountResponse): 'admin' | 'staff' {
+    return account.role === 'admin' ? 'staff' : 'admin';
+  }
+
+  loadMembers(page = this.membersPage()): void {
+    this.membersLoading.set(true);
+    this.membersError.set(null);
+    this.membersUnavailable.set(false);
+    this.api
+      .listStaffAccounts({ page, pageSize: this.pageSize })
+      .pipe(finalize(() => this.membersLoading.set(false)))
+      .subscribe({
+        next: (result) => {
+          const total = Number(result.total);
+          const pages = Math.max(1, Math.ceil(total / this.pageSize));
+          if (page > pages && total > 0) {
+            this.membersPage.set(pages);
+            this.loadMembers(pages);
+            return;
+          }
+          this.membersPage.set(Number(result.page));
+          this.membersTotal.set(total);
+          this.members.set(result.items);
+        },
+        error: (error: unknown) => {
+          const apiError = toApiError(error);
+          this.membersUnavailable.set(isServiceUnavailable(error));
+          this.membersError.set(
+            this.membersUnavailable()
+              ? SERVICE_UNAVAILABLE_MESSAGE
+              : apiError.code === 'network_error'
+                ? 'Check your connection and try again.'
+                : 'Could not load team accounts. Try again.',
+          );
+        },
+      });
+  }
+
+  goMembers(page: number): void {
+    if (page < 1 || page > this.membersTotalPages() || this.membersLoading()) return;
+    this.membersPage.set(page);
+    this.loadMembers(page);
+  }
+
+  openMemberAction(account: StaffAccountResponse, action: MemberAction): void {
+    if (this.actionBusy()) return;
+    this.memberTarget.set(account);
+    this.memberAction.set(action);
+    this.memberDialogError.set(null);
+    this.memberDialog?.nativeElement.showModal();
+  }
+
+  closeMemberDialog(): void {
+    if (this.memberWorking()) return;
+    this.memberDialog?.nativeElement.close();
+  }
+
+  onMemberDialogClose(): void {
+    this.memberTarget.set(null);
+    this.memberDialogError.set(null);
+  }
+
+  confirmMemberAction(): void {
+    const account = this.memberTarget();
+    const action = this.memberAction();
+    if (!account || this.memberWorking()) return;
+    this.memberWorking.set(true);
+    this.memberDialogError.set(null);
+    this.memberSuccess.set(null);
+    const request: Observable<StaffAccountResponse | null> =
+      action === 'sessions'
+        ? this.api.revokeStaffSessions(account.id).pipe(map(() => null))
+        : this.api.updateStaffAccount(
+            account.id,
+            action === 'role'
+              ? { role: this.memberNextRole(account) }
+              : { active: this.isDeactivated(account) },
+          );
+    request.pipe(finalize(() => this.memberWorking.set(false))).subscribe({
+      next: (updated) => {
+        this.memberDialog?.nativeElement.close();
+        this.memberTarget.set(null);
+        if (updated) {
+          this.members.update((items) =>
+            items.map((item) => (item.id === updated.id ? updated : item)),
+          );
+          this.memberSuccess.set(
+            action === 'role'
+              ? `${updated.email} is now ${updated.role}.`
+              : this.isDeactivated(updated)
+                ? `${updated.email} deactivated.`
+                : `${updated.email} reactivated.`,
+          );
+        } else {
+          this.memberSuccess.set(`Sessions signed out for ${account.email}.`);
+        }
+      },
+      error: (error: unknown) => {
+        const apiError = toApiError(error);
+        if (apiError.code === 'staff_account_not_found') this.loadMembers();
+        this.memberDialogError.set(this.memberMessageFor(apiError.code, action));
+      },
+    });
+  }
+
+  loadInvitations(page = this.invitationsPage()): void {
     this.loading.set(true);
     this.listError.set(null);
     this.unavailable.set(false);
     this.api
-      .listStaffInvitations()
+      .listStaffInvitations({ page, pageSize: this.pageSize })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: (invitations) => this.invitations.set(invitations),
+        next: (result) => {
+          const total = Number(result.total);
+          const pages = Math.max(1, Math.ceil(total / this.pageSize));
+          if (page > pages && total > 0) {
+            this.invitationsPage.set(pages);
+            this.loadInvitations(pages);
+            return;
+          }
+          this.invitationsPage.set(Number(result.page));
+          this.invitationsTotal.set(total);
+          this.invitations.set(result.items);
+        },
         error: (error: unknown) => {
           const apiError = toApiError(error);
           this.unavailable.set(isServiceUnavailable(error));
@@ -110,10 +316,16 @@ export class Team implements OnInit {
       });
   }
 
+  goInvitations(page: number): void {
+    if (page < 1 || page > this.invitationsTotalPages() || this.loading()) return;
+    this.invitationsPage.set(page);
+    this.loadInvitations(page);
+  }
+
   submit(): void {
     this.submitted.set(true);
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.submitting()) return;
+    if (this.form.invalid || this.submitting() || this.actionBusy()) return;
 
     const { email, role } = this.form.getRawValue();
     this.submitting.set(true);
@@ -124,7 +336,13 @@ export class Team implements OnInit {
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
         next: (invitation) => {
-          this.invitations.update((items) => [invitation, ...items]);
+          if (this.invitationsPage() === 1) {
+            this.invitations.update((items) => [invitation, ...items].slice(0, this.pageSize));
+            this.invitationsTotal.update((total) => Number(total) + 1);
+          } else {
+            this.invitationsPage.set(1);
+            this.loadInvitations(1);
+          }
           this.successMessage.set(
             `Invitation sent to ${invitation.email}. The link expires ${formatInvitationDate(invitation.expiresAtUtc)}.`,
           );
@@ -133,7 +351,7 @@ export class Team implements OnInit {
         },
         error: (error: unknown) => {
           const apiError = toApiError(error);
-          if (apiError.code === 'invitation_email_failed') this.load();
+          if (apiError.code === 'invitation_email_failed') this.loadInvitations();
           this.inviteError.set(this.inviteMessageFor(apiError.code));
         },
       });
@@ -144,7 +362,7 @@ export class Team implements OnInit {
   }
 
   resend(invitation: StaffInvitationResponse): void {
-    if (this.rowBusyId()) return;
+    if (this.actionBusy()) return;
     this.rowBusyId.set(invitation.id);
     this.actionError.set(null);
     this.successMessage.set(null);
@@ -161,7 +379,7 @@ export class Team implements OnInit {
         error: (error: unknown) => {
           const apiError = toApiError(error);
           if (apiError.code === 'invitation_closed' || apiError.code === 'invitation_not_found') {
-            this.load();
+            this.loadInvitations();
           }
           this.actionError.set(this.actionMessageFor(apiError.code, 'resend'));
         },
@@ -169,6 +387,7 @@ export class Team implements OnInit {
   }
 
   openRevoke(invitation: StaffInvitationResponse): void {
+    if (this.actionBusy()) return;
     this.revokeTarget.set(invitation);
     this.revokeError.set(null);
     this.revokeDialog?.nativeElement.showModal();
@@ -195,14 +414,20 @@ export class Team implements OnInit {
       .subscribe({
         next: () => {
           this.invitations.update((items) => items.filter((item) => item.id !== target.id));
+          this.invitationsTotal.update((total) => Math.max(0, Number(total) - 1));
           this.revokeDialog?.nativeElement.close();
           this.successMessage.set(`Invitation for ${target.email} revoked.`);
+          if (this.invitations().length === 0 && this.invitationsPage() > 1) {
+            const previous = this.invitationsPage() - 1;
+            this.invitationsPage.set(previous);
+            this.loadInvitations(previous);
+          }
         },
         error: (error: unknown) => {
           const apiError = toApiError(error);
           if (apiError.code === 'invitation_closed' || apiError.code === 'invitation_not_found') {
             this.revokeDialog?.nativeElement.close();
-            this.load();
+            this.loadInvitations();
           }
           this.revokeError.set(this.actionMessageFor(apiError.code, 'revoke'));
         },
@@ -220,6 +445,17 @@ export class Team implements OnInit {
     if (code === 'upstream_unavailable' || code === 'service_not_ready')
       return SERVICE_UNAVAILABLE_MESSAGE;
     return 'Could not send the invitation. Try again.';
+  }
+
+  private memberMessageFor(code: string, action: MemberAction): string {
+    if (code === 'last_admin') return 'At least one active admin account is required.';
+    if (code === 'staff_account_not_found') return 'That account no longer exists.';
+    if (code === 'network_error') return 'Check your connection and try again.';
+    if (code === 'upstream_unavailable' || code === 'service_not_ready')
+      return SERVICE_UNAVAILABLE_MESSAGE;
+    if (action === 'role') return 'Could not change the role. Try again.';
+    if (action === 'sessions') return 'Could not sign out sessions. Try again.';
+    return 'Could not update the account. Try again.';
   }
 
   private actionMessageFor(code: string, action: 'resend' | 'revoke'): string {

@@ -3,178 +3,345 @@
     <h1 id="team-heading">Team</h1>
   </header>
 
-  <section class="panel team-invite-card" aria-labelledby="invite-heading">
-    <div class="team-invite-head">
-      <h2 id="invite-heading">Invite a teammate</h2>
-    </div>
-
-    <form [formGroup]="form" (ngSubmit)="submit()" class="team-invite-form" novalidate>
-      <div class="team-field">
-        <label class="field-label" for="team-email">Email address</label>
-        <div class="input-wrap">
-          <span class="input-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2.5" y="4.5" width="19" height="15" rx="3" />
-              <path d="m3.5 7 7.1 5.2a2.2 2.2 0 0 0 2.8 0L20.5 7" />
-            </svg>
-          </span>
-          <input
-            id="team-email"
-            type="email"
-            formControlName="email"
-            autocomplete="email"
-            inputmode="email"
-            required
-            placeholder="name@clinic.example"
-            [attr.aria-invalid]="submitted() && form.controls.email.invalid"
-            [attr.aria-describedby]="submitted() && form.controls.email.invalid ? 'team-email-error' : null"
-          />
-        </div>
-        @if (submitted() && form.controls.email.invalid) {
-          <p id="team-email-error" class="field-error">
-            @if (form.controls.email.hasError('required')) {
-              Enter an email address.
-            } @else {
-              Enter a valid email address.
-            }
-          </p>
+  <section class="team-shell">
+    <div class="team-tabs" role="tablist" aria-label="Team">
+      <button
+        type="button"
+        role="tab"
+        id="team-tab-members"
+        aria-controls="team-panel-members"
+        [attr.aria-selected]="activeTab() === 'members'"
+        (click)="selectTab('members')"
+      >
+        Members
+        @if (!membersLoading() && !membersError()) {
+          <span class="team-tab-count">{{ membersTotal() }}</span>
         }
-      </div>
-
-      <div class="team-field">
-        <span class="field-label" id="team-role-label">Role</span>
-        <div
-          class="team-role"
-          role="radiogroup"
-          aria-labelledby="team-role-label"
-          aria-describedby="team-role-hint"
-        >
-          <label>
-            <input type="radio" formControlName="role" value="staff" aria-describedby="team-role-hint" />
-            <span>Staff</span>
-          </label>
-          <label>
-            <input type="radio" formControlName="role" value="admin" aria-describedby="team-role-hint" />
-            <span>Admin</span>
-          </label>
-        </div>
-        <p id="team-role-hint" class="field-hint">Admins can invite and revoke teammates.</p>
-      </div>
-
-      <button class="btn btn-primary team-send" type="submit" [disabled]="submitting()">
-        {{ submitting() ? 'Sending…' : 'Send invite' }}
       </button>
-    </form>
-
-    @if (inviteError()) {
-      <div class="alert alert--error team-alert" role="alert">
-        <p>{{ inviteError() }}</p>
-      </div>
-    }
-  </section>
-
-  @if (successMessage()) {
-    <div class="alert team-alert" role="status">
-      <p>{{ successMessage() }}</p>
-    </div>
-  }
-
-  <section class="team-pending" aria-labelledby="pending-heading">
-    <div class="team-list-head">
-      <div class="team-list-title">
-        <h2 id="pending-heading">Pending invitations</h2>
+      <button
+        type="button"
+        role="tab"
+        id="team-tab-invitations"
+        aria-controls="team-panel-invitations"
+        [attr.aria-selected]="activeTab() === 'invitations'"
+        (click)="selectTab('invitations')"
+      >
+        Invitations
         @if (!loading() && !listError()) {
-          <span class="team-count">{{ invitations().length }}</span>
+          <span class="team-tab-count">{{ invitationsTotal() }}</span>
         }
-      </div>
-      @if (!loading() && !listError() && invitations().length > 0) {
-        <span class="team-list-meta">
-          {{ currentCount() }} current · {{ expiredCount() }} expired
-        </span>
-      }
+      </button>
     </div>
 
-    @if (loading()) {
-      <div class="loading-skeleton" role="status">
-        <span class="sr-only">Loading pending invitations…</span>
-        <div class="skeleton-panel" aria-hidden="true">
-          <span class="skeleton skeleton-title"></span>
-          @for (row of [1, 2]; track row) {
-            <div class="skeleton-row">
-              <div class="skeleton-stack">
-                <span class="skeleton skeleton-line"></span>
-                <span class="skeleton skeleton-line skeleton-line--short"></span>
-              </div>
-              <span class="skeleton skeleton-chip"></span>
+    <div class="team-content">
+      <div
+        role="tabpanel"
+        id="team-panel-members"
+        aria-labelledby="team-tab-members"
+        [hidden]="activeTab() !== 'members'"
+      >
+        @if (memberSuccess()) {
+          <p class="team-notice" role="status">{{ memberSuccess() }}</p>
+        }
+
+        @if (membersLoading()) {
+          <div class="loading-skeleton team-skeleton" role="status">
+            <span class="sr-only">Loading team accounts…</span>
+            <div class="skeleton-panel" aria-hidden="true">
+              @for (row of [1, 2, 3]; track row) {
+                <div class="skeleton-row">
+                  <div class="skeleton-stack">
+                    <span class="skeleton skeleton-line"></span>
+                    <span class="skeleton skeleton-line skeleton-line--short"></span>
+                  </div>
+                  <span class="skeleton skeleton-chip"></span>
+                </div>
+              }
+            </div>
+          </div>
+        } @else if (membersError()) {
+          @if (membersUnavailable()) {
+            <app-service-unavailable-alert (retry)="loadMembers()" [busy]="membersLoading()" />
+          } @else {
+            <div class="team-inline-error" role="alert">
+              <p>{{ membersError() }}</p>
+              <button class="btn btn-secondary btn-small" type="button" (click)="loadMembers()">Try again</button>
             </div>
           }
-        </div>
-      </div>
-    } @else if (listError()) {
-      @if (unavailable()) {
-        <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
-      } @else {
-        <div class="alert alert--error" role="alert">
-          <h3>Couldn't load invitations</h3>
-          <p>{{ listError() }}</p>
-          <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
-        </div>
-      }
-    } @else if (invitations().length === 0) {
-      <div class="team-empty">
-        <h2>No pending invitations</h2>
-        <p>Invite a teammate above to get started.</p>
-      </div>
-    } @else {
-      @if (actionError()) {
-        <div class="alert alert--error team-alert" role="alert">
-          <p>{{ actionError() }}</p>
-        </div>
-      }
-      <div class="team-list">
-        @for (invitation of invitations(); track invitation.id) {
-          <article class="team-row">
+        } @else if (members().length === 0) {
+          <div class="team-empty">
+            <h2>No team accounts</h2>
+            <p>Invite a teammate from the Invitations tab.</p>
+          </div>
+        } @else {
+          <div class="team-account-list">
+            @for (account of members(); track account.id) {
+              <article class="team-account-row" [class.team-account-row--off]="isDeactivated(account)">
+                <div class="team-account-id">
+                  <h2>{{ account.email }}</h2>
+                  <span class="pill" [class.team-role-admin]="account.role === 'admin'">
+                    {{ account.role === 'admin' ? 'Admin' : 'Staff' }}
+                  </span>
+                  @if (isDeactivated(account)) {
+                    <span class="pill team-pill--off">Deactivated</span>
+                  }
+                </div>
+                <div class="team-account-actions">
+                  <button
+                    class="team-kebab"
+                    type="button"
+                    [matMenuTriggerFor]="memberMenu"
+                    [disabled]="actionBusy()"
+                    [attr.aria-label]="'Actions for ' + account.email"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="5" r="2" />
+                      <circle cx="12" cy="12" r="2" />
+                      <circle cx="12" cy="19" r="2" />
+                    </svg>
+                  </button>
+                  <mat-menu #memberMenu="matMenu" panelClass="team-menu">
+                    @if (isDeactivated(account)) {
+                      <button mat-menu-item type="button" (click)="openMemberAction(account, 'active')">
+                        Reactivate
+                      </button>
+                      <button mat-menu-item type="button" (click)="openMemberAction(account, 'sessions')">
+                        Sign out sessions
+                      </button>
+                      <hr class="team-menu-rule" />
+                      <button mat-menu-item type="button" (click)="openMemberAction(account, 'role')">
+                        {{ memberNextRole(account) === 'admin' ? 'Make admin' : 'Make staff' }}
+                      </button>
+                    } @else {
+                      <button mat-menu-item type="button" (click)="openMemberAction(account, 'role')">
+                        {{ memberNextRole(account) === 'admin' ? 'Make admin' : 'Make staff' }}
+                      </button>
+                      <button mat-menu-item type="button" (click)="openMemberAction(account, 'sessions')">
+                        Sign out sessions
+                      </button>
+                      <hr class="team-menu-rule" />
+                      <button
+                        mat-menu-item
+                        type="button"
+                        class="team-menu-danger"
+                        (click)="openMemberAction(account, 'active')"
+                      >
+                        Deactivate account
+                      </button>
+                    }
+                  </mat-menu>
+                </div>
+              </article>
+            }
+          </div>
+          <nav class="team-pager" aria-label="Member pages">
+            <span>Page {{ membersPage() }} of {{ membersTotalPages() }} · {{ membersTotal() }} total</span>
             <div>
-              <div class="team-row-id">
-                <h3>{{ invitation.email }}</h3>
-                <span class="pill" [class.pill--paid]="invitation.role === 'admin'">
-                  {{ invitation.role === 'admin' ? 'Admin' : 'Staff' }}
-                </span>
-              </div>
-              <p class="team-meta">
-                @if (expiryOf(invitation).expired) {
-                  <span class="team-expired">{{ expiryOf(invitation).label }}</span>
-                } @else {
-                  {{ expiryOf(invitation).label }}
-                }
-              </p>
-            </div>
-            <div class="team-row-actions">
               <button
                 class="btn btn-secondary btn-small"
                 type="button"
-                [disabled]="rowBusyId() === invitation.id"
-                [attr.aria-label]="'Resend link for ' + invitation.email"
-                (click)="resend(invitation)"
+                [disabled]="membersPage() <= 1 || membersLoading()"
+                (click)="goMembers(membersPage() - 1)"
               >
-                {{ rowBusyId() === invitation.id ? 'Resending…' : 'Resend link' }}
+                Previous
               </button>
               <button
-                class="btn btn-secondary btn-small team-revoke"
+                class="btn btn-secondary btn-small"
                 type="button"
-                [disabled]="rowBusyId() === invitation.id"
-                [attr.aria-label]="'Revoke invitation for ' + invitation.email"
-                (click)="openRevoke(invitation)"
+                [disabled]="membersPage() >= membersTotalPages() || membersLoading()"
+                (click)="goMembers(membersPage() + 1)"
               >
-                Revoke
+                Next
               </button>
             </div>
-          </article>
+          </nav>
         }
       </div>
-    }
+
+      <div
+        role="tabpanel"
+        id="team-panel-invitations"
+        aria-labelledby="team-tab-invitations"
+        [hidden]="activeTab() !== 'invitations'"
+      >
+        <form [formGroup]="form" (ngSubmit)="submit()" class="team-invite-form" aria-label="Invite a teammate" novalidate>
+          <div class="team-field">
+            <label class="field-label" for="team-email">Email address</label>
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2.5" y="4.5" width="19" height="15" rx="3" />
+                  <path d="m3.5 7 7.1 5.2a2.2 2.2 0 0 0 2.8 0L20.5 7" />
+                </svg>
+              </span>
+              <input
+                id="team-email"
+                type="email"
+                formControlName="email"
+                autocomplete="email"
+                inputmode="email"
+                required
+                placeholder="name@clinic.example"
+                [attr.aria-invalid]="submitted() && form.controls.email.invalid"
+                [attr.aria-describedby]="submitted() && form.controls.email.invalid ? 'team-email-error' : null"
+              />
+            </div>
+            @if (submitted() && form.controls.email.invalid) {
+              <p id="team-email-error" class="field-error">
+                @if (form.controls.email.hasError('required')) {
+                  Enter an email address.
+                } @else {
+                  Enter a valid email address.
+                }
+              </p>
+            }
+          </div>
+
+          <div class="team-field">
+            <span class="field-label" id="team-role-label">Role</span>
+            <div class="team-role" role="radiogroup" aria-labelledby="team-role-label">
+              <label>
+                <input type="radio" formControlName="role" value="staff" />
+                <span>Staff</span>
+              </label>
+              <label>
+                <input type="radio" formControlName="role" value="admin" />
+                <span>Admin</span>
+              </label>
+            </div>
+          </div>
+
+          <button class="btn btn-primary team-send" type="submit" [disabled]="actionBusy()">
+            {{ submitting() ? 'Sending…' : 'Send invite' }}
+          </button>
+        </form>
+
+        @if (inviteError()) {
+          <p class="team-inline-error team-form-error" role="alert">{{ inviteError() }}</p>
+        }
+        @if (successMessage()) {
+          <p class="team-notice team-form-notice" role="status">{{ successMessage() }}</p>
+        }
+
+        @if (loading()) {
+          <div class="loading-skeleton team-skeleton" role="status">
+            <span class="sr-only">Loading pending invitations…</span>
+            <div class="skeleton-panel" aria-hidden="true">
+              @for (row of [1, 2]; track row) {
+                <div class="skeleton-row">
+                  <div class="skeleton-stack">
+                    <span class="skeleton skeleton-line"></span>
+                    <span class="skeleton skeleton-line skeleton-line--short"></span>
+                  </div>
+                  <span class="skeleton skeleton-chip"></span>
+                </div>
+              }
+            </div>
+          </div>
+        } @else if (listError()) {
+          @if (unavailable()) {
+            <app-service-unavailable-alert (retry)="loadInvitations()" [busy]="loading()" />
+          } @else {
+            <div class="team-inline-error" role="alert">
+              <p>{{ listError() }}</p>
+              <button class="btn btn-secondary btn-small" type="button" (click)="loadInvitations()">Try again</button>
+            </div>
+          }
+        } @else if (invitations().length === 0) {
+          <div class="team-empty">
+            <h2>No pending invitations</h2>
+            <p>Invite a teammate above to get started.</p>
+          </div>
+        } @else {
+          @if (actionError()) {
+            <p class="team-inline-error team-form-error" role="alert">{{ actionError() }}</p>
+          }
+          <div class="team-invite-list">
+            @for (invitation of invitations(); track invitation.id) {
+              <article class="team-invite-row">
+                <div>
+                  <div class="team-account-id">
+                    <h2>{{ invitation.email }}</h2>
+                    <span class="pill" [class.team-role-admin]="invitation.role === 'admin'">
+                      {{ invitation.role === 'admin' ? 'Admin' : 'Staff' }}
+                    </span>
+                  </div>
+                  <p class="team-meta" [class.team-expired]="expiryOf(invitation).expired">
+                    {{ expiryOf(invitation).label }}
+                  </p>
+                </div>
+                <div class="team-invite-actions">
+                  <button
+                    class="btn btn-secondary btn-small team-resend"
+                    type="button"
+                    [disabled]="actionBusy()"
+                    [attr.aria-label]="'Resend link for ' + invitation.email"
+                    (click)="resend(invitation)"
+                  >
+                    {{ rowBusyId() === invitation.id ? 'Resending…' : 'Resend link' }}
+                  </button>
+                  <button
+                    class="btn btn-secondary btn-small team-revoke"
+                    type="button"
+                    [disabled]="actionBusy()"
+                    [attr.aria-label]="'Revoke invitation for ' + invitation.email"
+                    (click)="openRevoke(invitation)"
+                  >
+                    Revoke
+                  </button>
+                </div>
+              </article>
+            }
+          </div>
+          <nav class="team-pager" aria-label="Invitation pages">
+            <span>Page {{ invitationsPage() }} of {{ invitationsTotalPages() }} · {{ invitationsTotal() }} total</span>
+            <div>
+              <button
+                class="btn btn-secondary btn-small"
+                type="button"
+                [disabled]="invitationsPage() <= 1 || loading()"
+                (click)="goInvitations(invitationsPage() - 1)"
+              >
+                Previous
+              </button>
+              <button
+                class="btn btn-secondary btn-small"
+                type="button"
+                [disabled]="invitationsPage() >= invitationsTotalPages() || loading()"
+                (click)="goInvitations(invitationsPage() + 1)"
+              >
+                Next
+              </button>
+            </div>
+          </nav>
+        }
+      </div>
+    </div>
   </section>
 </section>
+
+<dialog #memberDialog class="dialog team-revoke-dialog" aria-labelledby="member-action-title" (close)="onMemberDialogClose()">
+  <h2 id="member-action-title">{{ memberDialogTitle() }}</h2>
+  <p>{{ memberDialogCopy() }}</p>
+  @if (memberDialogError()) {
+    <p class="form-error" role="alert">{{ memberDialogError() }}</p>
+  }
+  <div class="dialog-actions">
+    <button class="btn btn-secondary" type="button" (click)="closeMemberDialog()" [disabled]="memberWorking()">
+      Cancel
+    </button>
+    <button
+      class="btn"
+      type="button"
+      [class.btn-primary]="!memberConfirmDanger()"
+      [class.btn-danger]="memberConfirmDanger()"
+      (click)="confirmMemberAction()"
+      [disabled]="memberWorking()"
+    >
+      {{ memberWorking() ? 'Saving…' : memberDialogConfirm() }}
+    </button>
+  </div>
+</dialog>
 
 <dialog #revokeDialog class="dialog team-revoke-dialog" aria-labelledby="revoke-title" (close)="onDialogClose()">
   <h2 id="revoke-title">Revoke this invitation?</h2>

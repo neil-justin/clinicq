@@ -11,6 +11,16 @@ const now = Date.now();
 const future = new Date(now + 3 * 86_400_000).toISOString();
 const past = new Date(now - 2 * 86_400_000).toISOString();
 
+function account(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'acct-1',
+    email: 'admin@clinic.example',
+    role: 'admin',
+    deactivatedAtUtc: null,
+    ...overrides,
+  };
+}
+
 function invitation(overrides: Record<string, unknown> = {}) {
   return {
     id: 'inv-1',
@@ -20,6 +30,10 @@ function invitation(overrides: Record<string, unknown> = {}) {
     expiresAtUtc: future,
     ...overrides,
   };
+}
+
+function page<T>(items: T[], total = items.length, pageNumber = 1, pageSize = 10) {
+  return { items, page: pageNumber, pageSize, total };
 }
 
 describe('Team page', () => {
@@ -53,38 +67,108 @@ describe('Team page', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 
-  it('renders pending invitations and the expired summary', async () => {
+  function expectAccounts(pageNumber = 1) {
+    const request = http.expectOne(
+      (req) =>
+        req.url === '/v1/staff/accounts' &&
+        req.params.get('page') === String(pageNumber) &&
+        req.params.get('pageSize') === '10',
+    );
+    return request;
+  }
+
+  function expectInvitations(pageNumber = 1) {
+    const request = http.expectOne(
+      (req) =>
+        req.url === '/v1/staff/invitations' &&
+        req.params.get('page') === String(pageNumber) &&
+        req.params.get('pageSize') === '10',
+    );
+    return request;
+  }
+
+  function flushLists(
+    accounts: ReturnType<typeof account>[] = [],
+    invitations: ReturnType<typeof invitation>[] = [],
+    accountsTotal = accounts.length,
+    invitationsTotal = invitations.length,
+  ) {
+    expectAccounts().flush(page(accounts, accountsTotal));
+    expectInvitations().flush(page(invitations, invitationsTotal));
+  }
+
+  async function openMenu(element: HTMLElement, email: string) {
+    const trigger = element.querySelector<HTMLButtonElement>(
+      `[aria-label="Actions for ${email}"]`,
+    )!;
+    trigger.click();
+    await Promise.resolve();
+    return [...document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-item')];
+  }
+
+  it('renders paginated members with role and deactivated status', async () => {
     const { fixture, element } = await render();
-    http.expectOne('/v1/staff/invitations').flush([
-      invitation(),
-      invitation({
-        id: 'inv-2',
-        email: 'joy.cruz@clinic.example',
-        role: 'admin',
-        expiresAtUtc: past,
-      }),
-    ]);
+    flushLists(
+      [
+        account(),
+        account({ id: 'acct-2', email: 'joy.cruz@clinic.example', role: 'staff', deactivatedAtUtc: past }),
+      ],
+      [invitation()],
+    );
     fixture.detectChanges();
 
+    expect(element.textContent).toContain('admin@clinic.example');
+    expect(element.textContent).toContain('Deactivated');
+    expect(element.querySelector('.team-account-row--off')?.textContent).toContain('joy.cruz@clinic.example');
+    expect(element.querySelector('#team-tab-members')?.getAttribute('aria-selected')).toBe('true');
+    expect(element.textContent).toContain('Page 1 of 1 · 2 total');
+
+    element.querySelector<HTMLButtonElement>('#team-tab-invitations')!.click();
+    fixture.detectChanges();
     expect(element.textContent).toContain('ana.lim@clinic.example');
-    expect(element.textContent).toContain('Admin');
-    expect(element.textContent).toContain('Expired 2 days ago');
-    expect(element.textContent).toContain('1 current · 1 expired');
-    expect(element.querySelector('.team-count')?.textContent?.trim()).toBe('2');
+    expect(element.textContent).toContain('Page 1 of 1 · 1 total');
+  });
+
+  it('loads the next page of members', async () => {
+    const { fixture, element } = await render();
+    expectAccounts(1).flush(
+      page([account()], 12),
+    );
+    expectInvitations(1).flush(page([], 0));
+    fixture.detectChanges();
+
+    const next = [...element.querySelectorAll<HTMLButtonElement>('.team-pager button')].find(
+      (button) => button.textContent?.trim() === 'Next',
+    )!;
+    expect(next.disabled).toBe(false);
+    next.click();
+    fixture.detectChanges();
+    expectAccounts(2).flush(
+      page([account({ id: 'acct-12', email: 'zoe@clinic.example', role: 'staff' })], 12, 2),
+    );
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('zoe@clinic.example');
+    expect(element.textContent).toContain('Page 2 of 2 · 12 total');
   });
 
   it('shows the empty state when there are no pending invitations', async () => {
     const { fixture, element } = await render();
-    http.expectOne('/v1/staff/invitations').flush([]);
+    flushLists([account()], []);
+    fixture.detectChanges();
+
+    element.querySelector<HTMLButtonElement>('#team-tab-invitations')!.click();
     fixture.detectChanges();
 
     expect(element.textContent).toContain('No pending invitations');
-    expect(element.querySelector('.team-row')).toBeNull();
+    expect(element.querySelector('.team-invite-row')).toBeNull();
   });
 
   it('validates the invite form before sending', async () => {
     const { fixture, element } = await render();
-    http.expectOne('/v1/staff/invitations').flush([]);
+    flushLists([account()], []);
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('#team-tab-invitations')!.click();
     fixture.detectChanges();
     const input = element.querySelector<HTMLInputElement>('#team-email')!;
     input.value = 'not-an-email';
@@ -98,7 +182,9 @@ describe('Team page', () => {
 
   it('sends an invite and adds the row with confirmation', async () => {
     const { fixture, element } = await render();
-    http.expectOne('/v1/staff/invitations').flush([]);
+    flushLists([account()], []);
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('#team-tab-invitations')!.click();
     fixture.detectChanges();
     const input = element.querySelector<HTMLInputElement>('#team-email')!;
     input.value = 'new.admin@clinic.example';
@@ -107,7 +193,9 @@ describe('Team page', () => {
     adminRadio.click();
     fixture.detectChanges();
     element.querySelector('form')?.dispatchEvent(new Event('submit'));
-    const request = http.expectOne('/v1/staff/invitations');
+    const request = http.expectOne(
+      (req) => req.url === '/v1/staff/invitations' && req.method === 'POST',
+    );
     expect(request.request.body).toEqual({
       email: 'new.admin@clinic.example',
       role: 'admin',
@@ -120,25 +208,28 @@ describe('Team page', () => {
     request.flush(created, { status: 201, statusText: 'Created' });
     fixture.detectChanges();
 
-    expect(element.textContent).toContain(
-      'Invitation sent to new.admin@clinic.example.',
-    );
+    expect(element.textContent).toContain('Invitation sent to new.admin@clinic.example.');
     expect(element.textContent).toContain('new.admin@clinic.example');
     expect(element.querySelector<HTMLInputElement>('#team-email')?.value).toBe('');
+    expect(element.textContent).toContain('Page 1 of 1 · 1 total');
   });
 
   it('shows conflict copy when an invite email already has an account', async () => {
     const { fixture, element } = await render();
-    http.expectOne('/v1/staff/invitations').flush([]);
+    flushLists([account()], []);
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('#team-tab-invitations')!.click();
     fixture.detectChanges();
     const input = element.querySelector<HTMLInputElement>('#team-email')!;
     input.value = 'taken@clinic.example';
     input.dispatchEvent(new Event('input'));
     element.querySelector('form')?.dispatchEvent(new Event('submit'));
-    http.expectOne('/v1/staff/invitations').flush(
-      { type: 'about:blank', title: 'taken', status: 409, code: 'email_taken' },
-      { status: 409, statusText: 'Conflict' },
-    );
+    http
+      .expectOne((req) => req.url === '/v1/staff/invitations' && req.method === 'POST')
+      .flush(
+        { type: 'about:blank', title: 'taken', status: 409, code: 'email_taken' },
+        { status: 409, statusText: 'Conflict' },
+      );
     fixture.detectChanges();
 
     expect(element.querySelector('[role="alert"]')?.textContent).toContain(
@@ -148,21 +239,76 @@ describe('Team page', () => {
 
   it('revokes an invitation after confirmation and updates the list', async () => {
     const { fixture, element } = await render();
-    http.expectOne('/v1/staff/invitations').flush([invitation()]);
+    flushLists([account()], [invitation()]);
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('#team-tab-invitations')!.click();
     fixture.detectChanges();
     element.querySelector<HTMLButtonElement>('.team-revoke')!.click();
     fixture.detectChanges();
     expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled();
-    const revoke = element.querySelector<HTMLButtonElement>('dialog .btn-danger')!;
+    const revoke = element.querySelector<HTMLButtonElement>('.team-revoke-dialog .btn-danger')!;
     revoke.click();
     const request = http.expectOne('/v1/staff/invitations/inv-1');
     expect(request.request.method).toBe('DELETE');
     request.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
 
-    expect(element.querySelector('.team-row')).toBeNull();
+    expect(element.querySelector('.team-invite-row')).toBeNull();
     expect(element.textContent).toContain('Invitation for ana.lim@clinic.example revoked.');
     expect(element.textContent).toContain('No pending invitations');
+  });
+
+  it('changes a member role after confirmation and disables other actions while busy', async () => {
+    const { fixture, element } = await render();
+    flushLists([
+      account(),
+      account({ id: 'acct-2', email: 'ana.lim@clinic.example', role: 'staff' }),
+    ]);
+    fixture.detectChanges();
+
+    const menuItems = await openMenu(element, 'ana.lim@clinic.example');
+    menuItems.find((item) => item.textContent?.trim() === 'Make admin')!.click();
+    fixture.detectChanges();
+    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled();
+    const confirm = [...element.querySelectorAll<HTMLButtonElement>('dialog[open] button, dialog .btn-primary')].find(
+      (button) => button.textContent?.includes('Make admin'),
+    )!;
+    confirm.click();
+    fixture.detectChanges();
+
+    const trigers = [...element.querySelectorAll<HTMLButtonElement>('.team-kebab')];
+    expect(trigers.every((button) => button.disabled)).toBe(true);
+    const patch = http.expectOne((req) => req.url === '/v1/staff/accounts/acct-2' && req.method === 'PATCH');
+    expect(patch.request.body).toEqual({ role: 'admin', active: null });
+    patch.flush(account({ id: 'acct-2', email: 'ana.lim@clinic.example', role: 'admin' }));
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('ana.lim@clinic.example is now admin.');
+    expect(element.textContent).toContain('Admin');
+    expect(trigers.some((button) => button.disabled)).toBe(false);
+  });
+
+  it('shows the last-admin error in the confirmation dialog', async () => {
+    const { fixture, element } = await render();
+    flushLists([account()]);
+    fixture.detectChanges();
+
+    const menuItems = await openMenu(element, 'admin@clinic.example');
+    menuItems.find((item) => item.textContent?.trim() === 'Deactivate account')!.click();
+    fixture.detectChanges();
+    const confirm = element.querySelector<HTMLButtonElement>('.team-revoke-dialog .btn-danger')!;
+    confirm.click();
+    const patch = http.expectOne((req) => req.url === '/v1/staff/accounts/acct-1' && req.method === 'PATCH');
+    expect(patch.request.body).toEqual({ role: null, active: false });
+    patch.flush(
+      { type: 'about:blank', title: 'last admin', status: 409, code: 'last_admin' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    fixture.detectChanges();
+
+    expect(element.querySelector('.team-revoke-dialog .form-error')?.textContent).toContain(
+      'At least one active admin account is required.',
+    );
   });
 
   it('formats expiry relative to now', () => {

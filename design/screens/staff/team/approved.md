@@ -1,6 +1,7 @@
 # Approved screen: staff/team
 
-- Option: A2 · Invite first (refined after critique)
-- Approved by: owner chat feedback
+- Option: B · Left sub-tabs (Members / Invitations), refined after owner review
+- Approved by: owner chat ("next" after left sub-tabs, member list, kebab menu, and pager revisions)
 - Date: 2027-01-02
-- Notes: single-column pending invitations page; role hint, expiry-only row meta; revoke confirmation dialog; mobile hamburger nav.
+- Mockup: ui-review/staff-designs/team-members-b-left-subtabs.html
+- Notes: flat left rail with plain counts; Members list with role/status pills and kebab actions (role, sign out sessions, deactivate/reactivate); deactivated rows tinted and placed last; Invitations tab with invite form and pending list; both tabs paginate 10 per page; white content card; inline notices/errors; confirmation dialogs; all actions disabled while one runs; mobile tabs collapse horizontally.
