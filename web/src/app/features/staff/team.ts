@@ -173,6 +173,18 @@ export class Team implements OnInit {
     this.activeTab.set(tab);
   }
 
+  onTabKeydown(event: KeyboardEvent, tab: TeamTab): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next: TeamTab = tab === 'members' ? 'invitations' : 'members';
+    this.selectTab(next);
+    document.getElementById(`team-tab-${next}`)?.focus();
+  }
+
+  preventCloseWhileBusy(event: Event, busy: boolean): void {
+    if (busy) event.preventDefault();
+  }
+
   isDeactivated(account: StaffAccountResponse): boolean {
     return Boolean(account.deactivatedAtUtc);
   }
@@ -192,7 +204,7 @@ export class Team implements OnInit {
         next: (result) => {
           const total = Number(result.total);
           const pages = Math.max(1, Math.ceil(total / this.pageSize));
-          if (page > pages && total > 0) {
+          if (page > pages) {
             this.membersPage.set(pages);
             this.loadMembers(pages);
             return;
@@ -260,9 +272,13 @@ export class Team implements OnInit {
         this.memberDialog?.nativeElement.close();
         this.memberTarget.set(null);
         if (updated) {
-          this.members.update((items) =>
-            items.map((item) => (item.id === updated.id ? updated : item)),
-          );
+          if (action === 'active') {
+            this.loadMembers();
+          } else {
+            this.members.update((items) =>
+              items.map((item) => (item.id === updated.id ? updated : item)),
+            );
+          }
           this.memberSuccess.set(
             action === 'role'
               ? `${updated.email} is now ${updated.role}.`
@@ -293,7 +309,7 @@ export class Team implements OnInit {
         next: (result) => {
           const total = Number(result.total);
           const pages = Math.max(1, Math.ceil(total / this.pageSize));
-          if (page > pages && total > 0) {
+          if (page > pages) {
             this.invitationsPage.set(pages);
             this.loadInvitations(pages);
             return;
@@ -336,6 +352,8 @@ export class Team implements OnInit {
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
         next: (invitation) => {
+          this.listError.set(null);
+          this.unavailable.set(false);
           if (this.invitationsPage() === 1) {
             this.invitations.update((items) => [invitation, ...items].slice(0, this.pageSize));
             this.invitationsTotal.update((total) => Number(total) + 1);
@@ -417,11 +435,7 @@ export class Team implements OnInit {
           this.invitationsTotal.update((total) => Math.max(0, Number(total) - 1));
           this.revokeDialog?.nativeElement.close();
           this.successMessage.set(`Invitation for ${target.email} revoked.`);
-          if (this.invitations().length === 0 && this.invitationsPage() > 1) {
-            const previous = this.invitationsPage() - 1;
-            this.invitationsPage.set(previous);
-            this.loadInvitations(previous);
-          }
+          this.loadInvitations(this.invitationsPage());
         },
         error: (error: unknown) => {
           const apiError = toApiError(error);

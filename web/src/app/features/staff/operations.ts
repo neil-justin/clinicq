@@ -62,6 +62,16 @@ export class Operations implements OnInit {
     this.actionError.set(null);
   }
 
+  onTabKeydown(event: KeyboardEvent, tab: QueueTab): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const order: QueueTab[] = ['archive', 'dead', 'webhook', 'intents'];
+    const step = event.key === 'ArrowRight' ? 1 : order.length - 1;
+    const next = order[(order.indexOf(tab) + step) % order.length];
+    this.selectTab(next);
+    document.getElementById(`ops-tab-${next}`)?.focus();
+  }
+
   load(): void {
     this.loading.set(true);
     this.error.set(null);

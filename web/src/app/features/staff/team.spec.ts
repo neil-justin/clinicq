@@ -252,6 +252,8 @@ describe('Team page', () => {
     expect(request.request.method).toBe('DELETE');
     request.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
+    expectInvitations(1).flush(page([], 0));
+    fixture.detectChanges();
 
     expect(element.querySelector('.team-invite-row')).toBeNull();
     expect(element.textContent).toContain('Invitation for ana.lim@clinic.example revoked.');
@@ -309,6 +311,55 @@ describe('Team page', () => {
     expect(element.querySelector('.team-revoke-dialog .form-error')?.textContent).toContain(
       'At least one active admin account is required.',
     );
+  });
+
+  it('loads the next page of invitations', async () => {
+    const { fixture, element } = await render();
+    expectAccounts().flush(page([account()]));
+    expectInvitations().flush(page([invitation()], 12));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('#team-tab-invitations')!.click();
+    fixture.detectChanges();
+    const next = [...element.querySelectorAll<HTMLButtonElement>('#team-panel-invitations .team-pager button')].find(
+      (button) => button.textContent?.trim() === 'Next',
+    )!;
+    next.click();
+    fixture.detectChanges();
+    expectInvitations(2).flush(
+      page([invitation({ id: 'inv-12', email: 'zoe@clinic.example' })], 12, 2),
+    );
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('zoe@clinic.example');
+    expect(element.textContent).toContain('Page 2 of 2 · 12 total');
+  });
+
+  it('reloads members after deactivation so deactivated rows move last', async () => {
+    const { fixture, element } = await render();
+    flushLists([
+      account({ id: 'z-acct', email: 'zoe@clinic.example', role: 'staff' }),
+      account(),
+    ]);
+    fixture.detectChanges();
+    const menuItems = await openMenu(element, 'zoe@clinic.example');
+    menuItems.find((item) => item.textContent?.trim() === 'Deactivate account')!.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.team-revoke-dialog .btn-danger')!.click();
+    http
+      .expectOne((req) => req.url === '/v1/staff/accounts/z-acct' && req.method === 'PATCH')
+      .flush(account({ id: 'z-acct', email: 'zoe@clinic.example', role: 'staff', deactivatedAtUtc: past }));
+    fixture.detectChanges();
+    expectAccounts(1).flush(
+      page([
+        account(),
+        account({ id: 'z-acct', email: 'zoe@clinic.example', role: 'staff', deactivatedAtUtc: past }),
+      ]),
+    );
+    fixture.detectChanges();
+
+    const rows = [...element.querySelectorAll('.team-account-row')];
+    expect(rows.at(-1)?.textContent).toContain('zoe@clinic.example');
+    expect(element.textContent).toContain('zoe@clinic.example deactivated.');
   });
 
   it('formats expiry relative to now', () => {

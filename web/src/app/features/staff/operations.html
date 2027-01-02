@@ -8,16 +8,16 @@
 
   <section class="operations-shell">
     <div class="ops-tabs" role="tablist" aria-label="Operations queues">
-      <button type="button" role="tab" id="ops-tab-archive" aria-controls="ops-panel-archive" [attr.aria-selected]="activeTab() === 'archive'" (click)="selectTab('archive')">
+      <button type="button" role="tab" id="ops-tab-archive" [attr.aria-selected]="activeTab() === 'archive'" [attr.tabindex]="activeTab() === 'archive' ? 0 : -1" (click)="selectTab('archive')" (keydown)="onTabKeydown($event, 'archive')">
         Archive <span class="ops-count">{{ archiveCount() }}</span>
       </button>
-      <button type="button" role="tab" id="ops-tab-dead" aria-controls="ops-panel-dead" [attr.aria-selected]="activeTab() === 'dead'" (click)="selectTab('dead')">
+      <button type="button" role="tab" id="ops-tab-dead" [attr.aria-selected]="activeTab() === 'dead'" [attr.tabindex]="activeTab() === 'dead' ? 0 : -1" (click)="selectTab('dead')" (keydown)="onTabKeydown($event, 'dead')">
         Dead letters <span class="ops-count">{{ deadCount() }}</span>
       </button>
-      <button type="button" role="tab" id="ops-tab-webhook" aria-controls="ops-panel-webhook" [attr.aria-selected]="activeTab() === 'webhook'" (click)="selectTab('webhook')">
+      <button type="button" role="tab" id="ops-tab-webhook" [attr.aria-selected]="activeTab() === 'webhook'" [attr.tabindex]="activeTab() === 'webhook' ? 0 : -1" (click)="selectTab('webhook')" (keydown)="onTabKeydown($event, 'webhook')">
         Webhooks <span class="ops-count">{{ webhookCount() }}</span>
       </button>
-      <button type="button" role="tab" id="ops-tab-intents" aria-controls="ops-panel-intents" [attr.aria-selected]="activeTab() === 'intents'" (click)="selectTab('intents')">
+      <button type="button" role="tab" id="ops-tab-intents" [attr.aria-selected]="activeTab() === 'intents'" [attr.tabindex]="activeTab() === 'intents' ? 0 : -1" (click)="selectTab('intents')" (keydown)="onTabKeydown($event, 'intents')">
         Cancellations <span class="ops-count">{{ intentsCount() }}</span>
       </button>
     </div>

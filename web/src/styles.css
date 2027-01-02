@@ -4124,7 +4124,7 @@ app-loading-skeleton {
 
 .team-invite-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 220px auto;
+  grid-template-columns: minmax(0, 1fr) 160px auto;
   gap: 12px;
   align-items: end;
   padding: 18px 0;
@@ -4209,7 +4209,7 @@ app-loading-skeleton {
 
 .team-send {
   min-height: 52px;
-  padding-inline: 22px;
+  padding-inline: 18px;
 }
 
 .team-account-row {
@@ -4222,7 +4222,7 @@ app-loading-skeleton {
 }
 
 .team-account-row--off {
-  background: #f1f5f8;
+  background: var(--soft);
   margin: 0 -20px;
   padding-left: 20px;
   padding-right: 20px;
@@ -4230,7 +4230,7 @@ app-loading-skeleton {
 }
 
 .team-account-row--off .team-account-id h2 {
-  color: #55656f;
+  color: var(--muted);
 }
 
 .team-account-id {
@@ -4269,9 +4269,9 @@ app-loading-skeleton {
 }
 
 .team-account-id .team-pill--off {
-  color: #3f4f59;
-  background: #e8eef3;
-  border: 1px solid #c9d5de;
+  color: var(--muted);
+  background: var(--paper);
+  border: 1px solid var(--border-strong);
 }
 
 .team-pill--off::before {
@@ -4279,7 +4279,7 @@ app-loading-skeleton {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #7a8b96;
+  background: var(--muted);
 }
 
 .team-account-actions {
@@ -4291,9 +4291,9 @@ app-loading-skeleton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -4328,12 +4328,12 @@ app-loading-skeleton {
   font-weight: 600;
 }
 
-.team-menu .mat-mdc-menu-item .mdc-list-item__primary-text {
+.team-menu .mat-mdc-menu-item .mat-mdc-menu-item-text {
   color: inherit;
   font: inherit;
 }
 
-.team-menu .team-menu-danger .mdc-list-item__primary-text {
+.team-menu .mat-mdc-menu-item.team-menu-danger .mat-mdc-menu-item-text {
   color: var(--error-ink);
 }
 
@@ -4872,7 +4872,7 @@ app-loading-skeleton {
 
 /* Staff operations: left sub-tabs with a white queue panel. */
 .operations-page { max-width: 860px; }
-.operations-head { align-items: center; }
+.operations-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .operations-shell {
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);
