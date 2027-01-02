@@ -18,6 +18,7 @@ import type {
   StaffInvitationResponse,
 } from '../../core/api/generated/models';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 type TeamTab = 'members' | 'invitations';
 type MemberAction = 'role' | 'active' | 'sessions';
@@ -75,7 +76,9 @@ export class Team implements OnInit {
   readonly successMessage = signal<string | null>(null);
 
   readonly members = signal<StaffAccountResponse[]>([]);
-  readonly membersLoading = signal(true);
+  private readonly membersSkeleton = createSkeletonLoading();
+  readonly membersLoading = this.membersSkeleton.loading;
+  readonly membersSkeletonVisible = this.membersSkeleton.visible;
   readonly membersError = signal<string | null>(null);
   readonly membersUnavailable = signal(false);
   readonly membersPage = signal(1);
@@ -89,7 +92,9 @@ export class Team implements OnInit {
   readonly memberWorking = signal(false);
   readonly memberDialogError = signal<string | null>(null);
 
-  readonly loading = signal(true);
+  private readonly invitationsSkeleton = createSkeletonLoading();
+  readonly loading = this.invitationsSkeleton.loading;
+  readonly invitationsSkeletonVisible = this.invitationsSkeleton.visible;
   readonly listError = signal<string | null>(null);
   readonly unavailable = signal(false);
   readonly invitations = signal<StaffInvitationResponse[]>([]);
@@ -194,12 +199,12 @@ export class Team implements OnInit {
   }
 
   loadMembers(page = this.membersPage()): void {
-    this.membersLoading.set(true);
+    this.membersSkeleton.start();
     this.membersError.set(null);
     this.membersUnavailable.set(false);
     this.api
       .listStaffAccounts({ page, pageSize: this.pageSize })
-      .pipe(finalize(() => this.membersLoading.set(false)))
+      .pipe(finalize(() => this.membersSkeleton.stop()))
       .subscribe({
         next: (result) => {
           const total = Number(result.total);
@@ -299,12 +304,12 @@ export class Team implements OnInit {
   }
 
   loadInvitations(page = this.invitationsPage()): void {
-    this.loading.set(true);
+    this.invitationsSkeleton.start();
     this.listError.set(null);
     this.unavailable.set(false);
     this.api
       .listStaffInvitations({ page, pageSize: this.pageSize })
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => this.invitationsSkeleton.stop()))
       .subscribe({
         next: (result) => {
           const total = Number(result.total);

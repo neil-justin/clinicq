@@ -10,6 +10,7 @@ import { isServiceUnavailable } from '../../core/api/service-errors';
 import type { DoctorResponse, WaitlistResponse } from '../../core/api/generated/models';
 import { formatClinicDate } from '../../shared/patient-format';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 interface WaitlistView extends WaitlistResponse {
   doctorName: string;
@@ -32,7 +33,9 @@ export class Waitlist implements OnInit {
     return this.doctors().filter((doctor) => !joined.has(doctor.id));
   });
   readonly selectedDoctor = signal('');
-  readonly loading = signal(true);
+  private readonly skeleton = createSkeletonLoading(() => this.entries().length === 0);
+  readonly loading = this.skeleton.loading;
+  readonly skeletonVisible = this.skeleton.visible;
   readonly error = signal<string | null>(null);
   readonly unavailable = signal(false);
   readonly joining = signal(false);
@@ -47,7 +50,7 @@ export class Waitlist implements OnInit {
   }
 
   load(): void {
-    this.loading.set(true);
+    this.skeleton.start();
     this.error.set(null);
     this.unavailable.set(false);
     forkJoin({
@@ -55,7 +58,7 @@ export class Waitlist implements OnInit {
       waitlist: this.api.listWaitlist({ pageSize: 100 }),
       doctors: this.api.getDoctors(),
     })
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => this.skeleton.stop()))
       .subscribe({
         next: ({ profile, waitlist, doctors }) => {
           this.patientId = profile.id;

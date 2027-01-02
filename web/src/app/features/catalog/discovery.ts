@@ -24,6 +24,7 @@ import {
   toIsoDate,
 } from '../../shared/patient-format';
 import { ServiceUnavailableAlert } from '../../shared/service-unavailable-alert';
+import { createSkeletonLoading } from '../../shared/skeleton-loading';
 
 interface SlotView {
   id: string;
@@ -74,7 +75,9 @@ export class Discovery implements OnInit {
   });
   readonly doctors = signal<DoctorResponse[]>([]);
   readonly slots = signal<SlotView[]>([]);
-  readonly loading = signal(true);
+  private readonly skeleton = createSkeletonLoading();
+  readonly loading = this.skeleton.loading;
+  readonly skeletonVisible = this.skeleton.visible;
   readonly searched = signal(false);
   readonly searchedDate = signal<Date | null>(null);
   readonly error = signal<string | null>(null);
@@ -183,12 +186,12 @@ export class Discovery implements OnInit {
         replaceUrl: true,
       });
     }
-    this.loading.set(true);
+    this.skeleton.start();
     this.error.set(null);
     this.unavailable.set(false);
     this.api
       .searchSlots({ date: iso, ...(doctorId ? { doctorId } : {}), page: this.page(), pageSize: this.pageSize })
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => this.skeleton.stop()))
       .subscribe({
         next: (result) => {
           const doctorById = new Map(this.doctors().map((doctor) => [doctor.id, doctor]));
