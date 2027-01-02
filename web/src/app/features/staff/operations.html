@@ -6,7 +6,7 @@
     </button>
   </header>
 
-  <section class="operations-panel">
+  <section class="operations-shell">
     <div class="ops-tabs" role="tablist" aria-label="Operations queues">
       <button type="button" role="tab" id="ops-tab-archive" aria-controls="ops-panel-archive" [attr.aria-selected]="activeTab() === 'archive'" (click)="selectTab('archive')">
         Archive <span class="ops-count">{{ archiveCount() }}</span>
@@ -22,6 +22,7 @@
       </button>
     </div>
 
+    <div class="operations-content">
     @if (error()) {
       <div class="ops-panel-state">
         @if (unavailable()) {
@@ -169,5 +170,6 @@
         }
       </div>
     }
+    </div>
   </section>
 </section>
