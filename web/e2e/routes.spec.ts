@@ -104,12 +104,7 @@ test('root renders the public landing page', async ({ page }) => {
     page.locator('.landing-hero').getByRole('link', { name: 'Open the live app', exact: true }),
   ).toHaveAttribute('href', '/find-care');
 
-  await page
-    .locator('.landing-nav')
-    .getByRole('link', { name: 'How it works', exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/#why$/);
-  await expect(page.locator('#why')).toBeInViewport();
+  await expect(page.locator('.landing-nav')).toHaveCount(0);
 });
 
 test('authenticated patients reach patient deep links and are sent to forbidden on staff routes', async ({

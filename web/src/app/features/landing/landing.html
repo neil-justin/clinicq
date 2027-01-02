@@ -12,12 +12,6 @@
         </span>
       </a>
 
-      <nav class="landing-nav" aria-label="Landing">
-        <a routerLink="/" fragment="product">Product</a>
-        <a routerLink="/" fragment="why">How it works</a>
-        <a routerLink="/" fragment="stack">Stack</a>
-      </nav>
-
       <div class="landing-header__actions">
         @if (session.isStaff()) {
           <a class="btn btn-primary landing-header__cta" routerLink="/staff/schedule"
