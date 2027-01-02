@@ -3542,7 +3542,7 @@
     "securitySchemes": {
       "Bearer": {
         "type": "http",
-        "description": "Patient or staff token from POST /v1/auth/token.",
+        "description": "Patient, staff, or admin token from POST /v1/auth/token.",
         "scheme": "bearer",
         "bearerFormat": "JWT"
       }

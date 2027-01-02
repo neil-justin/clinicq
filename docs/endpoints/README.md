@@ -2,7 +2,7 @@
 
 OpenAPI ([`docs/openapi/v1.json`](../openapi/v1.json)) owns the contract: method, path, auth scheme, request body, parameters, and responses for **43 operations across 37 paths**.
 
-These pages describe how each endpoint handles a request. They cover ownership, validation, transactions, idempotency, side effects, cache, external calls, and asynchronous follow-up. Access labels reflect endpoint policies: `anon` means no bearer token, `patient` and `staff` mean the named policy, and any signed-in patient or staff member satisfies `Any authenticated`.
+These pages describe how each endpoint handles a request. They cover ownership, validation, transactions, idempotency, side effects, cache, external calls, and asynchronous follow-up. Access labels reflect endpoint capabilities: `anon` means no bearer token; `patient` means `patient.self`; `staff` means `clinic.operations` (staff and admin); `admin` means `staff.manage`; any signed-in patient, staff, or admin satisfies `Any authenticated`.
 
 All `/v1` requests share one HTTP pipeline: correlation id and OpenTelemetry, security headers, JWT authentication where required, a per-caller Redis rate limit (600 per minute by default, anonymous public slot search excluded), a service-wide Redis concurrency lease, and exception-to-problem mapping. When Redis is missing, limits and cache fall back to per-replica memory.
 

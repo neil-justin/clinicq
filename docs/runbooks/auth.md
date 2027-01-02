@@ -53,6 +53,43 @@ Follow these steps in order. All environments send mail through the Mailjet Send
 | `NOTIFICATIONS_EMAIL_FROM_ADDRESS`      | Sender address verified in Mailjet; must match the verified sender.                    |
 | `NOTIFICATIONS_EMAIL_FROM_NAME`         | Display name on the From line, default `Clinicq`.                                      |
 
+## Roles and first admin
+
+Clinicq has three single-role accounts: `patient`, `staff`, and `admin`. Endpoints
+check capabilities: `patient.self` for patient endpoints, `clinic.operations` for staff
+and admin, and `staff.manage` for admin-only staff management. Public signup always
+creates a `patient`.
+
+Create the first `admin` once with the operator script. It prompts for the email and a
+hidden password (12-256 characters), refuses an email that already has an account, and
+inserts a verified admin with no patient profile. It reads the owner connection string
+from `ADMIN_DATABASE_URL`; never pass credentials, email, or password as arguments.
+
+1. Dry run (checks the email is free and prints no account data):
+
+   ```bash
+   export ADMIN_DATABASE_URL='<target owner connection string>'
+   python3 scripts/create_admin.py --environment local
+   ```
+
+2. Apply locally:
+
+   ```bash
+   python3 scripts/create_admin.py --environment local --apply
+   unset ADMIN_DATABASE_URL
+   ```
+
+3. Apply to staging or production only after the target is chosen deliberately; production
+   requires `--confirm-production`:
+
+   ```bash
+   python3 scripts/create_admin.py --environment production --apply --confirm-production
+   ```
+
+Set `ADMIN_PSQL` when `psql` is not on PATH, following the same pattern as `SEED_PSQL`.
+Sign in with the created email after the script reports `"mode": "created"`; the admin
+lands on the staff console. Staff invitations and team management are added separately.
+
 ## Tokens and session renewal
 
 - Passwords are stored with the ASP.NET Core Identity `PasswordHasher` (PBKDF2 with a
