@@ -59,7 +59,7 @@ export class Slots implements OnInit {
   readonly page = signal(1);
   readonly total = signal(0);
   readonly totalPages = signal(1);
-  readonly pageSize = 20;
+  readonly pageSize = 10;
   readonly formatClinicDate = formatClinicDate;
   readonly formatClinicTime = formatClinicTime;
   readonly formatDateOnly = formatDateOnly;

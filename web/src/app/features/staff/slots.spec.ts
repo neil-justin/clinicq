@@ -51,6 +51,7 @@ describe('Staff slots page', () => {
     const { fixture, element } = await render();
     const load = http.expectOne((req) => req.url === '/v1/staff/slots');
     expect(load.request.params.get('page')).toBe('1');
+    expect(load.request.params.get('pageSize')).toBe('10');
     load.flush({ items: [slot('s1', true), slot('s2', false)], page: 1, pageSize: 20, total: 2 });
     fixture.detectChanges();
 
