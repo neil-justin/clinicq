@@ -125,7 +125,11 @@ For each new screen or major screen change, read `PRODUCT.md` and
 2. Self-check all 3 with the Impeccable detector and browser screenshots, fix
    findings, then present them. Do not ask for critique feedback or run an
    interactive critique questionnaire on the mockups.
-3. The owner picks one option. Implement that option with real API data.
+3. The owner picks one option. Record the pick in
+   `design/screens/<slice>/<screen>/approved.md`, then implement that option with
+   real API data. The `.opencode` plugin blocks writes to
+   `web/src/app/features/**` without that approval file; existing pre-gate screens
+   are listed in `design/screens/legacy.txt`.
 4. After implementation, run one Impeccable audit/detector pass on the real live
    page (desktop + mobile browser evidence, axe/accessibility, changed UI files),
    fix findings, and report checks. Do not loop on design feedback.

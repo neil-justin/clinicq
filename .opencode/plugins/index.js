@@ -8,11 +8,63 @@ const blockedWrites = [
   /(^|\/)(?:\.aws|\.ssh|\.config\/gcloud|\.azure|\.kube|\.gnupg)(\/|$)/i,
 ];
 
-function block(tool, args) {
+const FEATURE_PREFIX = "web/src/app/features/";
+
+function uiScreenKey(relativePath) {
+  const rest = relativePath.slice(FEATURE_PREFIX.length);
+  const parts = rest.split("/");
+  if (parts.length < 2) return null;
+  const slice = parts[0];
+  const name = parts[parts.length - 1];
+  if (name.endsWith(".routes.ts")) return slice;
+  let base = name;
+  for (const suffix of [".spec.ts", ".ts", ".html", ".css", ".scss"]) {
+    if (base.endsWith(suffix)) {
+      base = base.slice(0, -suffix.length);
+      break;
+    }
+  }
+  return base.endsWith(".routes") ? slice : `${slice}/${base}`;
+}
+
+function readLines(file) {
+  try {
+    return fs
+      .readFileSync(file, "utf8")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith("#"));
+  } catch {
+    return [];
+  }
+}
+
+function hasUiApproval(directory, file) {
+  const resolved = path.isAbsolute(file) ? file : path.resolve(directory, file);
+  const relative = path.relative(directory, resolved).split(path.sep).join("/");
+  if (!relative.startsWith(FEATURE_PREFIX)) return true;
+  const key = uiScreenKey(relative);
+  if (!key) return true;
+  const legacy = readLines(path.join(directory, "design", "screens", "legacy.txt"));
+  if (legacy.includes(key)) return true;
+  return fs.existsSync(path.join(directory, "design", "screens", key, "approved.md"));
+}
+
+function block(tool, args, directory) {
   if (tool === "write" || tool === "edit" || tool === "patch") {
     const file = args?.filePath ?? args?.path ?? "";
-    if (typeof file === "string" && blockedWrites.some((re) => re.test(file))) {
+    if (typeof file !== "string" || !file) return;
+    if (blockedWrites.some((re) => re.test(file))) {
       throw new Error(`Blocked by clinic guardrails (protected config file): ${file}`);
+    }
+    if (!hasUiApproval(directory, file)) {
+      const resolved = path.isAbsolute(file) ? file : path.resolve(directory, file);
+      const relative = path.relative(directory, resolved).split(path.sep).join("/");
+      const key = uiScreenKey(relative);
+      throw new Error(
+        `Blocked by clinic guardrails (UI mockup gate): ${relative}. ` +
+          `Create 3 mockups, get owner approval, then add design/screens/${key}/approved.md before editing feature UI.`,
+      );
     }
   }
 }
@@ -57,7 +109,7 @@ const plugin = {
       const args = event?.input ?? {};
       const directory = ctx.directory ?? ctx.location?.directory ?? process.cwd();
       audit(directory, tool, args, event?.sessionID, event?.agent);
-      block(tool, args);
+      block(tool, args, directory);
     });
   },
 
@@ -67,7 +119,7 @@ const plugin = {
         const tool = input?.tool ?? "";
         const args = output?.args ?? {};
         audit(directory ?? process.cwd(), tool, args, input?.sessionID, "v1");
-        block(tool, args);
+        block(tool, args, directory ?? process.cwd());
       },
     };
   },
