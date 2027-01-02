@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 
 const blockedWrites = [
   /(^|\/)(?:\.env(?:\.[^/]*)?|\.neon|\.opencode|secrets)(\/|$)/i,
@@ -27,15 +28,15 @@ function uiScreenKey(relativePath) {
   return base.endsWith(".routes") ? slice : `${slice}/${base}`;
 }
 
-function readLines(file) {
+function isTracked(directory, relativePath) {
   try {
-    return fs
-      .readFileSync(file, "utf8")
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith("#"));
+    execFileSync("git", ["ls-files", "--error-unmatch", "--", relativePath], {
+      cwd: directory,
+      stdio: "ignore",
+    });
+    return true;
   } catch {
-    return [];
+    return false;
   }
 }
 
@@ -45,8 +46,7 @@ function hasUiApproval(directory, file) {
   if (!relative.startsWith(FEATURE_PREFIX)) return true;
   const key = uiScreenKey(relative);
   if (!key) return true;
-  const legacy = readLines(path.join(directory, "design", "screens", "legacy.txt"));
-  if (legacy.includes(key)) return true;
+  if (isTracked(directory, relative)) return true;
   return fs.existsSync(path.join(directory, "design", "screens", key, "approved.md"));
 }
 
