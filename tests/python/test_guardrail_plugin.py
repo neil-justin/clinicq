@@ -37,10 +37,10 @@ try {
         self.assertTrue(self.run_plugin_check("web/src/app/features/staff/team.html")["allowed"])
 
     def test_new_screen_is_blocked_without_approval_marker(self):
-        result = self.run_plugin_check("web/src/app/features/staff/schedule.ts")
+        result = self.run_plugin_check("web/src/app/features/staff/unapproved-screen.ts")
         self.assertFalse(result["allowed"])
         self.assertIn("UI mockup gate", result["message"])
-        self.assertIn("design/screens/staff/schedule/approved.md", result["message"])
+        self.assertIn("design/screens/staff/unapproved-screen/approved.md", result["message"])
         self.assertTrue((ROOT / "design/screens/staff/team/approved.md").is_file())
 
     def test_protected_config_writes_stay_blocked(self):
