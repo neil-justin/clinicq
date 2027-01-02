@@ -11,4 +11,5 @@ export interface StaffAccountResponse {
   role: string;
   /** @nullable */
   deactivatedAtUtc: string | null;
+  isCurrentUser?: boolean;
 }

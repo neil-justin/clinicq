@@ -37,20 +37,27 @@ internal static class StaffAccountEndpoints
 
     private static async Task<IResult> ListAsync(
         HttpRequest request,
+        ClaimsPrincipal user,
         ClinicReadDbContext db,
         CancellationToken ct)
     {
         if (!TryParsePagination(request, out var page, out var pageSize, 10))
             return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        Guid? currentUserId = Guid.TryParse(user.FindFirst("sub")?.Value, out var actorId) ? actorId : null;
         var query = db.Users.AsNoTracking()
-            .Where(user => user.Role == ClinicAuth.StaffRole || user.Role == ClinicAuth.AdminRole);
+            .Where(candidate => candidate.Role == ClinicAuth.StaffRole || candidate.Role == ClinicAuth.AdminRole);
         var total = await query.CountAsync(ct).WaitAsync(ct);
         var accounts = await query
-            .OrderBy(user => user.DeactivatedAtUtc != null)
-            .ThenBy(user => user.Email)
+            .OrderBy(candidate => candidate.DeactivatedAtUtc != null)
+            .ThenBy(candidate => candidate.Email)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(user => new StaffAccountResponse(user.Id, user.Email, user.Role, user.DeactivatedAtUtc))
+            .Select(candidate => new StaffAccountResponse(
+                candidate.Id,
+                candidate.Email,
+                candidate.Role,
+                candidate.DeactivatedAtUtc,
+                candidate.Id == currentUserId))
             .ToListAsync(ct)
             .WaitAsync(ct);
         return Results.Json(new PagedResponse<StaffAccountResponse>(accounts, page, pageSize, total), JsonOptions);
@@ -92,6 +99,7 @@ internal static class StaffAccountEndpoints
         if (account is null)
             return Problem(404, "staff_account_not_found", "No staff or admin account with that id.");
 
+        Guid? actorId = Guid.TryParse(user.FindFirst("sub")?.Value, out var callerId) ? callerId : null;
         var previousRole = account.Role;
         var nextRole = requestedRole ?? account.Role;
         var wasActive = account.DeactivatedAtUtc is null;
@@ -106,9 +114,11 @@ internal static class StaffAccountEndpoints
             if (activeAdmins <= 1)
                 return Problem(409, "last_admin", "At least one active admin account is required.");
         }
+        if (actorId == account.Id && (nextRole != previousRole || !nextActive))
+            return Problem(409, "self_account_change", "You cannot demote or deactivate your own account.");
 
         if (nextRole == previousRole && nextActive == wasActive)
-            return Results.Json(Response(account), JsonOptions);
+            return Results.Json(Response(account, account.Id == actorId), JsonOptions);
 
         var now = clinicTime.UtcNow;
         DateTime? nextDeactivatedAtUtc = nextActive ? null : (account.DeactivatedAtUtc ?? now);
@@ -124,7 +134,7 @@ internal static class StaffAccountEndpoints
             new { role = nextRole, active = nextActive, previousRole });
         await db.SaveChangesAsync(ct).WaitAsync(ct);
         return Results.Json(
-            new StaffAccountResponse(account.Id, account.Email, nextRole, nextDeactivatedAtUtc),
+            new StaffAccountResponse(account.Id, account.Email, nextRole, nextDeactivatedAtUtc, account.Id == actorId),
             JsonOptions);
     }
 
@@ -154,6 +164,6 @@ internal static class StaffAccountEndpoints
         return Results.NoContent();
     }
 
-    private static StaffAccountResponse Response(ClinicUser account) =>
-        new(account.Id, account.Email, account.Role, account.DeactivatedAtUtc);
+    private static StaffAccountResponse Response(ClinicUser account, bool isCurrentUser) =>
+        new(account.Id, account.Email, account.Role, account.DeactivatedAtUtc, isCurrentUser);
 }
