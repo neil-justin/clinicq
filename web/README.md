@@ -46,7 +46,8 @@ disabled; password, signup, verification, reset and refresh flows use the local 
 ## Staging Worker
 
 Pull requests run the local verify suite only. Pushes to `main` deploy the static app and BFF
-to `web-staging` first, smoke it, then deploy `web` for production. Both Workers share this
+to `web-staging` and smoke it; production is a separate manual dispatch of the verified
+commit SHA (`gh workflow run web.yml -f sha=<sha>`). Both Workers share this
 `wrangler.jsonc`; the staging job overrides the name with `--name web-staging` and sets
 `API_ORIGIN` to the staging Render API plus `PREWARM_API=1`. On staging, `/bff/session`
 starts a background `/health/ready` check so the sleeping Render API begins booting while
@@ -108,9 +109,10 @@ failures.
 
 ## Cloudflare Workers Static Assets and Sentry
 
-`.github/workflows/web.yml` verifies PRs and pushes, then deploys `main` to the `web`
-Worker (Workers Static Assets plus the BFF entry point, configured in `wrangler.jsonc`)
-and uploads source maps to Sentry before deleting the `.map` files from the deploy.
+`.github/workflows/web.yml` verifies PRs and pushes, deploys `main` to the `web-staging`
+Worker, and deploys the production `web` Worker (Workers Static Assets plus the BFF entry
+point, configured in `wrangler.jsonc`) only on manual dispatch. Production uploads source
+maps to Sentry before deleting the `.map` files from the deploy.
 `_headers` is served natively by Workers Static Assets; SPA deep-link fallback comes from
 `assets.not_found_handling: "single-page-application"` in `wrangler.jsonc`.
 
