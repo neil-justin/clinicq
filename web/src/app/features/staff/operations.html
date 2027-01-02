@@ -1,8 +1,8 @@
 <section class="team-page operations-page" aria-labelledby="operations-heading">
   <header class="page-head operations-head">
     <h1 id="operations-heading">Operations</h1>
-    <button class="btn btn-secondary btn-small" type="button" (click)="startArchive()" [disabled]="busyAny()">
-      {{ busy() ? 'Starting…' : 'Start archive' }}
+    <button class="btn btn-secondary btn-small" type="button" (click)="openStartArchive()" [disabled]="archiveDisabled()">
+      {{ archiveActive() ? 'Archive running' : busy() ? 'Starting…' : 'Start archive' }}
     </button>
   </header>
 
@@ -23,6 +23,9 @@
     </div>
 
     <div class="operations-content">
+    @if (notice()) {
+      <p class="ops-notice" role="status">{{ notice() }}</p>
+    }
     @if (error()) {
       <div class="ops-panel-state">
         @if (unavailable()) {
@@ -112,7 +115,7 @@
                   }
                 </div>
                 <div class="ops-row-side">
-                  <button class="btn btn-secondary btn-small" type="button" (click)="replayOutbox(letter)" [disabled]="busyAny()">
+                  <button class="btn btn-secondary btn-small" type="button" (click)="openReplayOutbox(letter)" [disabled]="busyAny()">
                     {{ busyId() === letter.id ? 'Replaying…' : 'Replay' }}
                   </button>
                 </div>
@@ -136,7 +139,7 @@
                   }
                 </div>
                 <div class="ops-row-side">
-                  <button class="btn btn-secondary btn-small" type="button" (click)="replayWebhook(letter)" [disabled]="busyAny()">
+                  <button class="btn btn-secondary btn-small" type="button" (click)="openReplayWebhook(letter)" [disabled]="busyAny()">
                     {{ busyId() === letter.id ? 'Replaying…' : 'Replay' }}
                   </button>
                 </div>
@@ -160,7 +163,7 @@
                   }
                 </div>
                 <div class="ops-row-side">
-                  <button class="btn btn-secondary btn-small" type="button" (click)="replayIntent(intent)" [disabled]="busyAny()">
+                  <button class="btn btn-secondary btn-small" type="button" (click)="openReplayIntent(intent)" [disabled]="busyAny()">
                     {{ busyId() === intent.id ? 'Replaying…' : 'Replay' }}
                   </button>
                 </div>
@@ -173,3 +176,21 @@
     </div>
   </section>
 </section>
+
+<dialog #confirmDialog class="dialog team-revoke-dialog" aria-labelledby="ops-confirm-title" (cancel)="preventCloseWhileBusy($event)" (close)="onConfirmClose()">
+  <h2 id="ops-confirm-title">{{ pending()?.title }}</h2>
+  @if (pending(); as item) {
+    <p>{{ item.copy }}</p>
+    @if (dialogError()) {
+      <p class="form-error" role="alert">{{ dialogError() }}</p>
+    }
+    <div class="dialog-actions">
+      <button class="btn btn-secondary" type="button" (click)="cancelConfirm()" [disabled]="busyAny()">
+        Cancel
+      </button>
+      <button class="btn btn-danger" type="button" (click)="confirmPending()" [disabled]="busyAny()">
+        {{ busyAny() ? 'Working…' : item.confirmLabel }}
+      </button>
+    </div>
+  }
+</dialog>

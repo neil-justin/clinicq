@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -40,6 +40,8 @@ export class Slots implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ClinicApi);
 
+  @ViewChild('removeDialog') removeDialog?: ElementRef<HTMLDialogElement>;
+
   readonly minDate = clinicToday();
   readonly maxDate = addDays(clinicToday(), 60);
   readonly times = SLOT_TIMES;
@@ -53,6 +55,9 @@ export class Slots implements OnInit {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly removingId = signal<string | null>(null);
+  readonly removeTarget = signal<SlotListItemResponse | null>(null);
+  readonly removeError = signal<string | null>(null);
+  readonly busyAny = computed(() => this.saving() || this.removingId() !== null);
   readonly submitted = signal(false);
   readonly error = signal<string | null>(null);
   readonly unavailable = signal(false);
@@ -128,15 +133,39 @@ export class Slots implements OnInit {
       });
   }
 
-  remove(slot: SlotListItemResponse): void {
+  openRemove(slot: SlotListItemResponse): void {
+    if (this.busyAny()) return;
+    this.removeTarget.set(slot);
+    this.removeError.set(null);
+    this.removeDialog?.nativeElement.showModal();
+  }
+
+  cancelRemove(): void {
     if (this.removingId()) return;
+    this.removeDialog?.nativeElement.close();
+  }
+
+  onRemoveDialogClose(): void {
+    this.removeTarget.set(null);
+    this.removeError.set(null);
+  }
+
+  preventCloseWhileBusy(event: Event): void {
+    if (this.removingId()) event.preventDefault();
+  }
+
+  confirmRemove(): void {
+    const slot = this.removeTarget();
+    if (!slot || this.busyAny()) return;
     this.removingId.set(slot.id);
-    this.error.set(null);
+    this.removeError.set(null);
     this.api
       .deleteSlot(slot.id)
       .pipe(finalize(() => this.removingId.set(null)))
       .subscribe({
         next: () => {
+          this.removeDialog?.nativeElement.close();
+          this.removeTarget.set(null);
           if (this.slots().length === 1 && this.page() > 1) {
             this.page.update((page) => page - 1);
           }
@@ -144,7 +173,7 @@ export class Slots implements OnInit {
         },
         error: (error: unknown) => {
           const apiError = toApiError(error);
-          this.error.set(
+          this.removeError.set(
             apiError.code === 'slot_booked'
               ? 'Booked slots cannot be removed.'
               : 'Could not remove the slot. Try again.',

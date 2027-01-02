@@ -86,6 +86,9 @@
                   <span class="pill" [class.team-role-admin]="account.role === 'admin'">
                     {{ account.role === 'admin' ? 'Admin' : 'Staff' }}
                   </span>
+                  @if (account.isCurrentUser) {
+                    <span class="pill team-pill--you">You</span>
+                  }
                   @if (isDeactivated(account)) {
                     <span class="pill team-pill--off">Deactivated</span>
                   }
@@ -105,7 +108,11 @@
                     </svg>
                   </button>
                   <mat-menu #memberMenu="matMenu" class="team-menu">
-                    @if (isDeactivated(account)) {
+                    @if (account.isCurrentUser) {
+                      <button mat-menu-item type="button" (click)="openMemberAction(account, 'sessions')">
+                        Sign out sessions
+                      </button>
+                    } @else if (isDeactivated(account)) {
                       <button mat-menu-item type="button" (click)="openMemberAction(account, 'active')">
                         Reactivate
                       </button>

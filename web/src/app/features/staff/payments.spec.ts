@@ -24,6 +24,11 @@ describe('Staff payments page', () => {
     router = TestBed.inject(Router);
   });
 
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    HTMLDialogElement.prototype.close = vi.fn();
+  });
+
   afterEach(() => http.verify());
 
   it('groups payments by slot day, hides zero refunds and refunds the remaining balance', async () => {
@@ -50,9 +55,16 @@ describe('Staff payments page', () => {
     expect(element.querySelectorAll('.payment-refund').length).toBe(1);
 
     element.querySelector<HTMLButtonElement>('.payment-refund')!.click();
+    fixture.detectChanges();
+    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled();
+    expect(element.querySelector('#refund-title')?.textContent).toContain('Refund remaining balance?');
+    http.expectNone('/v1/payments/pay1/refunds');
+    element.querySelector<HTMLButtonElement>('.team-revoke-dialog .btn-danger')!.click();
+    fixture.detectChanges();
     const refund = http.expectOne('/v1/payments/pay1/refunds');
     expect(refund.request.headers.get('Idempotency-Key')).toBeTruthy();
     expect(refund.request.body).toEqual({ amountCentavos: 50000 });
+    expect(element.querySelector<HTMLButtonElement>('.payment-refund')!.disabled).toBe(true);
     refund.flush({});
     http.expectOne((req) => req.url === '/v1/payments').flush({ items: [], page: 1, pageSize: 10, total: 0 });
   });
