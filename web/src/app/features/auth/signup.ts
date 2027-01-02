@@ -34,6 +34,7 @@ export class Signup {
     { validators: passwordsMatch },
   );
   readonly loading = signal(false);
+  readonly googleLoading = signal(false);
   readonly submitted = signal(false);
   readonly success = signal(false);
   readonly errorCode = signal<string | null>(null);
@@ -64,11 +65,15 @@ export class Signup {
   googleSignUp(idToken: string): void {
     if (this.loading()) return;
     this.loading.set(true);
+    this.googleLoading.set(true);
     this.errorCode.set(null);
     this.errorMessage.set(null);
     this.session
       .googleSignIn(idToken)
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(finalize(() => {
+        this.loading.set(false);
+        this.googleLoading.set(false);
+      }))
       .subscribe({
         next: (session) => {
           void this.router.navigateByUrl(postLoginDestination(this.returnUrl, session.role));

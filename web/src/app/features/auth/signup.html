@@ -172,7 +172,7 @@
       </form>
 
       <div class="auth-divider" aria-hidden="true"><span>or</span></div>
-      <app-google-button (credential)="googleSignUp($event)" />
+      <app-google-button [busy]="googleLoading()" [disabled]="loading()" (credential)="googleSignUp($event)" />
     }
 
     @if (!success()) {

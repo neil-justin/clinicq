@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   inject,
+  input,
   output,
   signal,
   viewChild,
@@ -14,7 +15,7 @@ import { GoogleIdentity } from '../../core/auth/google-identity';
   selector: 'app-google-button',
   template: `
     @if (configured) {
-      <div class="google-signin">
+      <div class="google-signin" [class.is-busy]="busy()" [class.is-disabled]="disabled()">
         <div class="button-google google-visual" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <path
@@ -31,13 +32,14 @@ import { GoogleIdentity } from '../../core/auth/google-identity';
               d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.2 7.8 9.4 6 12 6Z"
             />
           </svg>
-          <span>Continue with Google</span>
+          <span>{{ busy() ? 'Signing in…' : 'Continue with Google' }}</span>
         </div>
         <div
           #gisOverlay
           class="google-overlay"
-          [attr.aria-busy]="loading()"
-          [attr.aria-label]="loading() ? 'Loading Google sign-in' : 'Continue with Google'"
+          [attr.aria-busy]="busy() || disabled() || loading()"
+          [attr.aria-label]="busy() ? 'Signing in' : loading() ? 'Loading Google sign-in' : 'Continue with Google'"
+          [attr.inert]="busy() || disabled() ? '' : null"
         ></div>
       </div>
       @if (loadFailed()) {
@@ -71,6 +73,8 @@ import { GoogleIdentity } from '../../core/auth/google-identity';
 export class GoogleButton implements AfterViewInit {
   private readonly google = inject(GoogleIdentity);
   readonly credential = output<string>();
+  readonly busy = input(false);
+  readonly disabled = input(false);
   readonly configured = this.google.configured;
   readonly loading = signal(false);
   readonly loadFailed = signal(false);

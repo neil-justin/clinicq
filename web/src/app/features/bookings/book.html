@@ -99,7 +99,11 @@
               >
                 {{ submitting() ? 'Confirming…' : 'Confirm booking' }}
               </button>
-              <a class="btn btn-secondary" routerLink="/find-care">Choose another slot</a>
+              @if (submitting()) {
+                <span class="btn btn-secondary" aria-disabled="true">Choose another slot</span>
+              } @else {
+                <a class="btn btn-secondary" routerLink="/find-care">Choose another slot</a>
+              }
             </div>
           }
         </section>
