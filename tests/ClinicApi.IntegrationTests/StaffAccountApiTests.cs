@@ -26,7 +26,10 @@ public class StaffAccountApiTests : IClassFixture<ClinicApiFactory>
 
         var list = await client.GetAsync("/v1/staff/accounts");
         Assert.Equal(HttpStatusCode.OK, list.StatusCode);
-        var accounts = (await list.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray().ToList();
+        var listBody = await list.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(10, listBody.GetProperty("pageSize").GetInt32());
+        Assert.Equal(1, listBody.GetProperty("page").GetInt32());
+        var accounts = listBody.GetProperty("items").EnumerateArray().ToList();
         Assert.Contains(accounts, item => item.GetProperty("id").GetGuid() == staff.Id && item.GetProperty("role").GetString() == "staff");
         Assert.DoesNotContain(accounts, item => item.GetProperty("role").GetString() == "patient");
 
@@ -53,6 +56,21 @@ public class StaffAccountApiTests : IClassFixture<ClinicApiFactory>
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         var afterRevoke = await anonymous.SendAsync(request);
         Assert.Equal(HttpStatusCode.Unauthorized, afterRevoke.StatusCode);
+    }
+
+    [Fact]
+    public async Task List_RejectsInvalidPagination()
+    {
+        var admin = await SeedAccountAsync($"page-admin-{Guid.NewGuid():N}@example.test", ClinicAuth.AdminRole);
+        using var client = _factory.CreateAdminClient(admin.Id);
+
+        var badPage = await client.GetAsync("/v1/staff/accounts?page=0");
+        var badSize = await client.GetAsync("/v1/staff/accounts?pageSize=101");
+
+        Assert.Equal(HttpStatusCode.BadRequest, badPage.StatusCode);
+        Assert.Equal("invalid_pagination", await ProblemCode(badPage));
+        Assert.Equal(HttpStatusCode.BadRequest, badSize.StatusCode);
+        Assert.Equal("invalid_pagination", await ProblemCode(badSize));
     }
 
     [Fact]

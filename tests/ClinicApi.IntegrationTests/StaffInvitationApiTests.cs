@@ -41,7 +41,9 @@ public class StaffInvitationApiTests : IClassFixture<ClinicApiFactory>
 
         var list = await admin.GetAsync("/v1/staff/invitations");
         Assert.Equal(HttpStatusCode.OK, list.StatusCode);
-        var listed = (await list.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray()
+        var listBody = await list.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(10, listBody.GetProperty("pageSize").GetInt32());
+        var listed = listBody.GetProperty("items").EnumerateArray()
             .Single(item => item.GetProperty("id").GetGuid() == invitationId);
         Assert.Equal("staff", listed.GetProperty("role").GetString());
 
@@ -149,7 +151,7 @@ public class StaffInvitationApiTests : IClassFixture<ClinicApiFactory>
         Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
         Assert.Equal(HttpStatusCode.OK, list.StatusCode);
         Assert.DoesNotContain(
-            (await list.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray(),
+            (await list.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray(),
             item => item.GetProperty("id").GetGuid() == invitationId);
         Assert.Equal(HttpStatusCode.BadRequest, accept.StatusCode);
         Assert.Equal("invalid_invitation_token", await ProblemCode(accept));
@@ -238,7 +240,7 @@ public class StaffInvitationApiTests : IClassFixture<ClinicApiFactory>
         Assert.Equal("invitation_email_failed", await ProblemCode(invite));
         var list = await admin.GetAsync("/v1/staff/invitations");
         Assert.Contains(
-            (await list.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray(),
+            (await list.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray(),
             item => item.GetProperty("email").GetString() == email);
         sender.FailAccount = false;
         var invitation = await LockInvitationAsync(email);

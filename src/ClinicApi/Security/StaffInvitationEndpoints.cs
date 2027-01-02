@@ -3,6 +3,7 @@ using System.Text.Json;
 using ClinicApi.Data;
 using ClinicApi.Domain;
 using ClinicApi.Platform;
+using ClinicApi.Slots;
 using ClinicApi.Waitlist;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -17,7 +18,8 @@ internal static class StaffInvitationEndpoints
     public static RouteGroupBuilder MapStaffInvitationEndpoints(this RouteGroupBuilder v1)
     {
         v1.MapGet("/staff/invitations", ListAsync)
-            .Produces<List<StaffInvitationResponse>>()
+            .Produces<PagedResponse<StaffInvitationResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .RequireAuthorization(ClinicAuth.StaffManagementPolicy);
         v1.MapPost("/staff/invitations", InviteAsync)
@@ -48,17 +50,23 @@ internal static class StaffInvitationEndpoints
     }
 
     private static async Task<IResult> ListAsync(
+        HttpRequest request,
         ClaimsPrincipal user,
         ClinicReadDbContext db,
-        ClinicTime clinicTime,
         CancellationToken ct)
     {
         if (!Guid.TryParse(user.FindFirst("sub")?.Value, out _))
             return Problem(401, "unauthenticated", "Send a valid bearer token.");
-        var items = await db.StaffInvitations.AsNoTracking()
-            .Where(invitation => invitation.ConsumedAtUtc == null && invitation.RevokedAtUtc == null)
+        if (!TryParsePagination(request, out var page, out var pageSize, 10))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.StaffInvitations.AsNoTracking()
+            .Where(invitation => invitation.ConsumedAtUtc == null && invitation.RevokedAtUtc == null);
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var items = await query
             .OrderByDescending(invitation => invitation.CreatedAtUtc)
             .ThenByDescending(invitation => invitation.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(invitation => new StaffInvitationResponse(
                 invitation.Id,
                 invitation.Email,
@@ -67,7 +75,7 @@ internal static class StaffInvitationEndpoints
                 invitation.ExpiresAtUtc))
             .ToListAsync(ct)
             .WaitAsync(ct);
-        return Results.Json(items, JsonOptions);
+        return Results.Json(new PagedResponse<StaffInvitationResponse>(items, page, pageSize, total), JsonOptions);
     }
 
     private static async Task<IResult> InviteAsync(

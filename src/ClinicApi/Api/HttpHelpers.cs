@@ -48,12 +48,13 @@ internal static class HttpHelpers
         return int.TryParse(value, out page) && page >= 1;
     }
 
-    internal static bool TryParsePagination(HttpRequest request, out int page, out int pageSize)
+    internal static bool TryParsePagination(
+        HttpRequest request, out int page, out int pageSize, int defaultPageSize = 20)
     {
         page = 1;
-        pageSize = 20;
+        pageSize = defaultPageSize;
         return TryParsePage(request.Query["page"].ToString(), 1, out page) &&
-               TryParsePage(request.Query["pageSize"].ToString(), 20, out pageSize) &&
+               TryParsePage(request.Query["pageSize"].ToString(), defaultPageSize, out pageSize) &&
                pageSize <= 100 &&
                (long)(page - 1) * pageSize <= int.MaxValue;
     }

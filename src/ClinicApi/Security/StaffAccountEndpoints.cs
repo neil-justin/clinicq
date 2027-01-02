@@ -3,6 +3,8 @@ using System.Text.Json;
 using ClinicApi.Data;
 using ClinicApi.Domain;
 using ClinicApi.Platform;
+using ClinicApi.Slots;
+using ClinicApi.Waitlist;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +17,8 @@ internal static class StaffAccountEndpoints
     public static RouteGroupBuilder MapStaffAccountEndpoints(this RouteGroupBuilder v1)
     {
         v1.MapGet("/staff/accounts", ListAsync)
-            .Produces<List<StaffAccountResponse>>()
+            .Produces<PagedResponse<StaffAccountResponse>>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .RequireAuthorization(ClinicAuth.StaffManagementPolicy);
         v1.MapPatch("/staff/accounts/{id:guid}", UpdateAsync)
@@ -33,16 +36,23 @@ internal static class StaffAccountEndpoints
     }
 
     private static async Task<IResult> ListAsync(
+        HttpRequest request,
         ClinicReadDbContext db,
         CancellationToken ct)
     {
-        var accounts = await db.Users.AsNoTracking()
-            .Where(user => user.Role == ClinicAuth.StaffRole || user.Role == ClinicAuth.AdminRole)
+        if (!TryParsePagination(request, out var page, out var pageSize, 10))
+            return Problem(400, "invalid_pagination", "page must be at least 1; pageSize must be between 1 and 100.");
+        var query = db.Users.AsNoTracking()
+            .Where(user => user.Role == ClinicAuth.StaffRole || user.Role == ClinicAuth.AdminRole);
+        var total = await query.CountAsync(ct).WaitAsync(ct);
+        var accounts = await query
             .OrderBy(user => user.Email)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(user => new StaffAccountResponse(user.Id, user.Email, user.Role, user.DeactivatedAtUtc))
             .ToListAsync(ct)
             .WaitAsync(ct);
-        return Results.Json(accounts, JsonOptions);
+        return Results.Json(new PagedResponse<StaffAccountResponse>(accounts, page, pageSize, total), JsonOptions);
     }
 
     private static async Task<IResult> UpdateAsync(
