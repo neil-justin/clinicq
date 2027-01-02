@@ -17,6 +17,8 @@ import type {
   GetPaymentsParams,
   GetPaymentsWebhooksDeadLettersParams,
   GetSlotsParams,
+  GetStaffAccountsParams,
+  GetStaffInvitationsParams,
   GetStaffSlotsParams,
   GetWaitlistParams,
   InviteStaffRequest,
@@ -32,6 +34,8 @@ import type {
   PagedResponseOfPaymentWebhookDeadLetterResponse,
   PagedResponseOfSlotListItemResponse,
   PagedResponseOfSlotResponse,
+  PagedResponseOfStaffAccountResponse,
+  PagedResponseOfStaffInvitationResponse,
   PagedResponseOfWaitlistResponse,
   ForgotPasswordRequest,
   PatientResponse,
@@ -395,8 +399,10 @@ export class ClinicApi {
     );
   }
 
-  listStaffInvitations(): Observable<StaffInvitationResponse[]> {
-    return this.responseBody(this.generated.getStaffInvitations(this.responseOptions()));
+  listStaffInvitations(query: PageQuery = {}): Observable<PagedResponseOfStaffInvitationResponse> {
+    return this.responseBody(
+      this.generated.getStaffInvitations(query as GetStaffInvitationsParams, this.responseOptions()),
+    );
   }
 
   inviteStaff(email: string, role: string): Observable<StaffInvitationResponse> {
@@ -418,8 +424,10 @@ export class ClinicApi {
     return this.responseVoid(this.generated.deleteStaffInvitationsById(id, this.responseOptions()));
   }
 
-  listStaffAccounts(): Observable<StaffAccountResponse[]> {
-    return this.responseBody(this.generated.getStaffAccounts(this.responseOptions()));
+  listStaffAccounts(query: PageQuery = {}): Observable<PagedResponseOfStaffAccountResponse> {
+    return this.responseBody(
+      this.generated.getStaffAccounts(query as GetStaffAccountsParams, this.responseOptions()),
+    );
   }
 
   updateStaffAccount(

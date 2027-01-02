@@ -43,6 +43,8 @@ import type {
   GetPaymentsParams,
   GetPaymentsWebhooksDeadLettersParams,
   GetSlotsParams,
+  GetStaffAccountsParams,
+  GetStaffInvitationsParams,
   GetStaffSlotsParams,
   GetWaitlistParams,
   GoogleSignInRequest,
@@ -55,6 +57,8 @@ import type {
   PagedResponseOfPaymentWebhookDeadLetterResponse,
   PagedResponseOfSlotListItemResponse,
   PagedResponseOfSlotResponse,
+  PagedResponseOfStaffAccountResponse,
+  PagedResponseOfStaffInvitationResponse,
   PagedResponseOfWaitlistResponse,
   PatientResponse,
   PaymentCheckoutRequest,
@@ -608,34 +612,36 @@ export class ClinicApiV1Service {
     );
   }
 
- getStaffInvitations<TData = StaffInvitationResponse[]>( options?: HttpClientBodyOptions): Observable<TData>;
- getStaffInvitations<TData = StaffInvitationResponse[]>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getStaffInvitations<TData = StaffInvitationResponse[]>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  getStaffInvitations<TData = StaffInvitationResponse[]>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+ getStaffInvitations<TData = PagedResponseOfStaffInvitationResponse>(params?: GetStaffInvitationsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ getStaffInvitations<TData = PagedResponseOfStaffInvitationResponse>(params?: GetStaffInvitationsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getStaffInvitations<TData = PagedResponseOfStaffInvitationResponse>(params?: GetStaffInvitationsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getStaffInvitations<TData = PagedResponseOfStaffInvitationResponse>(
+    params?: GetStaffInvitationsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...paramsToObject(options?.params)}, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(
       `/v1/staff/invitations`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
+        params: filteredParams,}
     );
     }
 
     if (options?.observe === 'response') {
       return this.http.get<TData>(
       `/v1/staff/invitations`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
+        params: filteredParams,}
     );
     }
 
     return this.http.get<TData>(
       `/v1/staff/invitations`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
-      }
+        params: filteredParams,}
     );
   }
 
@@ -772,34 +778,36 @@ export class ClinicApiV1Service {
     );
   }
 
- getStaffAccounts<TData = StaffAccountResponse[]>( options?: HttpClientBodyOptions): Observable<TData>;
- getStaffAccounts<TData = StaffAccountResponse[]>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getStaffAccounts<TData = StaffAccountResponse[]>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  getStaffAccounts<TData = StaffAccountResponse[]>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+ getStaffAccounts<TData = PagedResponseOfStaffAccountResponse>(params?: GetStaffAccountsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ getStaffAccounts<TData = PagedResponseOfStaffAccountResponse>(params?: GetStaffAccountsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getStaffAccounts<TData = PagedResponseOfStaffAccountResponse>(params?: GetStaffAccountsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getStaffAccounts<TData = PagedResponseOfStaffAccountResponse>(
+    params?: GetStaffAccountsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...paramsToObject(options?.params)}, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(
       `/v1/staff/accounts`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
-      }
+        params: filteredParams,}
     );
     }
 
     if (options?.observe === 'response') {
       return this.http.get<TData>(
       `/v1/staff/accounts`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
-      }
+        params: filteredParams,}
     );
     }
 
     return this.http.get<TData>(
       `/v1/staff/accounts`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
-      }
+        params: filteredParams,}
     );
   }
 
@@ -1946,12 +1954,12 @@ export type PostAuthVerifyEmailClientResult = NonNullable<void>
 export type PostAuthResendVerificationClientResult = NonNullable<AccountActionResponse>
 export type PostAuthForgotPasswordClientResult = NonNullable<AccountActionResponse>
 export type PostAuthResetPasswordClientResult = NonNullable<void>
-export type GetStaffInvitationsClientResult = NonNullable<StaffInvitationResponse[]>
+export type GetStaffInvitationsClientResult = NonNullable<PagedResponseOfStaffInvitationResponse>
 export type PostStaffInvitationsClientResult = NonNullable<StaffInvitationResponse>
 export type PostStaffInvitationsByIdResendClientResult = NonNullable<StaffInvitationResponse>
 export type DeleteStaffInvitationsByIdClientResult = NonNullable<void>
 export type PostAuthAcceptInviteClientResult = NonNullable<AccountActionResponse>
-export type GetStaffAccountsClientResult = NonNullable<StaffAccountResponse[]>
+export type GetStaffAccountsClientResult = NonNullable<PagedResponseOfStaffAccountResponse>
 export type PatchStaffAccountsByIdClientResult = NonNullable<StaffAccountResponse>
 export type PostStaffAccountsByIdRevokeSessionsClientResult = NonNullable<void>
 export type GetDoctorsClientResult = NonNullable<DoctorResponse[]>
