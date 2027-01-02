@@ -178,7 +178,7 @@ internal static class AccountEndpoints
             .Where(candidate => candidate.Id == user.Id && candidate.EmailVerifiedAtUtc == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.EmailVerifiedAtUtc, now), ct)
             .WaitAsync(ct);
-        AuditTrail.AddSystem(db, request, now, ClinicAuth.PatientRole, "auth.email_verified", "ClinicUser", user.Id, user.PatientId);
+        AuditTrail.AddSystem(db, request, now, user.Role, "auth.email_verified", "ClinicUser", user.Id, user.PatientId);
         await db.SaveChangesAsync(ct).WaitAsync(ct);
         await transaction.CommitAsync(ct).WaitAsync(ct);
         return Results.NoContent();
@@ -419,7 +419,7 @@ internal static class AccountEndpoints
             .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.RevokedAtUtc, now), ct)
             .WaitAsync(ct);
         AuditTrail.AddSystem(
-            db, request, now, ClinicAuth.PatientRole, "auth.password_reset", "ClinicUser", user.Id, user.PatientId);
+            db, request, now, user.Role, "auth.password_reset", "ClinicUser", user.Id, user.PatientId);
         await db.SaveChangesAsync(ct).WaitAsync(ct);
         await transaction.CommitAsync(ct).WaitAsync(ct);
         return Results.NoContent();

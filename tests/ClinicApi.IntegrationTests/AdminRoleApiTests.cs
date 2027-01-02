@@ -47,6 +47,44 @@ public class AdminRoleApiTests : IClassFixture<ClinicApiFactory>
     }
 
     [Fact]
+    public async Task AdminPasswordReset_IsAuditedWithAdminRole()
+    {
+        var email = $"admin-reset-{Guid.NewGuid():N}@example.test";
+        var userId = ClinicId.New();
+        using (var scope = _factory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+            db.Users.Add(new ClinicUser(userId, email, ClinicAuth.AdminRole, null, PasswordHasher.Hash("old password value"))
+            {
+                EmailVerifiedAtUtc = DateTime.UtcNow,
+            });
+            db.AccountTokens.Add(new AccountToken
+            {
+                Id = ClinicId.New(),
+                UserId = userId,
+                Purpose = AccountTokens.ResetPasswordPurpose,
+                TokenHash = AccountTokens.Hash("admin-reset-token"),
+                CreatedAtUtc = DateTime.UtcNow,
+                ExpiresAtUtc = DateTime.UtcNow.AddHours(1),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = _factory.CreateClient();
+        var reset = await client.PostAsJsonAsync(
+            "/v1/auth/reset-password",
+            new { token = "admin-reset-token", newPassword = "a brand new admin password" });
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+
+        using var checkScope = _factory.CreateScope();
+        var checkDb = checkScope.ServiceProvider.GetRequiredService<ClinicDbContext>();
+        var audit = await checkDb.AuditLogs.AsNoTracking()
+            .SingleAsync(entry => entry.Action == "auth.password_reset" && entry.ResourceId == userId);
+        Assert.Equal(ClinicAuth.AdminRole, audit.ActorRole);
+        Assert.Null(audit.PatientId);
+    }
+
+    [Fact]
     public async Task AdminBookingView_IsAuditedWithAdminRole()
     {
         var seeded = await SeedBookingAsync("Admin Audit");
