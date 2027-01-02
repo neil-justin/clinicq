@@ -17,6 +17,15 @@ public class AuthTests
     }
 
     [Fact]
+    public void PasswordHasher_AcceptsHashGeneratedByAdminScript()
+    {
+        const string stored = "AQAAAAIAAYagAAAAEAABAgMEBQYHCAkKCwwNDg+HNphercic/uMU10oVOJcFooxzoeSLoVHx/CnyVEI1LA==";
+
+        Assert.True(PasswordHasher.Verify("correct horse battery staple", stored));
+        Assert.False(PasswordHasher.Verify("wrong password", stored));
+    }
+
+    [Fact]
     public void PasswordHasher_RejectsMalformedHash()
     {
         Assert.False(PasswordHasher.Verify("anything", "not-a-hash"));
