@@ -62,8 +62,12 @@ creates a `patient`.
 
 Create the first `admin` once with the operator script. It prompts for the email and a
 hidden password (12-256 characters), refuses an email that already has an account, and
-inserts a verified admin with no patient profile. It reads the owner connection string
-from `ADMIN_DATABASE_URL`; never pass credentials, email, or password as arguments.
+inserts a verified admin with no patient profile, and records an
+`admin.bootstrap_created` audit row in the same transaction. It reads the owner connection
+string from `ADMIN_DATABASE_URL` and passes connection settings to `psql` through libpq
+`PG*` environment variables; never pass credentials, email, or password as arguments.
+Always pass `--environment` explicitly; a `local` apply refuses non-localhost database
+hosts.
 
 1. Dry run (checks the email is free and prints no account data):
 

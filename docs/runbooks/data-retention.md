@@ -15,13 +15,14 @@ a row stands as written until the database is restored from backup.
 | `booking.cancelled` | `DELETE /v1/bookings/{id}` commits | `Booking` | `PatientId` |
 | `waitlist.joined` | `POST /v1/waitlist` commits | `WaitlistEntry` | `PatientId` |
 | `patient.signed_up` | `POST /v1/auth/signup` commits | `Patient` | `PatientId` |
-| `auth.email_verified` | `POST /v1/auth/verify-email` commits | `ClinicUser` | `PatientId` |
-| `auth.password_reset` | `POST /v1/auth/reset-password` commits | `ClinicUser` | `PatientId` |
+| `auth.email_verified` | `POST /v1/auth/verify-email` commits | `ClinicUser` | `PatientId` (null for staff/admin) |
+| `auth.password_reset` | `POST /v1/auth/reset-password` commits | `ClinicUser` | `PatientId` (null for staff/admin) |
+| `admin.bootstrap_created` | `scripts/create_admin.py --apply` commits | `ClinicUser` | none |
 | `patient.exported` | `GET /v1/patients/me/export` starts streaming | `Patient` | `PatientId` |
 | `patient.erased` | `DELETE /v1/patients/me` commits | `Patient` | `PatientId` |
 | `retention.purged` | every retention run commits | `Retention` | none |
 
-Each row carries `ActorId` (the token `sub`), `ActorRole` (`patient`, `staff`, or `system`),
+Each row carries `ActorId` (the token `sub`, or null for system actions), `ActorRole` (`patient`, `staff`, `admin`, or `system`),
 `OccurredAtUtc`, `CorrelationId`, and optional `Details` JSON. `Details` holds identifiers,
 counts, and cutoffs only: never a patient name, email, password, token, or clinical text.
 
