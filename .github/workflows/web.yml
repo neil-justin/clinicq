@@ -118,7 +118,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in staging"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in staging"; exit 1; }
           test -n "$WEB_API_ORIGIN" || { echo "set WEB_API_ORIGIN"; exit 1; }
-          npx wrangler deploy --name web-staging --var API_ORIGIN:"$WEB_API_ORIGIN"
+          npx wrangler deploy --name web-staging --var API_ORIGIN:"$WEB_API_ORIGIN" --var PREWARM_API:1
 
       - name: Smoke the staging Worker
         env:

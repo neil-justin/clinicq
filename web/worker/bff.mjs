@@ -13,6 +13,8 @@ const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const REFRESH_WINDOW_MS = 30_000;
 // Render free instances take up to about a minute to boot after spin-down.
 const COLD_START_BUDGET_MS = 75_000;
+const PREWARM_INTERVAL_MS = 30_000;
+let lastPrewarmAt = 0;
 const PUBLIC_POST_PATHS = new Set([
   '/v1/auth/signup',
   '/v1/auth/verify-email',
@@ -262,6 +264,14 @@ async function ensureApiReady(env) {
     await cancelBody(response);
     await sleep(Math.min(retryDelay(attempt), remaining));
   }
+}
+
+function prewarmApi(env, ctx) {
+  if (env.PREWARM_API !== '1' || typeof ctx?.waitUntil !== 'function') return;
+  const now = nowMs();
+  if (now - lastPrewarmAt < PREWARM_INTERVAL_MS) return;
+  lastPrewarmAt = now;
+  ctx.waitUntil(ensureApiReady(env).catch(() => {}));
 }
 
 async function readJsonBody(request) {
@@ -570,7 +580,8 @@ async function logout(request, env) {
   });
 }
 
-async function sessionInfo(request, env) {
+async function sessionInfo(request, env, ctx) {
+  prewarmApi(env, ctx);
   const session = await currentSession(request, env);
   if (!session) return problem(401, 'unauthenticated', 'No active session.', 'unauthenticated');
   return jsonResponse(sessionView(session), 200);
@@ -728,7 +739,7 @@ async function proxyApi(request, env, url) {
   return response;
 }
 
-export async function handleRequest(request, env) {
+export async function handleRequest(request, env, ctx) {
   const url = new URL(request.url);
   try {
     if (url.pathname === '/bff/auth/login' && request.method === 'POST')
@@ -740,7 +751,7 @@ export async function handleRequest(request, env) {
     if (url.pathname === '/bff/auth/refresh' && request.method === 'POST')
       return await refreshSessionHandler(request, env);
     if (url.pathname === '/bff/session' && request.method === 'GET')
-      return await sessionInfo(request, env);
+      return await sessionInfo(request, env, ctx);
     if (url.pathname.startsWith('/bff/'))
       return problem(404, 'not_found', 'No such session endpoint.', 'not_found');
     if (url.pathname === '/v1' || url.pathname.startsWith('/v1/'))

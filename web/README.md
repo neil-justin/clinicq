@@ -48,7 +48,9 @@ disabled; password, signup, verification, reset and refresh flows use the local 
 Pull requests run the local verify suite only. Pushes to `main` deploy the static app and BFF
 to `web-staging` first, smoke it, then deploy `web` for production. Both Workers share this
 `wrangler.jsonc`; the staging job overrides the name with `--name web-staging` and sets
-`API_ORIGIN` to the staging Render API.
+`API_ORIGIN` to the staging Render API plus `PREWARM_API=1`. On staging, `/bff/session`
+starts a background `/health/ready` check so the sleeping Render API begins booting while
+the app loads; production leaves this off because the synthetic check keeps its API warm.
 
 Staging environment setup:
 

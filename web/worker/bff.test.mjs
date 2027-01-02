@@ -145,6 +145,57 @@ test('login does not relay malformed JSON error bodies from the upstream', async
   assert.equal(JSON.stringify(body).includes('gateway timeout'), false);
 });
 
+test('staging session lookup prewarms the API without delaying the response', async () => {
+  let healthCalls = 0;
+  const pending = [];
+  const env = {
+    API_ORIGIN: origin,
+    PREWARM_API: '1',
+    API_FETCH: async (url) => {
+      if (url === `${origin}/health/ready`) {
+        healthCalls++;
+        return new Response(null, { status: 200 });
+      }
+      return new Response(null, { status: 404 });
+    },
+  };
+  const ctx = { waitUntil: (promise) => pending.push(promise) };
+
+  const response = await handleRequest(
+    new Request('https://web.example.test/bff/session'),
+    env,
+    ctx,
+  );
+
+  assert.equal(response.status, 401);
+  assert.equal(pending.length, 1);
+  await Promise.all(pending);
+  assert.equal(healthCalls, 1);
+});
+
+test('session lookup does not prewarm when staging prewarm is disabled', async () => {
+  let healthCalls = 0;
+  const pending = [];
+  const env = {
+    API_ORIGIN: origin,
+    API_FETCH: async () => {
+      healthCalls++;
+      return new Response(null, { status: 200 });
+    },
+  };
+  const ctx = { waitUntil: (promise) => pending.push(promise) };
+
+  const response = await handleRequest(
+    new Request('https://web.example.test/bff/session'),
+    env,
+    ctx,
+  );
+
+  assert.equal(response.status, 401);
+  assert.equal(pending.length, 0);
+  assert.equal(healthCalls, 0);
+});
+
 test('session lookup returns role and CSRF token from the cookie session only', async () => {
   const env = {
     API_ORIGIN: origin,
