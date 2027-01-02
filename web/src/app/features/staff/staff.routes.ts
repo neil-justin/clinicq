@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { adminGuard } from '../../core/auth/auth.guards';
 import { page } from '../../shared/page-route';
 
 export const STAFF_ROUTES: Routes = [
@@ -9,4 +10,10 @@ export const STAFF_ROUTES: Routes = [
   page('waitlist', '/staff/waitlist', 'staff'),
   page('payments', '/staff/payments', 'staff'),
   page('operations', '/staff/operations', 'staff'),
+  {
+    path: 'team',
+    title: 'Team — Clinicq',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./team').then((m) => m.Team),
+  },
 ];

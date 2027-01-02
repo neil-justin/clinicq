@@ -75,6 +75,7 @@ describe('AuthSession and auth interceptor', () => {
 
     expect(session.role()).toBe('admin');
     expect(session.isStaff()).toBe(true);
+    expect(session.isAdmin()).toBe(true);
     expect(session.isPatient()).toBe(false);
   });
 
