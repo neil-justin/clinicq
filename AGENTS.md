@@ -126,8 +126,9 @@ For each new screen or major screen change, read `PRODUCT.md` and
    findings, then present them. Do not ask for critique feedback or run an
    interactive critique questionnaire on the mockups.
 3. The owner picks one option. Implement that option with real API data.
-4. After implementation, run one Impeccable detector/polish pass on the changed UI
-   files, fix findings, and report checks. Do not loop on design feedback.
+4. After implementation, run one Impeccable audit/detector pass on the real live
+   page (desktop + mobile browser evidence, axe/accessibility, changed UI files),
+   fix findings, and report checks. Do not loop on design feedback.
 
 ## Behavioral testing
 

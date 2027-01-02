@@ -147,6 +147,9 @@ input {
   left: 8px;
   top: -48px;
   z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 8px 12px;
   background: var(--pale);
   color: var(--ink);
@@ -170,7 +173,10 @@ input {
 .brand {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
   text-decoration: none;
 }
 
@@ -4303,6 +4309,16 @@ app-loading-skeleton {
   margin: 12px 2px 0;
   color: var(--muted);
   font-size: 0.84rem;
+}
+
+.team-revoke-dialog .btn-danger {
+  background: var(--error-ink);
+  border-color: var(--error-ink);
+}
+
+.team-revoke-dialog .btn-danger:hover:not(:disabled) {
+  background: #9a2f1b;
+  border-color: #9a2f1b;
 }
 
 .team-empty {

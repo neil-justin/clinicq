@@ -161,7 +161,7 @@
                 class="btn btn-secondary btn-small"
                 type="button"
                 [disabled]="rowBusyId() === invitation.id"
-                [attr.aria-label]="'Resend invitation for ' + invitation.email"
+                [attr.aria-label]="'Resend link for ' + invitation.email"
                 (click)="resend(invitation)"
               >
                 {{ rowBusyId() === invitation.id ? 'Resending…' : 'Resend link' }}
@@ -186,7 +186,7 @@
   </section>
 </section>
 
-<dialog #revokeDialog class="dialog" aria-labelledby="revoke-title" (close)="onDialogClose()">
+<dialog #revokeDialog class="dialog team-revoke-dialog" aria-labelledby="revoke-title" (close)="onDialogClose()">
   <h2 id="revoke-title">Revoke this invitation?</h2>
   @if (revokeTarget(); as target) {
     <p>
