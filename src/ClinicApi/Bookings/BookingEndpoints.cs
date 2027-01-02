@@ -90,7 +90,7 @@ internal static class BookingEndpoints
 
         var now = clinicTime.UtcNow;
         var total = await query.CountAsync(ct).WaitAsync(ct);
-        var items = await query
+        var rows = await query
             .OrderBy(booking => booking.SlotStartsAtUtc < now)
             .ThenBy(booking => booking.SlotStartsAtUtc >= now ? booking.SlotStartsAtUtc : DateTime.MaxValue)
             .ThenByDescending(booking => booking.SlotStartsAtUtc)
@@ -102,9 +102,30 @@ internal static class BookingEndpoints
                 booking.PatientId,
                 booking.CreatedAtUtc,
                 booking.SlotStartsAtUtc,
-                booking.Version))
+                booking.Version,
+                "",
+                ""))
             .ToListAsync(ct)
             .WaitAsync(ct);
+        var patientIds = rows.Select(row => row.PatientId).Distinct().ToList();
+        var patientNames = await db.Patients.AsNoTracking()
+            .Where(patient => patientIds.Contains(patient.Id))
+            .Select(patient => new { patient.Id, patient.Name })
+            .ToDictionaryAsync(patient => patient.Id, patient => patient.Name, ct)
+            .WaitAsync(ct);
+        var slotIds = rows.Select(row => row.SlotId).Distinct().ToList();
+        var doctorNames = await (
+                from slot in db.Slots.AsNoTracking()
+                join doctor in db.Doctors.AsNoTracking() on slot.DoctorId equals doctor.Id
+                where slotIds.Contains(slot.Id)
+                select new { slot.Id, DoctorName = doctor.FullName })
+            .ToDictionaryAsync(item => item.Id, item => item.DoctorName, ct)
+            .WaitAsync(ct);
+        var items = rows.Select(row => row with
+        {
+            PatientName = patientNames.GetValueOrDefault(row.PatientId, "Patient"),
+            DoctorName = doctorNames.GetValueOrDefault(row.SlotId, "Clinic doctor"),
+        }).ToList();
         return Results.Json(new PagedResponse<BookingListItemResponse>(items, page, pageSize, total), JsonOptions);
     }
 

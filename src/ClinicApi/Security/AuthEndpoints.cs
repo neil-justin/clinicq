@@ -87,6 +87,8 @@ internal static class AuthEndpoints
             .WaitAsync(ct);
         if (user is null || !PasswordHasher.Verify(parsed.Password, user.PasswordHash))
             return Problem(401, "invalid_credentials", "Email or password is incorrect.");
+        if (user.DeactivatedAtUtc is not null)
+            return Problem(403, "account_deactivated", "This account is deactivated.");
         if (user.EmailVerifiedAtUtc is null)
             return Problem(403, "email_not_verified", "Verify your email before signing in.");
 
@@ -162,7 +164,7 @@ internal static class AuthEndpoints
         var user = await db.Users.AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == stored.UserId, ct)
             .WaitAsync(ct);
-        if (user is null || user.EmailVerifiedAtUtc is null)
+        if (user is null || user.EmailVerifiedAtUtc is null || user.DeactivatedAtUtc is not null)
         {
             await transaction.RollbackAsync(ct).WaitAsync(ct);
             return Problem(401, "invalid_refresh_token", "The refresh token is invalid or expired.");

@@ -96,7 +96,7 @@ internal static class PaymentEndpoints
         }
 
         var total = await query.CountAsync(ct).WaitAsync(ct);
-        var items = await query
+        var rows = await query
             .OrderByDescending(payment => payment.CreatedAtUtc).ThenBy(payment => payment.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(payment => new PaymentResponse(
@@ -113,6 +113,23 @@ internal static class PaymentEndpoints
                 payment.PaidAtUtc))
             .ToListAsync(ct)
             .WaitAsync(ct);
+        var patientIds = rows.Select(row => row.PatientId).Distinct().ToList();
+        var patientNames = await db.Patients.AsNoTracking()
+            .Where(patient => patientIds.Contains(patient.Id))
+            .Select(patient => new { patient.Id, patient.Name })
+            .ToDictionaryAsync(patient => patient.Id, patient => patient.Name, ct)
+            .WaitAsync(ct);
+        var bookingIds = rows.Select(row => row.BookingId).Distinct().ToList();
+        var bookingTimes = await db.Bookings.AsNoTracking()
+            .Where(booking => bookingIds.Contains(booking.Id))
+            .Select(booking => new { booking.Id, booking.SlotStartsAtUtc })
+            .ToDictionaryAsync(booking => booking.Id, booking => booking.SlotStartsAtUtc, ct)
+            .WaitAsync(ct);
+        var items = rows.Select(row => row with
+        {
+            PatientName = patientNames.GetValueOrDefault(row.PatientId, "Patient"),
+            SlotStartsAtUtc = bookingTimes.TryGetValue(row.BookingId, out var startsAt) ? startsAt : null,
+        }).ToList();
         return Results.Json(new PagedResponse<PaymentResponse>(items, page, pageSize, total), JsonOptions);
     }
 

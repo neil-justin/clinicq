@@ -19,6 +19,7 @@ public static class ClinicApiEndpoints
         v1.MapAuthEndpoints();
         v1.MapAccountEndpoints();
         v1.MapStaffInvitationEndpoints();
+        v1.MapStaffAccountEndpoints();
         v1.MapCatalogEndpoints();
         v1.MapSlotEndpoints();
         v1.MapBookingEndpoints();

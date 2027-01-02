@@ -88,6 +88,11 @@ internal static class GoogleAuthEndpoints
                     .WaitAsync(ct);
                 if (existing is not null)
                 {
+                    if (existing.DeactivatedAtUtc is not null)
+                    {
+                        await transaction.RollbackAsync(ct).WaitAsync(ct);
+                        return Problem(403, "account_deactivated", "This account is deactivated.");
+                    }
                     if (existing.EmailVerifiedAtUtc is null)
                     {
                         await transaction.RollbackAsync(ct).WaitAsync(ct);
@@ -146,6 +151,12 @@ internal static class GoogleAuthEndpoints
                     .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.EmailVerifiedAtUtc, now), ct)
                     .WaitAsync(ct);
                 user.EmailVerifiedAtUtc = now;
+            }
+
+            if (user.DeactivatedAtUtc is not null)
+            {
+                await transaction.RollbackAsync(ct).WaitAsync(ct);
+                return Problem(403, "account_deactivated", "This account is deactivated.");
             }
 
             AuditTrail.AddSystem(

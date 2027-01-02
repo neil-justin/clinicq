@@ -759,6 +759,159 @@
         }
       }
     },
+    "/v1/staff/accounts": {
+      "get": {
+        "tags": [
+          "StaffAccountEndpoints"
+        ],
+        "operationId": "getStaffAccounts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffAccountResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/staff/accounts/{id}": {
+      "patch": {
+        "tags": [
+          "StaffAccountEndpoints"
+        ],
+        "operationId": "patchStaffAccountsById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAccountResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/staff/accounts/{id}/revoke-sessions": {
+      "post": {
+        "tags": [
+          "StaffAccountEndpoints"
+        ],
+        "operationId": "postStaffAccountsByIdRevokeSessions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/v1/doctors": {
       "get": {
         "tags": [
@@ -954,6 +1107,13 @@
         ],
         "operationId": "getStaffSlots",
         "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "page",
             "in": "query",
@@ -2726,7 +2886,9 @@
           "patientId",
           "createdAtUtc",
           "slotStartsAtUtc",
-          "version"
+          "version",
+          "patientName",
+          "doctorName"
         ],
         "type": "object",
         "properties": {
@@ -2757,6 +2919,12 @@
               "string"
             ],
             "format": "int64"
+          },
+          "patientName": {
+            "type": "string"
+          },
+          "doctorName": {
+            "type": "string"
           }
         }
       },
@@ -3494,6 +3662,19 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "patientName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slotStartsAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -3705,7 +3886,9 @@
           "id",
           "doctorId",
           "startsAtUtc",
-          "isBooked"
+          "isBooked",
+          "doctorName",
+          "patientName"
         ],
         "type": "object",
         "properties": {
@@ -3723,6 +3906,15 @@
           },
           "isBooked": {
             "type": "boolean"
+          },
+          "doctorName": {
+            "type": "string"
+          },
+          "patientName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3761,6 +3953,34 @@
           },
           "startsAtUtc": {
             "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StaffAccountResponse": {
+        "required": [
+          "id",
+          "email",
+          "role",
+          "deactivatedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "deactivatedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
           }
         }
@@ -3845,6 +4065,27 @@
           }
         }
       },
+      "UpdateStaffAccountRequest": {
+        "required": [
+          "role",
+          "active"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "active": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "VerifyEmailRequest": {
         "required": [
           "token"
@@ -3881,7 +4122,10 @@
           "id",
           "patientId",
           "doctorId",
-          "createdAtUtc"
+          "createdAtUtc",
+          "patientName",
+          "doctorName",
+          "position"
         ],
         "type": "object",
         "properties": {
@@ -3900,6 +4144,20 @@
           "createdAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "patientName": {
+            "type": "string"
+          },
+          "doctorName": {
+            "type": "string"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       }
@@ -3928,6 +4186,9 @@
     },
     {
       "name": "StaffInvitationEndpoints"
+    },
+    {
+      "name": "StaffAccountEndpoints"
     },
     {
       "name": "CatalogEndpoints"
