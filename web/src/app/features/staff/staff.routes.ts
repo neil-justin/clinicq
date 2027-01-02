@@ -4,7 +4,11 @@ import { page } from '../../shared/page-route';
 
 export const STAFF_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'schedule' },
-  page('schedule', '/staff/schedule', 'staff'),
+  {
+    path: 'schedule',
+    title: 'Schedule — Clinicq',
+    loadComponent: () => import('./schedule').then((m) => m.Schedule),
+  },
   page('slots', '/staff/slots', 'staff'),
   page('bookings', '/staff/bookings', 'staff'),
   page('waitlist', '/staff/waitlist', 'staff'),

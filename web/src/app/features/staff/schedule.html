@@ -1,0 +1,74 @@
+<section class="team-page" aria-labelledby="schedule-heading">
+  <header class="page-head">
+    <h1 id="schedule-heading">Schedule</h1>
+  </header>
+
+  <div class="schedule-date-bar" role="search" aria-label="Schedule date">
+    <div class="schedule-date-nav">
+      <button type="button" aria-label="Previous day" (click)="moveDay(-1)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+      </button>
+      <label class="sr-only" for="schedule-date">Date</label>
+      <input id="schedule-date" type="date" [value]="date()" (change)="setDate($any($event.target).value)" />
+      <button type="button" aria-label="Next day" (click)="moveDay(1)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+      </button>
+    </div>
+    <button class="btn btn-secondary btn-small" type="button" (click)="today()">Today</button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading-skeleton" role="status">
+      <span class="sr-only">Loading schedule…</span>
+      <div class="skeleton-panel" aria-hidden="true">
+        <span class="skeleton skeleton-title"></span>
+        @for (row of [1, 2, 3]; track row) {
+          <div class="skeleton-row">
+            <span class="skeleton skeleton-chip"></span>
+            <div class="skeleton-stack">
+              <span class="skeleton skeleton-line"></span>
+              <span class="skeleton skeleton-line skeleton-line--short"></span>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  } @else if (error()) {
+    @if (unavailable()) {
+      <app-service-unavailable-alert (retry)="load()" [busy]="loading()" />
+    } @else {
+      <div class="alert alert--error" role="alert">
+        <p>{{ error() }}</p>
+        <button class="btn btn-secondary btn-small" type="button" (click)="load()">Try again</button>
+      </div>
+    }
+  } @else if (groups().length === 0) {
+    <div class="team-empty">
+      <h2>No slots this day</h2>
+      <p>Choose another date.</p>
+    </div>
+  } @else {
+    @for (group of groups(); track group.label) {
+      <section class="schedule-group" [attr.aria-labelledby]="'schedule-' + group.label.toLowerCase()">
+        <div class="schedule-day-heading">
+          <h2 [id]="'schedule-' + group.label.toLowerCase()">{{ group.label }}</h2>
+          <span>{{ group.slots.length }} {{ group.slots.length === 1 ? 'slot' : 'slots' }} · {{ group.openCount }} open</span>
+        </div>
+        <div class="schedule-agenda">
+          @for (slot of group.slots; track slot.id) {
+            <article class="schedule-visit" [class.schedule-visit--open]="!slot.isBooked">
+              <time [attr.datetime]="slot.startsAtUtc">{{ formatClinicTime(slot.startsAtUtc) }}</time>
+              <div>
+                <h3>{{ slot.patientName || 'Open slot' }}</h3>
+                <p>{{ slot.doctorName }}</p>
+              </div>
+              <span class="pill" [class.pill--paid]="slot.isBooked" [class.schedule-pill--open]="!slot.isBooked">
+                {{ slot.isBooked ? 'Booked' : 'Open' }}
+              </span>
+            </article>
+          }
+        </div>
+      </section>
+    }
+  }
+</section>
