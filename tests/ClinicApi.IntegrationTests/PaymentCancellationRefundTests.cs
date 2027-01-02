@@ -98,6 +98,7 @@ public class PaymentCancellationRefundTests : IClassFixture<ClinicApiFactory>
             var ledger = await db.PaymentLedgerEntries.AsNoTracking()
                 .Where(entry => entry.PaymentId == paid.PaymentId)
                 .OrderBy(entry => entry.OccurredAtUtc)
+                .ThenByDescending(entry => entry.AmountCentavos)
                 .ToListAsync();
             Assert.Equal(2, ledger.Count);
             Assert.Equal(
@@ -170,6 +171,7 @@ public class PaymentCancellationRefundTests : IClassFixture<ClinicApiFactory>
             var ledger = await db.PaymentLedgerEntries.AsNoTracking()
                 .Where(entry => entry.PaymentId == pending.PaymentId)
                 .OrderBy(entry => entry.OccurredAtUtc)
+                .ThenByDescending(entry => entry.AmountCentavos)
                 .ToListAsync();
             Assert.Equal(
                 [PaymentLedgerEntry.DepositPaidKind, PaymentLedgerEntry.RefundKind],
@@ -213,6 +215,7 @@ public class PaymentCancellationRefundTests : IClassFixture<ClinicApiFactory>
             var ledger = await db.PaymentLedgerEntries.AsNoTracking()
                 .Where(entry => entry.PaymentId == paid.PaymentId)
                 .OrderBy(entry => entry.OccurredAtUtc)
+                .ThenByDescending(entry => entry.AmountCentavos)
                 .ToListAsync();
             Assert.Equal(
                 [50000L, -10000L, -40000L],
