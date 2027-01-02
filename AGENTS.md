@@ -113,6 +113,22 @@ including its `Use of AI` section. Update the relevant runbook or ADR when
 behavior, configuration, or operations change; update `README.md` only when the
 overview, architecture, tech stack, or local setup changes.
 
+### UI screen workflow
+
+For each new screen or major screen change, read `PRODUCT.md` and
+`web/src/styles.css` first.
+
+1. Produce 3 distinct single-column mockups using the committed tokens and apply
+   Impeccable standards internally: contrast, 44px+ touch targets, responsive
+   desktop/mobile, keyboard focus and skip link, real loading/empty/error/success
+   and confirmation states, and plain copy.
+2. Self-check all 3 with the Impeccable detector and browser screenshots, fix
+   findings, then present them. Do not ask for critique feedback or run an
+   interactive critique questionnaire on the mockups.
+3. The owner picks one option. Implement that option with real API data.
+4. After implementation, run one Impeccable detector/polish pass on the changed UI
+   files, fix findings, and report checks. Do not loop on design feedback.
+
 ## Behavioral testing
 
 Tests describe what the API does for a caller, not how the code is built. The
