@@ -60,26 +60,26 @@ check capabilities: `patient.self` for patient endpoints, `clinic.operations` fo
 and admin, and `staff.manage` for admin-only staff management. Public signup always
 creates a `patient`.
 
-Create the first `admin` once with the operator script. It prompts for the email and a
-hidden password (12-256 characters), refuses an email that already has an account,
-inserts a verified admin with no patient profile, and records an
-`admin.bootstrap_created` audit row in the same transaction. It reads the owner connection
-string from `ADMIN_DATABASE_URL` and passes connection settings to `psql` through libpq
-`PG*` environment variables; never pass credentials, email, or password as arguments.
-Always pass `--environment` explicitly; a `local` apply refuses non-localhost database
-hosts.
+Create the first `admin` once with the API's bootstrap command. It runs the same
+`PasswordHasher`, EF Core transaction and `AuditTrail` path as signup: it prompts for the
+email and a hidden password (12-256 characters), refuses an email that already has an
+account, inserts a verified admin with no patient profile, and records an
+`admin.bootstrap_created` audit row in the same transaction. It reads the owner
+connection string from `ADMIN_DATABASE_URL`; never pass credentials, email, or password as
+arguments. Always pass `--environment` explicitly; a `local` apply refuses non-localhost
+database hosts.
 
 1. Dry run (checks the email is free and prints no account data):
 
    ```bash
    export ADMIN_DATABASE_URL='<target owner connection string>'
-   python3 scripts/create_admin.py --environment local
+   dotnet run --project src/ClinicApi -- --bootstrap-admin --environment local
    ```
 
 2. Apply locally:
 
    ```bash
-   python3 scripts/create_admin.py --environment local --apply
+   dotnet run --project src/ClinicApi -- --bootstrap-admin --environment local --apply
    unset ADMIN_DATABASE_URL
    ```
 
@@ -87,11 +87,11 @@ hosts.
    requires `--confirm-production`:
 
    ```bash
-   python3 scripts/create_admin.py --environment production --apply --confirm-production
+   dotnet run --project src/ClinicApi -- --bootstrap-admin --environment staging --apply
+   dotnet run --project src/ClinicApi -- --bootstrap-admin --environment production --apply --confirm-production
    ```
 
-Set `ADMIN_PSQL` when `psql` is not on PATH, following the same pattern as `SEED_PSQL`.
-Sign in with the created email after the script reports `"mode": "created"`; the admin
+Sign in with the created email after the command reports `"mode": "created"`; the admin
 lands on the staff console. Staff invitations and team management are added separately.
 
 ## Staff accounts

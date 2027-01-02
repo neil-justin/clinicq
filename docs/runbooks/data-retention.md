@@ -17,7 +17,7 @@ a row stands as written until the database is restored from backup.
 | `patient.signed_up` | `POST /v1/auth/signup` commits | `Patient` | `PatientId` |
 | `auth.email_verified` | `POST /v1/auth/verify-email` commits | `ClinicUser` | `PatientId` (null for staff/admin) |
 | `auth.password_reset` | `POST /v1/auth/reset-password` commits | `ClinicUser` | `PatientId` (null for staff/admin) |
-| `admin.bootstrap_created` | `scripts/create_admin.py --apply` commits | `ClinicUser` | none |
+| `admin.bootstrap_created` | `dotnet run --project src/ClinicApi -- --bootstrap-admin --environment <env> --apply` commits | `ClinicUser` | none |
 | `staff.account_updated` | `PATCH /v1/staff/accounts/{id}` commits | `ClinicUser` | none |
 | `staff.sessions_revoked` | `POST /v1/staff/accounts/{id}/revoke-sessions` commits | `ClinicUser` | none |
 | `staff.invitation_sent` | `POST /v1/staff/invitations` commits | `StaffInvitation` | none |
