@@ -25,7 +25,7 @@ System_Boundary(clinicq, "Clinicq") {
 }
 
 System_Ext(ai, "Groq", "Hosted LLM API; openai/gpt-oss-20b with tool calling.", $sprite="img:icons/groq.png{scale=0.25}")
-System_Ext(payments, "Maya Checkout hosted checkout", "Hosted checkout (test mode) for deposits and refunds.")
+System_Ext(payments, "Maya Checkout hosted checkout", "Hosted checkout (test mode) for deposits and refunds.", $sprite="img:icons/maya.png{scale=0.25}")
 System_Ext(grafana, "Grafana Cloud", "OpenTelemetry traces and metrics, dashboards, alerts and uptime checks.", $sprite="img:icons/grafana.png{scale=0.25}")
 System_Ext(ci, "GitHub Actions", "CI/CD: xUnit, Testcontainers and k6 tests; Docker image to GHCR; deploy to Render.", $sprite="img:icons/github.png{scale=0.25}")
 
